@@ -1,0 +1,511 @@
+// HUD als DOM-Overlay über dem Canvas: Lobby, globale Anzeigen und ein Kachel-HUD pro Spieler-Kamera.
+
+import { GAME_TITLE, RAD2DEG } from '@krawall/shared';
+import type { ShotAngle, SurfaceType } from '@krawall/shared';
+import type { ViewRect } from '../render/layout';
+import { JoinCard } from './JoinCard';
+import { LobbyScreen } from './LobbyScreen';
+
+const SURFACE_LABEL: Record<SurfaceType, string> = {
+  fairway: 'Fairway',
+  green: 'Grün',
+  rough: 'Rough',
+  sand: 'Sand',
+  ice: 'Eis',
+  wood: 'Holz',
+  rock: 'Fels',
+  water: 'Wasser',
+};
+
+export interface TileState {
+  /** Punktestand im Match. */
+  points: number;
+  strokes: number;
+  /** Distanz Ball -> Loch und Spieler -> Ball in m. */
+  holeDistance: number;
+  ballDistance: number;
+  /** Richtung zu Loch bzw. Ball relativ zur Blickrichtung (rad, + = links). */
+  holeBearing: number;
+  ballBearing: number;
+  inShotRange: boolean;
+  /** null = lädt nicht, sonst 0..overchargeMax. */
+  charge: number | null;
+  angleIndex: number;
+  sneaking: boolean;
+  /** Rest-Cooldown des Hechtsprungs in s. */
+  diveCooldown: number;
+  surface: SurfaceType | null;
+  finished: boolean;
+  /** Icons der Item-Slots ('' = leer) und der gewählte Slot. */
+  items: string[];
+  slot: number;
+  /** Ein Suchdackel hat diesen Spieler erfasst. */
+  locked: boolean;
+  /** Restzeiten der Effekte in s (0 = aus). */
+  stun: number;
+  shield: number;
+  espresso: number;
+  invulnerable: number;
+}
+
+/** Womit die Kachel gesteuert wird – bestimmt Hinweise und die Verbindungsanzeige. */
+export type TileLink =
+  | { kind: 'keyboard' }
+  | { kind: 'bot' }
+  | { kind: 'phone'; connected: boolean; rtt: number; /** Restsekunden, die der Platz noch reserviert ist. */ graceLeft: number };
+
+/** Zeile der laufenden Rangliste in der freien Kachel. */
+export interface SpareRow {
+  name: string;
+  colorHex: string;
+  info: string;
+}
+
+/** Zeile der Ergebnistafel nach einem Loch bzw. am Ende des Matches. */
+export interface ResultRow {
+  /** Rang nach Gesamtpunkten, z. B. "1." */
+  rank: string;
+  name: string;
+  colorHex: string;
+  /** Punkte-Erklärung, z. B. "1. im Loch +100 · Par gespielt +5". */
+  detail: string;
+  /** Punkte dieses Lochs, z. B. "+105" (leer im Endstand). */
+  gain: string;
+  total: string;
+  highlight: boolean;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.innerHTML = html;
+  parent.appendChild(node);
+  return node;
+}
+
+/** HUD einer Kachel: Name + Farbe, Schlag-Anzeige (Power, Winkel), Werte, Hinweise. */
+export class TileHud {
+  readonly root: HTMLDivElement;
+  private readonly stats: HTMLDivElement;
+  private readonly shot: HTMLDivElement;
+  private readonly fill: HTMLDivElement;
+  private readonly powerLabel: HTMLDivElement;
+  private readonly angleNodes: HTMLDivElement[] = [];
+  private readonly toastNode: HTMLDivElement;
+  private readonly sneakChip: HTMLDivElement;
+  private readonly diveChip: HTMLDivElement;
+  private readonly linkChip: HTMLSpanElement;
+  private readonly lost: HTMLDivElement;
+  private readonly place: HTMLDivElement;
+  private readonly slotNodes: HTMLDivElement[] = [];
+  private readonly alert: HTMLDivElement;
+  private readonly effectChip: HTMLDivElement;
+  private lastItems = '';
+  private toastTimer = 0;
+  private lastStats = '';
+  /** Hinweis in der leeren Power-Leiste – hängt davon ab, womit der Spieler steuert. */
+  private shotHint = '';
+
+  constructor(
+    parent: HTMLElement,
+    name: string,
+    colorHex: string,
+    angles: ShotAngle[],
+    private readonly overchargeMax: number,
+  ) {
+    this.root = el('div', 'tile', parent);
+    this.root.style.setProperty('--player', colorHex);
+    const tag = el('div', 'tag card', this.root, '<span class="dot"></span>');
+    // Der Name kommt vom Handy: als Text einsetzen, nie als HTML.
+    el('span', 'tag-name', tag).textContent = name;
+    this.linkChip = el('span', 'phone', tag);
+    this.stats = el('div', 'stats card', this.root);
+    this.toastNode = el('div', 'toast', this.root);
+    this.place = el('div', 'place card', this.root);
+    this.lost = el('div', 'lost', this.root);
+
+    this.shot = el('div', 'shot card', this.root);
+    const angleRow = el('div', 'angles', this.shot);
+    for (const a of angles) {
+      this.angleNodes.push(el('div', 'angle', angleRow, `${a.deg}°<small>${a.label}</small>`));
+    }
+    const power = el('div', 'power', this.shot);
+    const full = 100 / overchargeMax;
+    const over = el('div', 'over', power);
+    over.style.left = `${full}%`;
+    this.fill = el('div', 'fill', power);
+    const mark = el('div', 'mark', power);
+    mark.style.left = `calc(${full}% - 1px)`;
+    this.powerLabel = el('div', 'label', power);
+
+    const chips = el('div', 'chips', this.root);
+    this.effectChip = el('div', 'chip', chips);
+    this.sneakChip = el('div', 'chip', chips, '🤫 Schleichen');
+    this.diveChip = el('div', 'chip', chips);
+
+    // Item-Slots am linken Rand, Lock-on-Warnung oben in der Mitte.
+    const slots = el('div', 'slots', this.root);
+    for (let i = 0; i < 3; i++) this.slotNodes.push(el('div', 'slot', slots));
+    this.alert = el('div', 'alert', this.root, '⚠ Suchdackel im Anflug – Hechtsprung!');
+  }
+
+  /**
+   * Kachel auf ihren Bildschirmbereich legen; bei mehreren Kacheln mit farbigem Rahmen.
+   * `scale` verkleinert die Anzeigen in kleinen Kacheln.
+   */
+  layout(rect: ViewRect, framed: boolean, scale: number): void {
+    const s = this.root.style;
+    s.left = `${rect.x * 100}%`;
+    s.top = `${rect.y * 100}%`;
+    s.width = `${rect.w * 100}%`;
+    s.height = `${rect.h * 100}%`;
+    s.setProperty('--s', scale.toFixed(3));
+    this.root.classList.toggle('framed', framed);
+  }
+
+  toast(text: string, seconds = 2.2): void {
+    this.toastNode.textContent = text;
+    this.toastNode.classList.add('show');
+    this.toastTimer = seconds;
+  }
+
+  clearToast(): void {
+    this.toastTimer = 0;
+    this.toastNode.classList.remove('show');
+  }
+
+  /** Verbindungsanzeige: Latenz neben dem Namen (nur mit Debug-Overlay), Hinweis bei getrenntem Handy. */
+  setLink(link: TileLink, showLatency: boolean): void {
+    let chip = '';
+    let lost = '';
+    if (link.kind === 'keyboard') {
+      chip = '⌨';
+      this.shotHint = 'F halten = aufladen · loslassen = Schlag';
+    } else if (link.kind === 'bot') {
+      chip = '🤖';
+      this.shotHint = '';
+    } else {
+      this.shotHint = 'Schlag-Button am Handy halten';
+      if (!link.connected) {
+        chip = '📵';
+        lost = `📵 Handy getrennt\nPlatz bleibt noch ${Math.max(0, Math.ceil(link.graceLeft))} s frei`;
+      } else if (showLatency) {
+        chip = `📱 ${link.rtt.toFixed(0)} ms`;
+      }
+    }
+    if (this.linkChip.textContent !== chip) this.linkChip.textContent = chip;
+    if (this.lost.textContent !== lost) this.lost.textContent = lost;
+    this.lost.classList.toggle('show', lost !== '');
+  }
+
+  /** Eingelocht: Platz, Schläge und Zeit bleiben in der Kachel stehen. */
+  setPlace(text: string): void {
+    if (this.place.textContent !== text) this.place.textContent = text;
+    this.place.classList.toggle('show', text !== '');
+  }
+
+  update(dt: number, state: TileState): void {
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) this.toastNode.classList.remove('show');
+    }
+
+    // Pfeil dreht sich in die Richtung, in der Loch bzw. Ball relativ zur Kamera liegen.
+    const arrow = (bearing: number) =>
+      `<span class="arrow" style="transform: rotate(${(-bearing * RAD2DEG).toFixed(0)}deg)">↑</span>`;
+    const stats =
+      `<div><span class="big">${state.points}</span> ${Math.abs(state.points) === 1 ? 'Punkt' : 'Punkte'}</div>` +
+      `<div>${state.strokes} ${state.strokes === 1 ? 'Schlag' : 'Schläge'}</div>` +
+      (state.finished
+        ? ''
+        : `<div>${arrow(state.holeBearing)} Loch ${state.holeDistance.toFixed(0)} m</div>` +
+          `<div>${arrow(state.ballBearing)} Ball ${state.ballDistance.toFixed(0)} m</div>` +
+          `<div style="opacity:.75">${state.surface ? SURFACE_LABEL[state.surface] : 'in der Luft'}</div>`);
+    // Das DOM nur anfassen, wenn sich die Anzeige wirklich ändert.
+    if (stats !== this.lastStats) {
+      this.stats.innerHTML = stats;
+      this.lastStats = stats;
+    }
+
+    this.shot.classList.toggle('show', state.inShotRange && !state.finished);
+    this.angleNodes.forEach((node, i) => node.classList.toggle('active', i === state.angleIndex));
+    const charge = state.charge ?? 0;
+    this.fill.style.setProperty('--p', `${(charge / this.overchargeMax) * 100}%`);
+    const label = state.charge === null ? this.shotHint : `${Math.round(charge * 100)} %`;
+    if (this.powerLabel.textContent !== label) this.powerLabel.textContent = label;
+
+    // Items: nur anfassen, wenn sich etwas geändert hat.
+    const items = `${state.items.join('|')}#${state.slot}`;
+    if (items !== this.lastItems) {
+      this.lastItems = items;
+      this.slotNodes.forEach((node, i) => {
+        node.textContent = state.items[i] ?? '';
+        node.classList.toggle('filled', (state.items[i] ?? '') !== '');
+        node.classList.toggle('active', i === state.slot && (state.items[i] ?? '') !== '');
+      });
+    }
+    this.alert.classList.toggle('show', state.locked && !state.finished);
+    this.root.classList.toggle('locked', state.locked && !state.finished);
+
+    const effects: string[] = [];
+    if (state.stun > 0) effects.push(`💫 ${state.stun.toFixed(1)} s`);
+    if (state.shield > 0) effects.push(`🧀 ${Math.ceil(state.shield)} s`);
+    if (state.espresso > 0) effects.push(`☕ ${Math.ceil(state.espresso)} s`);
+    if (state.invulnerable > 0) effects.push(`✨ geschützt ${Math.ceil(state.invulnerable)} s`);
+    const effectText = effects.join(' · ');
+    if (this.effectChip.textContent !== effectText) this.effectChip.textContent = effectText;
+    this.effectChip.classList.toggle('show', effectText !== '');
+
+    this.sneakChip.classList.toggle('show', state.sneaking);
+    this.diveChip.classList.toggle('show', state.diveCooldown > 0);
+    if (state.diveCooldown > 0) this.diveChip.textContent = `💨 Hechtsprung ${state.diveCooldown.toFixed(1)} s`;
+  }
+
+  dispose(): void {
+    this.root.remove();
+  }
+}
+
+export class Hud {
+  readonly lobby: LobbyScreen;
+  /** Beitritts-Karte während einer Runde (Taste J), für Nachzügler. */
+  readonly join: JoinCard;
+  readonly tiles: TileHud[] = [];
+  private readonly tileLayer: HTMLDivElement;
+  private readonly holeCard: HTMLDivElement;
+  private readonly timer: HTMLDivElement;
+  private readonly time: HTMLDivElement;
+  private readonly timeSub: HTMLDivElement;
+  private readonly final: HTMLDivElement;
+  private readonly finalNumber: HTMLDivElement;
+  private readonly finalLabel: HTMLDivElement;
+  private readonly banner: HTMLDivElement;
+  private readonly result: HTMLDivElement;
+  private readonly help: HTMLDivElement;
+  private readonly debug: HTMLPreElement;
+  private readonly feedBox: HTMLDivElement;
+  private readonly spare: HTMLDivElement;
+  private readonly spareTitle: HTMLDivElement;
+  private readonly spareRows: HTMLDivElement;
+  private readonly spareFoot: HTMLDivElement;
+  private resultHint: HTMLDivElement | null = null;
+  private lastSub = '';
+  private lastSpare = '';
+
+  constructor(private readonly root: HTMLElement) {
+    this.tileLayer = el('div', 'tiles', root);
+    this.feedBox = el('div', 'feed', root);
+    this.spare = el('div', 'spare hidden', root);
+    this.spareTitle = el('div', 'spare-title', this.spare);
+    this.spareRows = el('div', 'spare-rows', this.spare);
+    this.spareFoot = el('div', 'spare-foot', this.spare);
+    this.holeCard = el('div', 'hole-card card', root);
+    const timer = (this.timer = el('div', 'timer card', root));
+    this.time = el('div', 'time', timer, '0:00');
+    this.timeSub = el('div', 'sub', timer);
+    this.final = el('div', 'final', root);
+    this.finalNumber = el('div', 'final-number', this.final);
+    this.finalLabel = el('div', 'final-label', this.final);
+    this.help = el(
+      'div',
+      'help card hidden',
+      root,
+      [
+        ['W A S D', 'laufen'],
+        ['← → / Maus', 'zielen (Klick fängt die Maus)'],
+        ['Leertaste', 'springen'],
+        ['Shift', 'Hechtsprung'],
+        ['C', 'schleichen an/aus'],
+        ['F / Mausklick', 'Schlag: halten & loslassen'],
+        ['↑ ↓ / 1–5', 'Schlagwinkel'],
+        ['V · X · Tab', 'Schläger · Item einsetzen · Item wechseln'],
+        ['R', 'zurück zum Checkpoint'],
+        ['⌫ · Esc', 'Runde neu starten · zur Lobby'],
+        ['B · N · M', 'Debug · Physik-Linien · Schatten'],
+        ['J', 'Beitritts-Karte ein/aus'],
+        ['H', 'diese Hilfe aus/ein'],
+      ]
+        .map(([key, text]) => `<div><b>${key}</b>${text}</div>`)
+        .join(''),
+    );
+    this.lobby = new LobbyScreen(root);
+    this.banner = el('div', 'banner card', root);
+    this.result = el('div', 'result card', root);
+    this.join = new JoinCard(root, 'join-overlay hidden', 'Wer jetzt beitritt, schaut zu und spielt ab der nächsten Lobby mit · J blendet aus');
+    this.debug = el('pre', 'debug card', root);
+  }
+
+  /** Lobby oder Runde: schaltet die passenden Anzeigen ein. */
+  setPhase(phase: 'lobby' | 'round'): void {
+    this.root.dataset.phase = phase;
+    this.lobby.setVisible(phase === 'lobby');
+    if (phase === 'lobby') {
+      this.join.setVisible(false);
+      this.spare.classList.add('hidden');
+      this.setFinal(null);
+    }
+  }
+
+  setHole(index: number, total: number, name: string, par: number): void {
+    this.holeCard.innerHTML =
+      `<div class="title">${GAME_TITLE} · Loch ${index + 1}/${total}</div>` +
+      `<div class="name">${name}</div><div class="par">Par ${par}</div>`;
+  }
+
+  addTile(name: string, colorHex: string, angles: ShotAngle[], overchargeMax: number): TileHud {
+    const tile = new TileHud(this.tileLayer, name, colorHex, angles, overchargeMax);
+    this.tiles.push(tile);
+    return tile;
+  }
+
+  removeTile(tile: TileHud): void {
+    const index = this.tiles.indexOf(tile);
+    if (index >= 0) this.tiles.splice(index, 1);
+    tile.dispose();
+  }
+
+  clearTiles(): void {
+    this.tiles.forEach((t) => t.dispose());
+    this.tiles.length = 0;
+  }
+
+  /**
+   * Kacheln auf die Splitscreen-Aufteilung legen; kleine Kacheln bekommen kleinere Anzeigen.
+   * `spare` ist die freie Kachel bei ungerader Spielerzahl – dort steht die Rangliste.
+   */
+  layout(rects: ViewRect[], spare: ViewRect | null): void {
+    const width = this.root.clientWidth || window.innerWidth;
+    const height = this.root.clientHeight || window.innerHeight;
+    const scaleOf = (rect: ViewRect) => Math.max(0.5, Math.min(1, (rect.w * width) / 620, (rect.h * height) / 400));
+    this.root.dataset.views = String(this.tiles.length);
+    this.tiles.forEach((tile, i) => {
+      const rect = rects[i];
+      if (rect) tile.layout(rect, rects.length > 1, scaleOf(rect));
+    });
+    this.spare.classList.toggle('hidden', !spare);
+    if (spare) {
+      const s = this.spare.style;
+      s.left = `${spare.x * 100}%`;
+      s.top = `${spare.y * 100}%`;
+      s.width = `${spare.w * 100}%`;
+      s.height = `${spare.h * 100}%`;
+      s.setProperty('--s', scaleOf(spare).toFixed(3));
+    }
+  }
+
+  /** Meldung im Killfeed (wer wen womit erwischt hat); verschwindet nach ein paar Sekunden. */
+  feed(text: string): void {
+    const entry = el('div', 'feed-entry', this.feedBox);
+    entry.textContent = text;
+    while (this.feedBox.children.length > 5) this.feedBox.firstElementChild?.remove();
+    window.setTimeout(() => entry.remove(), 5000);
+  }
+
+  clearFeed(): void {
+    this.feedBox.textContent = '';
+  }
+
+  /** Laufende Rangliste für die freie Kachel. */
+  setRanking(title: string, rows: SpareRow[], foot: string): void {
+    const key = `${title}|${foot}|${rows.map((r) => `${r.name}:${r.colorHex}:${r.info}`).join('|')}`;
+    if (key === this.lastSpare) return;
+    this.lastSpare = key;
+    this.spareTitle.textContent = title;
+    this.spareFoot.textContent = foot;
+    this.spareRows.textContent = '';
+    rows.forEach((row, i) => {
+      const line = el('div', 'spare-row', this.spareRows);
+      line.style.setProperty('--player', row.colorHex);
+      el('span', 'sr-place', line).textContent = `${i + 1}.`;
+      el('span', 'rr-dot', line);
+      el('span', 'sr-name', line).textContent = row.name;
+      el('span', 'sr-info', line).textContent = row.info;
+    });
+  }
+
+  /** Zeit des Lochs; `urgent` färbt sie rot (Schlussphase, Verlängerung). */
+  setTime(text: string, sub: string, urgent = false): void {
+    if (this.time.textContent !== text) this.time.textContent = text;
+    if (sub !== this.lastSub) {
+      this.timeSub.textContent = sub;
+      this.lastSub = sub;
+    }
+    this.timer.classList.toggle('urgent', urgent);
+  }
+
+  /** Die letzten Sekunden gross in der Bildmitte; null blendet sie aus. */
+  setFinal(seconds: number | null, label = ''): void {
+    this.final.classList.toggle('show', seconds !== null);
+    if (seconds === null) return;
+    const text = String(seconds);
+    if (this.finalNumber.textContent !== text) {
+      this.finalNumber.textContent = text;
+      // Bei jeder neuen Sekunde kurz aufpumpen.
+      this.finalNumber.classList.remove('pulse');
+      void this.finalNumber.offsetWidth;
+      this.finalNumber.classList.add('pulse');
+    }
+    if (this.finalLabel.textContent !== label) this.finalLabel.textContent = label;
+  }
+
+  showBanner(big: string, sub = '', hint = ''): void {
+    this.banner.innerHTML = '<div class="big"></div><div class="sub"></div><div class="hint"></div>';
+    (this.banner.children[0] as HTMLElement).textContent = big;
+    (this.banner.children[1] as HTMLElement).textContent = sub;
+    (this.banner.children[2] as HTMLElement).textContent = hint;
+    this.banner.classList.add('show');
+  }
+
+  hideBanner(): void {
+    this.banner.classList.remove('show');
+  }
+
+  /** Ergebnistafel: nach jedem Loch mit der Erklärung jedes Punkts, am Ende mit dem Endstand. */
+  showResult(title: string, rows: ResultRow[], hint: string): void {
+    this.result.innerHTML = '';
+    el('div', 'result-title', this.result).textContent = title;
+    const table = el('div', 'result-rows', this.result);
+    for (const row of rows) {
+      const line = el('div', `result-row${row.highlight ? ' top' : ''}`, table);
+      line.style.setProperty('--player', row.colorHex);
+      el('span', 'rr-place', line).textContent = row.rank;
+      el('span', 'rr-dot', line);
+      el('span', 'rr-name', line).textContent = row.name;
+      el('span', 'rr-detail', line).textContent = row.detail;
+      el('span', 'rr-gain', line).textContent = row.gain;
+      el('span', 'rr-total', line).textContent = row.total;
+    }
+    this.resultHint = el('div', 'result-hint', this.result);
+    this.resultHint.textContent = hint;
+    this.result.classList.add('show');
+  }
+
+  /** Nur die Zeile unter der Tafel ändern (z. B. "Weiter in 5 s"). */
+  setResultHint(hint: string): void {
+    if (this.resultHint && this.resultHint.textContent !== hint) this.resultHint.textContent = hint;
+  }
+
+  hideResult(): void {
+    this.result.classList.remove('show');
+  }
+
+  toggleHelp(): void {
+    this.help.classList.toggle('hidden');
+  }
+
+  setHelpVisible(visible: boolean): void {
+    this.help.classList.toggle('hidden', !visible);
+  }
+
+  toggleDebug(): boolean {
+    return this.debug.classList.toggle('show');
+  }
+
+  get debugVisible(): boolean {
+    return this.debug.classList.contains('show');
+  }
+
+  setDebug(text: string): void {
+    this.debug.textContent = text;
+  }
+}

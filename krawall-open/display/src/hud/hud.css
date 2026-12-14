@@ -1,0 +1,1093 @@
+:root {
+  --ink: #14202b;
+  --paper: #ffffff;
+  --accent: #ffd53b;
+  --player: #ff4b4b;
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #8fd8ff;
+  color: var(--paper);
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  font-weight: 800;
+}
+
+.card {
+  background: rgba(20, 32, 43, 0.78);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  padding: 8px 14px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* ───────── Globales HUD ───────── */
+
+.hole-card {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  line-height: 1.2;
+}
+
+.hole-card .title {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.hole-card .name {
+  font-size: 24px;
+}
+
+.hole-card .par {
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.timer {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  min-width: 96px;
+  text-align: center;
+  line-height: 1.1;
+  z-index: 2;
+}
+
+.timer .time {
+  font-size: 30px;
+}
+
+.timer.urgent {
+  background: rgba(190, 30, 40, 0.9);
+  border-color: var(--accent);
+}
+
+/* Die letzten Sekunden der Schlussphase: gross in der Mitte, durchscheinend, fängt keine Klicks. */
+.final {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.final.show {
+  display: block;
+}
+
+.final-number {
+  font-size: 34vh;
+  line-height: 0.9;
+  color: var(--accent);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.final-number.pulse {
+  animation: final-pulse 0.5s ease-out;
+}
+
+@keyframes final-pulse {
+  from {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+}
+
+.final-label {
+  font-size: 4.2vh;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.timer .sub {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* Mehrere Kacheln: Die Mitte oben gehört allen – klein halten, Loch-Karte weglassen. */
+#hud:not([data-views='1']) .timer {
+  top: 6px;
+  padding: 3px 10px;
+  min-width: 0;
+  border-width: 2px;
+}
+
+#hud:not([data-views='1']) .timer .time {
+  font-size: 20px;
+}
+
+#hud:not([data-views='1']) .timer .sub {
+  font-size: 9px;
+}
+
+/*
+ * Wo die Zeit steht, ohne einen Namen oder eine Schlag-Anzeige zu verdecken:
+ * 2 Kacheln: unten in der Mitte · 3–4 und 7–8: knapp über der Mittellinie, zwischen den Schlag-Anzeigen
+ * der oberen Reihe · 5–6: oben in der Mitte (dort liegt die mittlere Kachel, deren Name rechts steht).
+ */
+#hud[data-views='2'] .timer {
+  top: auto;
+  bottom: 8px;
+}
+
+#hud[data-views='3'] .timer,
+#hud[data-views='4'] .timer,
+#hud[data-views='7'] .timer,
+#hud[data-views='8'] .timer {
+  top: auto;
+  bottom: calc(50% + 4px);
+}
+
+/* Bei vier Spalten ist die Lücke schmal: nur die Zeit. */
+#hud[data-views='7'] .timer,
+#hud[data-views='8'] .timer {
+  padding: 2px 8px;
+}
+
+#hud[data-views='7'] .timer .sub,
+#hud[data-views='8'] .timer .sub {
+  display: none;
+}
+
+#hud:not([data-views='1']) .hole-card,
+#hud[data-phase='lobby'] .hole-card,
+#hud[data-phase='lobby'] .timer,
+#hud[data-phase='lobby'] .help {
+  display: none;
+}
+
+.banner {
+  position: absolute;
+  z-index: 4;
+  top: 26%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.6);
+  text-align: center;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+  padding: 18px 34px;
+}
+
+.banner.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.banner .big {
+  font-size: 64px;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+}
+
+.banner .sub {
+  font-size: 24px;
+  margin-top: 8px;
+}
+
+.banner .hint {
+  font-size: 15px;
+  margin-top: 10px;
+  opacity: 0.8;
+}
+
+.help {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+  max-width: 330px;
+}
+
+.help b {
+  display: inline-block;
+  min-width: 96px;
+  color: var(--accent);
+}
+
+.help.hidden {
+  display: none;
+}
+
+.debug {
+  position: absolute;
+  z-index: 6;
+  top: 112px;
+  left: 240px;
+  margin: 0;
+  font:
+    600 12px/1.45 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre;
+  display: none;
+}
+
+.debug.show {
+  display: block;
+}
+
+/* ───────── Kachel-HUD (eine pro Spieler-Kamera) ───────── */
+
+.tiles {
+  position: absolute;
+  inset: 0;
+}
+
+.tile {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0 solid var(--player);
+  overflow: hidden;
+}
+
+/* Kleine Kacheln: Alle Anzeigen schrumpfen mit (--s setzt das HUD je nach Kachelgrösse). */
+.tile > * {
+  zoom: var(--s, 1);
+}
+
+.tile.framed {
+  border-width: 4px;
+}
+
+.tile .tag {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+}
+
+.tile .tag .tag-name {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile .tag .dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--player);
+  border: 2px solid #fff;
+}
+
+.tile .stats {
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile .stats .arrow {
+  display: inline-block;
+  width: 1.1em;
+  text-align: center;
+  color: var(--accent);
+}
+
+.tile .stats .big {
+  font-size: 22px;
+}
+
+.tile .toast {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  font-size: 26px;
+  text-align: center;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+.tile .toast.show {
+  opacity: 1;
+}
+
+.tile .shot {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%) translateY(24px);
+  width: min(460px, 80%);
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.tile .shot.show {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+
+.shot .angles {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.shot .angle {
+  flex: 1;
+  text-align: center;
+  border-radius: 10px;
+  padding: 4px 0 5px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+.shot .angle small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.shot .angle.active {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.shot .power {
+  position: relative;
+  height: 26px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+/* Overcharge-Zone rechts der 100-%-Marke */
+.shot .power .over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: repeating-linear-gradient(-45deg, rgba(255, 60, 60, 0.55) 0 6px, rgba(255, 60, 60, 0.25) 6px 12px);
+}
+
+/* Der Verlauf liegt über der ganzen Leiste; --p schneidet ihn rechts ab. */
+.shot .power .fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #48ff7c, #ffd53b 70%, #ff4b4b);
+  clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0);
+}
+
+.shot .power .mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #fff;
+}
+
+.shot .power .label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.tile .chips {
+  position: absolute;
+  right: 14px;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+  font-size: 14px;
+}
+
+.tile .chip {
+  background: rgba(20, 32, 43, 0.78);
+  border-radius: 10px;
+  padding: 4px 10px;
+  display: none;
+}
+
+.tile .chip.show {
+  display: block;
+}
+
+/* Item-Slots am linken Rand der Kachel */
+.tile .slots {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tile .slot {
+  width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 3px dashed rgba(255, 255, 255, 0.35);
+  background: rgba(20, 32, 43, 0.35);
+  font-size: 30px;
+  line-height: 46px;
+  text-align: center;
+}
+
+.tile .slot.filled {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(20, 32, 43, 0.78);
+}
+
+.tile .slot.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 213, 59, 0.45);
+}
+
+/* Lock-on: Warnung oben in der Kachel, der Rahmen blinkt rot. */
+.tile .alert {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translateX(-50%);
+  display: none;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #d8303c;
+  border: 3px solid #fff;
+  font-size: 22px;
+  white-space: nowrap;
+  animation: alert-blink 0.4s steps(2, jump-none) infinite;
+}
+
+.tile .alert.show {
+  display: block;
+}
+
+.tile.locked {
+  box-shadow: inset 0 0 0 6px rgba(216, 48, 60, 0.9);
+}
+
+@keyframes alert-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* ───────── Killfeed ───────── */
+
+.feed {
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  top: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+}
+
+#hud:not([data-views='1']) .feed {
+  left: 8px;
+  top: 8px;
+}
+
+#hud[data-phase='lobby'] .feed {
+  display: none;
+}
+
+.feed-entry {
+  padding: 4px 11px;
+  border-radius: 10px;
+  background: rgba(20, 32, 43, 0.82);
+  font-size: 16px;
+  white-space: nowrap;
+  animation: feed-in 0.2s ease-out;
+}
+
+#hud:not([data-views='1']) .feed-entry {
+  font-size: 13px;
+  padding: 3px 8px;
+}
+
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Eingelocht: Platz und Ergebnis bleiben in der Kachel stehen. */
+.tile .place {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  display: none;
+  font-size: 24px;
+  text-align: center;
+  white-space: pre-line;
+  line-height: 1.25;
+  border-color: var(--player);
+}
+
+.tile .place.show {
+  display: block;
+}
+
+/* Handy getrennt: Kachel abdunkeln, Golfer wartet. */
+.tile .lost {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre-line;
+  font-size: 22px;
+  line-height: 1.4;
+  background: rgba(20, 32, 43, 0.62);
+  /* Der Schleier deckt die ganze Kachel – er darf nicht mitschrumpfen. */
+  zoom: 1;
+}
+
+.tile .lost.show {
+  display: flex;
+}
+
+/* ───────── Freie Kachel: Rangliste ───────── */
+
+.spare {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 26px;
+  background: linear-gradient(160deg, #1d3243, #14202b);
+  /* Schrift schrumpft mit der Kachelgrösse (--s setzt das HUD). */
+  font-size: calc(18px * var(--s, 1));
+}
+
+.spare.hidden {
+  display: none;
+}
+
+.spare-title {
+  font-size: 1.25em;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+
+.spare-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+
+.spare-row {
+  display: grid;
+  grid-template-columns: 1.6em 1em 1fr auto;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25em 0.6em;
+  border-radius: 0.5em;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 1.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.spare-row .rr-dot {
+  width: 0.8em;
+  height: 0.8em;
+  box-sizing: border-box;
+}
+
+.sr-place {
+  text-align: right;
+  color: var(--accent);
+}
+
+.sr-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-info {
+  font-size: 0.82em;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.spare-foot {
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+/* ───────── Ergebnis ───────── */
+
+.result {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  box-sizing: border-box;
+  width: min(900px, 94vw);
+  padding: 18px 26px 16px;
+  background: rgba(20, 32, 43, 0.92);
+}
+
+.result.show {
+  display: block;
+}
+
+.result-title {
+  font-size: 34px;
+  color: var(--accent);
+  text-align: center;
+  margin-bottom: 10px;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.result-row {
+  display: grid;
+  grid-template-columns: 40px 22px minmax(110px, 190px) minmax(200px, 1fr) 76px 76px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 21px;
+  border-top: 2px solid rgba(255, 255, 255, 0.12);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-row:first-child {
+  border-top: 0;
+}
+
+.result-row.top .rr-name,
+.result-row.top .rr-total {
+  color: var(--accent);
+}
+
+.rr-place {
+  text-align: right;
+  color: var(--accent);
+}
+
+.rr-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--player);
+  border: 2px solid #fff;
+}
+
+.rr-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rr-detail {
+  font-size: 0.72em;
+  font-weight: 700;
+  opacity: 0.9;
+  line-height: 1.25;
+}
+
+.rr-gain {
+  text-align: right;
+  color: #7dff9b;
+}
+
+.rr-total {
+  text-align: right;
+  font-size: 1.15em;
+}
+
+.result-hint {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+/* ───────── Lobby ───────── */
+
+.lobby {
+  position: absolute;
+  inset: 0;
+}
+
+.lobby.hidden {
+  display: none;
+}
+
+.lobby-head {
+  position: absolute;
+  left: 3.2vw;
+  top: 3.6vh;
+  max-width: 46vw;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.lobby-title {
+  font-size: clamp(40px, 7.4vh, 84px);
+  line-height: 1;
+  color: var(--accent);
+  letter-spacing: 0.01em;
+}
+
+.lobby-tagline {
+  font-size: clamp(15px, 2.6vh, 28px);
+  margin-top: 0.6vh;
+}
+
+.lobby-steps {
+  margin: 2.2vh 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: clamp(13px, 2.3vh, 24px);
+  line-height: 1.7;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.lobby-steps li {
+  counter-increment: step;
+}
+
+.lobby-steps li::before {
+  content: counter(step);
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  line-height: 1.5em;
+  margin-right: 0.6em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+  text-align: center;
+  text-shadow: none;
+}
+
+.lobby-info {
+  display: inline-block;
+  margin-top: 2vh;
+  padding: 0.7vh 1.6vh;
+  border-radius: 1.4vh;
+  background: rgba(20, 32, 43, 0.78);
+  font-size: clamp(12px, 2.2vh, 23px);
+  text-shadow: none;
+}
+
+.lobby-info:empty {
+  display: none;
+}
+
+.lobby-status {
+  position: absolute;
+  left: 50%;
+  top: 84.5vh;
+  transform: translateX(-50%);
+  font-size: clamp(15px, 2.9vh, 30px);
+  white-space: nowrap;
+  padding: 0.8vh 2.2vh;
+}
+
+.lobby-spectators {
+  position: absolute;
+  left: 3.2vw;
+  top: 85vh;
+  font-size: clamp(12px, 2.1vh, 22px);
+  padding: 0.6vh 1.6vh;
+}
+
+.lobby-spectators.hidden {
+  display: none;
+}
+
+.lobby-card {
+  position: absolute;
+  transform: translate(-50%, 1.6vh);
+  width: 10.6vw;
+  box-sizing: border-box;
+  padding: 0.9vh 0.5vw 1vh;
+  border-radius: 1.6vh;
+  border: 0.45vh solid var(--player);
+  background: rgba(20, 32, 43, 0.84);
+  text-align: center;
+  box-shadow: 0 0.5vh 0 rgba(0, 0, 0, 0.25);
+}
+
+.lobby-card.empty {
+  border: 0.3vh dashed rgba(255, 255, 255, 0.4);
+  background: rgba(20, 32, 43, 0.3);
+  box-shadow: none;
+  opacity: 0.75;
+}
+
+.lc-name {
+  font-size: clamp(12px, 2.5vh, 26px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-crown {
+  margin-right: 0.25em;
+}
+
+.lc-character {
+  font-size: clamp(9px, 1.55vh, 16px);
+  font-weight: 700;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-status {
+  margin-top: 0.5vh;
+  font-size: clamp(10px, 1.8vh, 19px);
+  white-space: nowrap;
+}
+
+.lobby-card[data-state='ready'] .lc-status {
+  color: #7dff9b;
+}
+
+.lobby-card[data-state='waiting'] .lc-status {
+  opacity: 0.8;
+}
+
+.lobby-card[data-state='lost'] {
+  opacity: 0.7;
+}
+
+.lobby-card[data-state='lost'] .lc-status {
+  color: var(--accent);
+}
+
+.lobby-keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.2vh;
+  text-align: center;
+  font-size: clamp(10px, 1.6vh, 16px);
+  font-weight: 700;
+  opacity: 0.7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* ───────── Beitritt per Handy ───────── */
+
+.tile .tag .phone {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+
+.join {
+  text-align: center;
+}
+
+.join.hidden {
+  display: none;
+}
+
+.join-title,
+.join-label {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.join-qr {
+  margin: 0 auto;
+  border-radius: 10px;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.join-code {
+  letter-spacing: 0.18em;
+  margin-right: -0.18em;
+  line-height: 1.05;
+}
+
+.join-address {
+  word-break: break-all;
+}
+
+.join-hint {
+  font-weight: 700;
+  opacity: 0.75;
+  line-height: 1.3;
+}
+
+.join.offline .join-qr,
+.join.offline .join-label {
+  display: none;
+}
+
+/* In der Lobby: gross oben rechts, vom Sofa aus lesbar. */
+.join-lobby {
+  position: absolute;
+  right: 3.2vw;
+  top: 3.6vh;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'qr title' 'qr label' 'qr code' 'qr address' 'hint hint';
+  column-gap: 2vh;
+  align-items: center;
+  padding: 1.6vh 2vh 1.2vh 1.6vh;
+  text-align: left;
+}
+
+.join-lobby .join-qr {
+  grid-area: qr;
+  width: 25vh;
+  margin: 0;
+}
+
+.join-lobby .join-title {
+  grid-area: title;
+  font-size: clamp(11px, 1.9vh, 20px);
+  align-self: end;
+}
+
+.join-lobby .join-label {
+  grid-area: label;
+  font-size: clamp(10px, 1.6vh, 17px);
+  color: #fff;
+  opacity: 0.8;
+  align-self: end;
+}
+
+.join-lobby .join-code {
+  grid-area: code;
+  font-size: clamp(40px, 9.5vh, 110px);
+}
+
+.join-lobby .join-address {
+  grid-area: address;
+  font-size: clamp(11px, 2vh, 21px);
+  align-self: start;
+}
+
+.join-lobby .join-hint {
+  grid-area: hint;
+  font-size: clamp(9px, 1.45vh, 15px);
+  margin-top: 0.8vh;
+  max-width: 62vh;
+}
+
+.join-lobby.offline {
+  display: block;
+  text-align: center;
+  min-width: 30vh;
+}
+
+/* Während einer Runde: mit Taste J in der Bildschirmmitte. */
+.join-overlay {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 250px;
+  padding: 14px 16px 12px;
+  background: rgba(20, 32, 43, 0.94);
+}
+
+.join-overlay .join-title,
+.join-overlay .join-label {
+  font-size: 13px;
+}
+
+.join-overlay .join-qr {
+  width: 220px;
+  margin: 8px auto;
+}
+
+.join-overlay .join-code {
+  font-size: 48px;
+}
+
+.join-overlay .join-address {
+  font-size: 13px;
+}
+
+.join-overlay .join-hint {
+  font-size: 11px;
+  margin-top: 6px;
+}

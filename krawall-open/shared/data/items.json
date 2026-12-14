@@ -1,0 +1,256 @@
+[
+  {
+    "id": "suchdackel",
+    "name": "Suchdackel",
+    "icon": "🌭",
+    "tier": "rare",
+    "description": "Zielsuchende Dackel-Rakete: schnappt sich den nächsten Gegner. Hechtsprung weicht aus.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "lockRange": 60,
+      "speed": 22,
+      "turnRate": 2.6,
+      "stun": 2.5,
+      "lifetime": 8,
+      "hitRadius": 1.2,
+      "knockback": 6,
+      "armTime": 0.6
+    }
+  },
+  {
+    "id": "flummitreter",
+    "name": "Flummi-Treter",
+    "icon": "🥾",
+    "tier": "common",
+    "description": "Ein Riesensprung: rund 25 m weit und 8 m hoch.",
+    "combat": false,
+    "targeted": false,
+    "params": {
+      "charges": 1,
+      "distance": 25,
+      "height": 8
+    }
+  },
+  {
+    "id": "korkenknaller",
+    "name": "Korkenknaller",
+    "icon": "🍾",
+    "tier": "common",
+    "description": "Ein Schuss auf 40 m. Trifft sofort, sprengt auch Maulwurfshügel.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "shots": 1,
+      "range": 40,
+      "stun": 1.5,
+      "knockback": 5,
+      "assistDeg": 8
+    }
+  },
+  {
+    "id": "kaeseglocke",
+    "name": "Käseglocke",
+    "icon": "🧀",
+    "tier": "rare",
+    "description": "6 Sekunden lang prallt alles an dir ab – sogar die Himmelspost.",
+    "combat": false,
+    "targeted": false,
+    "params": {
+      "duration": 6
+    }
+  },
+  {
+    "id": "troeoete",
+    "name": "Tröööte",
+    "icon": "📯",
+    "tier": "common",
+    "description": "Erschreckt alle im Kegel: Wer gerade auflädt, verzieht den Schlag.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "range": 15,
+      "coneDeg": 70,
+      "errorYawDeg": 35,
+      "errorPower": 0.4
+    }
+  },
+  {
+    "id": "caddykarre",
+    "name": "Caddy-Karre",
+    "icon": "🛺",
+    "tier": "rare",
+    "description": "Ein Golfcart für bis zu 8. Rammen stunnt, nach 45 Sekunden ist Schluss.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "speed": 14,
+      "seats": 8,
+      "ramStun": 2,
+      "lifetime": 45,
+      "spawnDistance": 3
+    }
+  },
+  {
+    "id": "espresso",
+    "name": "Doppelter Espresso",
+    "icon": "☕",
+    "tier": "common",
+    "description": "10 Sekunden lang 40 % schneller. Ein Treffer, und der Rausch ist vorbei.",
+    "combat": false,
+    "targeted": false,
+    "params": {
+      "speedBonus": 0.4,
+      "duration": 10
+    }
+  },
+  {
+    "id": "maulwurfshuegel",
+    "name": "Maulwurfshügel",
+    "icon": "⛰️",
+    "tier": "common",
+    "description": "3 Hügel zum Legen. Nach 1 Sekunde scharf – auch für dich. Schleichen löst sie nicht aus.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "count": 3,
+      "armDelay": 1,
+      "stun": 2,
+      "triggerRadius": 1.1,
+      "blastRadius": 2.5,
+      "knockback": 7
+    }
+  },
+  {
+    "id": "himmelspost",
+    "name": "Himmelspost",
+    "icon": "🛰️",
+    "tier": "epic",
+    "description": "Ziel auf der Minikarte antippen. 2,5 Sekunden später schlägt es ein.",
+    "combat": true,
+    "targeted": true,
+    "params": {
+      "range": 150,
+      "warning": 2.5,
+      "radius": 8,
+      "stun": 3,
+      "knockback": 10
+    }
+  },
+  {
+    "id": "donnerbuechse",
+    "name": "Omas Donnerbüchse",
+    "icon": "💥",
+    "tier": "rare",
+    "description": "2 Schüsse mit Wumms. Der Rückstoss schleudert dich nach hinten – oder nach oben.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "shots": 2,
+      "range": 18,
+      "coneDeg": 25,
+      "stun": 2.5,
+      "knockback": 9,
+      "recoil": 11
+    }
+  },
+  {
+    "id": "duesendriver",
+    "name": "Düsen-Driver",
+    "icon": "🚀",
+    "tier": "rare",
+    "description": "Dein nächster Schlag fliegt mit 180 % Kraft. Wohin genau, weiss niemand.",
+    "combat": false,
+    "targeted": false,
+    "params": {
+      "powerMul": 1.8,
+      "spreadDeg": 9
+    }
+  },
+  {
+    "id": "frostbeule",
+    "name": "Frostbeule",
+    "icon": "🧊",
+    "tier": "rare",
+    "description": "Wurfbombe: friert Spieler, Bälle und Carts 3 Sekunden ein. Wasser wird 8 Sekunden zu Eis.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "throwSpeed": 16,
+      "radius": 6,
+      "freeze": 3,
+      "iceDuration": 8
+    }
+  },
+  {
+    "id": "xxlbrezel",
+    "name": "XXL-Brezel",
+    "icon": "🥨",
+    "tier": "epic",
+    "description": "8 Sekunden lang 2,5-mal so gross. Schubst Spieler und Bälle einfach weg.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "scale": 2.5,
+      "duration": 8,
+      "pushForce": 12
+    }
+  },
+  {
+    "id": "paparazzo",
+    "name": "Paparazzo",
+    "icon": "📸",
+    "tier": "common",
+    "description": "Blitz! Kachel und Handy aller Getroffenen sind 3 Sekunden lang weiss.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "range": 12,
+      "coneDeg": 80,
+      "blind": 3
+    }
+  },
+  {
+    "id": "nebelkerze",
+    "name": "Nebelkerze",
+    "icon": "💨",
+    "tier": "rare",
+    "description": "Bis zu 10 Sekunden unsichtbar für alle anderen – bis du schlägst, angreifst oder getroffen wirst.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "duration": 10
+    }
+  },
+  {
+    "id": "strahlemann",
+    "name": "Strahlemann",
+    "icon": "⚡",
+    "tier": "epic",
+    "description": "0,8 Sekunden aufladen, dann ein Strahl quer über den ganzen Platz.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "chargeTime": 0.8,
+      "width": 1.2,
+      "stun": 2.5,
+      "knockback": 8
+    }
+  },
+  {
+    "id": "miesepeterwolke",
+    "name": "Miesepeter-Wolke",
+    "icon": "⛈️",
+    "tier": "epic",
+    "description": "Ziel auf der Minikarte antippen: 10 Sekunden Gewitter, alle 1,5 Sekunden ein Blitz.",
+    "combat": true,
+    "targeted": true,
+    "params": {
+      "range": 150,
+      "duration": 10,
+      "interval": 1.5,
+      "radius": 6,
+      "stun": 1.5
+    }
+  }
+]

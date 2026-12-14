@@ -1,0 +1,6 @@
+{
+  "id": "wald",
+  "name": "Moosgrund",
+  "biome": "wald",
+  "holes": ["wald-01", "wald-02", "wald-03"]
+}

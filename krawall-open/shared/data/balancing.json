@@ -1,0 +1,254 @@
+{
+  "world": {
+    "gravity": 14
+  },
+  "player": {
+    "radius": 0.4,
+    "height": 1.8,
+    "runSpeed": 6,
+    "sneakSpeed": 2,
+    "groundAccel": 60,
+    "airControl": 0.3,
+    "gravity": 28,
+    "jumpSpeed": 9.5,
+    "coyoteTime": 0.1,
+    "jumpBuffer": 0.12,
+    "turnRate": 14,
+    "maxSlopeDeg": 48,
+    "stepHeight": 0.35,
+    "dive": {
+      "distance": 4,
+      "duration": 0.3,
+      "iframes": 0.3,
+      "cooldown": 1.5,
+      "hop": 2.5,
+      "exitSpeedKeep": 0.35
+    }
+  },
+  "shot": {
+    "range": 2,
+    "chargeTime": 1.2,
+    "overchargeTime": 0.5,
+    "overchargeMax": 1.1,
+    "minPower": 0.04,
+    "powerExponent": 0.6,
+    "maxSpeed": 38,
+    "angles": [
+      {
+        "deg": 0,
+        "speedMul": 0.45,
+        "label": "Putt"
+      },
+      {
+        "deg": 15,
+        "speedMul": 1.22,
+        "label": "Flach"
+      },
+      {
+        "deg": 30,
+        "speedMul": 0.98,
+        "label": "Drive"
+      },
+      {
+        "deg": 45,
+        "speedMul": 0.92,
+        "label": "Hoch"
+      },
+      {
+        "deg": 60,
+        "speedMul": 0.94,
+        "label": "Lob"
+      }
+    ],
+    "defaultAngle": 2,
+    "overchargeSideAccel": 3,
+    "overchargeYawJitterDeg": 4,
+    "previewFraction": 0.3,
+    "maxBallSpeedToHit": 6,
+    "cooldown": 0.5,
+    "stanceOffset": 0.75
+  },
+  "ball": {
+    "radius": 0.18,
+    "mass": 0.2,
+    "wallRestitution": 0.5,
+    "bounceMinSpeed": 1.5,
+    "minBounceOut": 0.8,
+    "restSpeed": 0.25,
+    "restTime": 0.15,
+    "spinKeepOnBounce": 0.25,
+    "stunSpeed": 15,
+    "stunDuration": 1.5,
+    "stunKnockback": 6,
+    "steepImpactLoss": 0.6
+  },
+  "hole": {
+    "radius": 0.55,
+    "captureSpeed": 4,
+    "lipOutSpeedKeep": 0.7,
+    "lipOutDeflectDeg": [
+      25,
+      70
+    ],
+    "lipOutHop": 1.8,
+    "lipOutCooldown": 0.6
+  },
+  "surfaces": {
+    "fairway": {
+      "rollDecel": 2.2,
+      "rollDrag": 0.3,
+      "bounce": 0.3,
+      "impactKeep": 0.8,
+      "playerSpeedMul": 1,
+      "playerGrip": 1
+    },
+    "green": {
+      "rollDecel": 1.2,
+      "rollDrag": 0.15,
+      "bounce": 0.25,
+      "impactKeep": 0.75,
+      "playerSpeedMul": 1,
+      "playerGrip": 1
+    },
+    "rough": {
+      "rollDecel": 7,
+      "rollDrag": 0.9,
+      "bounce": 0.18,
+      "impactKeep": 0.55,
+      "playerSpeedMul": 1,
+      "playerGrip": 1
+    },
+    "sand": {
+      "rollDecel": 14,
+      "rollDrag": 2,
+      "bounce": 0.05,
+      "impactKeep": 0.25,
+      "playerSpeedMul": 0.5,
+      "playerGrip": 1
+    },
+    "ice": {
+      "rollDecel": 0.35,
+      "rollDrag": 0.03,
+      "bounce": 0.45,
+      "impactKeep": 0.95,
+      "playerSpeedMul": 1,
+      "playerGrip": 0.06
+    },
+    "wood": {
+      "rollDecel": 2,
+      "rollDrag": 0.25,
+      "bounce": 0.5,
+      "impactKeep": 0.85,
+      "playerSpeedMul": 1,
+      "playerGrip": 1
+    },
+    "rock": {
+      "rollDecel": 2.5,
+      "rollDrag": 0.3,
+      "bounce": 0.55,
+      "impactKeep": 0.85,
+      "playerSpeedMul": 1,
+      "playerGrip": 1
+    },
+    "water": {
+      "rollDecel": 20,
+      "rollDrag": 3,
+      "bounce": 0,
+      "impactKeep": 0.2,
+      "playerSpeedMul": 0.6,
+      "playerGrip": 1
+    }
+  },
+  "respawn": {
+    "delay": 2,
+    "ballResetsWithPlayer": true,
+    "penaltyStrokes": 0,
+    "playerWaterDepth": 0.5,
+    "ballWaterDepth": 0.05
+  },
+  "checkpoint": {
+    "radius": 3.5
+  },
+  "melee": {
+    "range": 1.8,
+    "cooldown": 0.6,
+    "stun": 1.5,
+    "knockback": 8,
+    "speedBoost": 0.3,
+    "speedBoostDuration": 2,
+    "arcDeg": 240,
+    "hop": 3.5
+  },
+  "protection": {
+    "window": 6,
+    "secondHitStunMul": 0.5,
+    "invulnerableDuration": 3
+  },
+  "items": {
+    "slots": 3,
+    "respawnTime": 20,
+    "pickupRadius": 1.4,
+    "tierWeights": {
+      "common": 60,
+      "rare": 30,
+      "epic": 10
+    },
+    "rubberBand": {
+      "rareBonus": 25,
+      "epicBonus": 20
+    }
+  },
+  "cart": {
+    "speed": 14,
+    "seats": 8,
+    "ramStun": 2,
+    "lifetime": 45
+  },
+  "wind": {
+    "accelPerStrength": 1.2
+  },
+  "match": {
+    "holes": 3,
+    "introCountdown": 3,
+    "timeLimitByPar": {
+      "3": 180,
+      "4": 240,
+      "5": 300
+    },
+    "finishCountdown": 30,
+    "overtime": 20,
+    "resultDuration": 8
+  },
+  "bots": {
+    "aimErrorDeg": 9,
+    "puttErrorDeg": 3.5,
+    "powerError": 0.16,
+    "puttPowerError": 0.14,
+    "thinkTime": [2.0, 4.0],
+    "repathInterval": 0.8,
+    "stuckTime": 2.5,
+    "giveUpTime": 9,
+    "meleeChance": 0.35,
+    "itemDelay": [0.8, 2.5]
+  },
+  "scoring": {
+    "placement": [
+      100,
+      75,
+      60,
+      50,
+      40,
+      30,
+      20,
+      10
+    ],
+    "underParPerStroke": 10,
+    "par": 5,
+    "knockout": 5,
+    "multiKo": 15,
+    "multiKoCount": 3,
+    "multiKoWindow": 5,
+    "notHoled": 0,
+    "overtimeTimeout": -20
+  }
+}
