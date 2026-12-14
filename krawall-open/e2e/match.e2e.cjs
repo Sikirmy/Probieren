@@ -240,7 +240,7 @@ let diag = async () => {};
   c = await cards();
   check('"Match beenden" führt zurück in die Lobby – Bots und Spieler bleiben', c.map((x) => x.name).join(',') === 'Simi,Robo-Rudi,Blech-Berta,Lena', c.map((x) => x.name).join(','));
   await lena.waitForSelector('.lobby:not([hidden])', { timeout: 10000 });
-  check('Alle Handys sind zurück in der Lobby', (await lena.textContent('.match-info')) === '3 Löcher · 2 Bots', await lena.textContent('.match-info'));
+  check('Alle Handys sind zurück in der Lobby', /Jeder gegen jeden · 3 Löcher/.test(await lena.textContent('.lobby-summary')), await lena.textContent('.lobby-summary'));
 
   check('Keine Fehler oder Warnungen in den Browser-Konsolen', logs.length === 0, logs.join(' | '));
   console.log(failed === 0 ? '\nALLE PRÜFUNGEN BESTANDEN' : `\n${failed} PRÜFUNG(EN) FEHLGESCHLAGEN`);
