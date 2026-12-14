@@ -4,6 +4,7 @@ import { GAME_TITLE, RAD2DEG } from '@krawall/shared';
 import type { ShotAngle, SurfaceType } from '@krawall/shared';
 import type { ViewRect } from '../render/layout';
 import { JoinCard } from './JoinCard';
+import { OverviewHud } from './OverviewHud';
 import { LobbyScreen } from './LobbyScreen';
 
 const SURFACE_LABEL: Record<SurfaceType, string> = {
@@ -94,6 +95,17 @@ export interface ResultRow {
   gain: string;
   total: string;
   highlight: boolean;
+  /** Teamfarbe (Modus Teams) – erscheint als Ring um den Farbpunkt. */
+  teamHex?: string;
+}
+
+/** Ein Team auf der Ergebnistafel. */
+export interface ResultTeam {
+  name: string;
+  colorHex: string;
+  total: string;
+  gain: string;
+  highlight: boolean;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, html = ''): HTMLElementTagNameMap[K] {
@@ -125,6 +137,7 @@ export class TileHud {
   private readonly interactChip: HTMLDivElement;
   private readonly blindNode: HTMLDivElement;
   private readonly frostNode: HTMLDivElement;
+  private readonly teamChip: HTMLSpanElement;
   private lastItems = '';
   private toastTimer = 0;
   private lastStats = '';
@@ -144,6 +157,8 @@ export class TileHud {
     // Der Name kommt vom Handy: als Text einsetzen, nie als HTML.
     el('span', 'tag-name', tag).textContent = name;
     this.linkChip = el('span', 'phone', tag);
+    this.teamChip = el('span', 'team-chip', tag);
+    this.teamChip.hidden = true;
     this.stats = el('div', 'stats card', this.root);
     this.toastNode = el('div', 'toast', this.root);
     this.place = el('div', 'place card', this.root);
@@ -177,6 +192,13 @@ export class TileHud {
     // Blendung (Paparazzo) und Frost liegen über der ganzen Kachel.
     this.frostNode = el('div', 'frost-overlay', this.root);
     this.blindNode = el('div', 'blind-overlay', this.root, '<span>📸 Geblendet!</span>');
+  }
+
+  /** Modus Teams: Teamname neben dem Namen. */
+  setTeam(team: { name: string; hex: string } | null): void {
+    this.teamChip.hidden = !team;
+    this.teamChip.textContent = team?.name ?? '';
+    this.teamChip.style.background = team?.hex ?? '';
   }
 
   /**
@@ -331,6 +353,7 @@ export class TileHud {
 
 export class Hud {
   readonly lobby: LobbyScreen;
+  readonly overview: OverviewHud;
   /** Beitritts-Karte während einer Runde (Taste J), für Nachzügler. */
   readonly join: JoinCard;
   readonly tiles: TileHud[] = [];
@@ -344,6 +367,8 @@ export class Hud {
   private readonly finalLabel: HTMLDivElement;
   private readonly banner: HTMLDivElement;
   private readonly result: HTMLDivElement;
+  private readonly emoteFeed: HTMLDivElement;
+  private readonly note: HTMLDivElement;
   private readonly help: HTMLDivElement;
   private readonly debug: HTMLPreElement;
   private readonly feedBox: HTMLDivElement;
@@ -357,6 +382,7 @@ export class Hud {
 
   constructor(private readonly root: HTMLElement) {
     this.tileLayer = el('div', 'tiles', root);
+    this.overview = new OverviewHud(root);
     this.feedBox = el('div', 'feed', root);
     this.spare = el('div', 'spare hidden', root);
     this.spareTitle = el('div', 'spare-title', this.spare);
@@ -388,6 +414,8 @@ export class Hud {
         ['⌫ · Esc', 'Runde neu starten · zur Lobby'],
         ['B · N · M', 'Debug · Physik-Linien · Schatten'],
         ['J', 'Beitritts-Karte ein/aus'],
+        ['K · L', 'Musik · alle Töne an/aus'],
+        ['O', 'Übersichtskamera ↔ Splitscreen'],
         ['H', 'diese Hilfe aus/ein'],
       ]
         .map(([key, text]) => `<div><b>${key}</b>${text}</div>`)
@@ -398,6 +426,8 @@ export class Hud {
     this.result = el('div', 'result card', root);
     this.join = new JoinCard(root, 'join-overlay hidden', 'Wer jetzt beitritt, schaut zu und spielt ab der nächsten Lobby mit · J blendet aus');
     this.debug = el('pre', 'debug card', root);
+    this.emoteFeed = el('div', 'emote-feed', root);
+    this.note = el('div', 'flash-note card', root);
   }
 
   /** Lobby oder Runde: schaltet die passenden Anzeigen ein. */
@@ -526,15 +556,26 @@ export class Hud {
   }
 
   /** Ergebnistafel: nach jedem Loch mit der Erklärung jedes Punkts, am Ende mit dem Endstand. */
-  showResult(title: string, rows: ResultRow[], hint: string): void {
+  showResult(title: string, rows: ResultRow[], hint: string, teams: ResultTeam[] = []): void {
     this.result.innerHTML = '';
     el('div', 'result-title', this.result).textContent = title;
+    if (teams.length > 0) {
+      const bar = el('div', 'result-teams', this.result);
+      for (const team of teams) {
+        const card = el('div', `result-team${team.highlight ? ' top' : ''}`, bar);
+        card.style.setProperty('--team', team.colorHex);
+        el('span', 'rt-name', card).textContent = team.name;
+        el('span', 'rt-total', card).textContent = team.total;
+        if (team.gain) el('span', 'rt-gain', card).textContent = team.gain;
+      }
+    }
     const table = el('div', 'result-rows', this.result);
     for (const row of rows) {
       const line = el('div', `result-row${row.highlight ? ' top' : ''}`, table);
       line.style.setProperty('--player', row.colorHex);
       el('span', 'rr-place', line).textContent = row.rank;
-      el('span', 'rr-dot', line);
+      const dot = el('span', 'rr-dot', line);
+      if (row.teamHex) dot.style.boxShadow = `0 0 0 3px ${row.teamHex}`;
       el('span', 'rr-name', line).textContent = row.name;
       el('span', 'rr-detail', line).textContent = row.detail;
       el('span', 'rr-gain', line).textContent = row.gain;
@@ -548,6 +589,24 @@ export class Hud {
   /** Nur die Zeile unter der Tafel ändern (z. B. "Weiter in 5 s"). */
   setResultHint(hint: string): void {
     if (this.resultHint && this.resultHint.textContent !== hint) this.resultHint.textContent = hint;
+  }
+
+  /** Kurzer Hinweis oben in der Mitte (Tastenkürzel am Display). */
+  flashNote(text: string): void {
+    this.note.textContent = text;
+    this.note.classList.remove('show');
+    void this.note.offsetWidth;
+    this.note.classList.add('show');
+  }
+
+  /** Emote von Zuschauern (oder Spielern ohne Golfer im Bild): Blase, die unten links aufsteigt. */
+  showEmote(name: string, icon: string, colorHex: string): void {
+    const bubble = el('div', 'emote-bubble', this.emoteFeed);
+    bubble.style.setProperty('--player', colorHex);
+    el('span', 'eb-icon', bubble).textContent = icon;
+    el('span', 'eb-name', bubble).textContent = name;
+    while (this.emoteFeed.children.length > 6) this.emoteFeed.firstElementChild?.remove();
+    window.setTimeout(() => bubble.remove(), 3200);
   }
 
   hideResult(): void {

@@ -1,5 +1,7 @@
 // Geräte-Funktionen des Handys: Vollbild, Querformat, Bildschirm wach halten, Vibration.
 
+import { blip } from './uisound';
+
 let wakeLock: { release(): Promise<void> } | null = null;
 
 async function requestWakeLock(): Promise<void> {
@@ -53,6 +55,7 @@ const PATTERNS: Record<string, number | number[]> = {
 
 /** Vibration; wo es keine gibt (iOS Safari), übernimmt das Aufblitzen des Controllers. */
 export function buzz(kind: string): boolean {
+  blip(kind);
   try {
     return typeof navigator.vibrate === 'function' && navigator.vibrate(PATTERNS[kind] ?? 30);
   } catch {

@@ -10,6 +10,8 @@ import { LobbyView } from './lobby';
 import { Pad } from './pad';
 import { loadProfile, saveProfile } from './profile';
 import { WatchView } from './watch';
+import { trackStats } from './stats';
+import { unlockPhoneSound } from './uisound';
 
 type Screen = 'join' | 'lobby' | 'pad' | 'watch';
 
@@ -37,7 +39,16 @@ const join = new JoinScreen(app, profile, urlRoom, (room, chosen) => {
 });
 const lobby = new LobbyView(app, conn);
 const pad = new Pad(app, conn);
-const watch = new WatchView(app);
+const watch = new WatchView(app, conn);
+
+/** Neu freigeschaltete Kosmetik kurz gross zeigen. */
+function announceUnlock(text: string): void {
+  const pop = document.createElement('div');
+  pop.className = 'unlock-pop';
+  pop.textContent = text;
+  document.body.appendChild(pop);
+  window.setTimeout(() => pop.remove(), 4200);
+}
 
 lobby.onLeave = pad.onLeave = watch.onLeave = () => conn.leave();
 lobby.onAppearance = (patch) => {
@@ -118,9 +129,18 @@ conn.onMessage = (message) => {
     case 'ping':
       conn.send({ t: 'pong', ts: message.ts });
       break;
-    default:
+    default: {
+      const me = lobbyState?.players.find((p) => p.id === conn.id);
+      const tracked = trackStats(message, conn.id, me?.role === 'player');
+      if (tracked) {
+        lobby.refreshStats();
+        if (tracked.unlocked.length > 0) {
+          announceUnlock(`🎁 Neu freigeschaltet: ${tracked.unlocked.map((c) => `${c.icon} ${c.name}`).join(', ')} – im Reiter „Outfit“`);
+        }
+      }
       pad.onMessage(message);
       watch.onMessage(message);
+    }
   }
 };
 
@@ -143,6 +163,7 @@ if (session && profile.name && isRoomCode(session.room) && (!urlRoom || urlRoom 
 
 // Kein Scrollen, Zoomen oder Kontextmenü während des Spielens.
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('pointerdown', () => unlockPhoneSound());
 document.addEventListener(
   'touchmove',
   (e) => {

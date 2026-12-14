@@ -278,7 +278,7 @@ export class BotBrain {
         case 'frostbeule': {
           const range = sim.items.throwRange(params);
           const target = sim.players.find((p) => {
-            if (p === player || !sim.items.canTarget(p)) return false;
+            if (p === player || !sim.items.canTarget(p, player.id)) return false;
             return Math.abs(Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) - range) < 4;
           });
           if (walking && target) {

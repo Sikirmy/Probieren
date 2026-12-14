@@ -4,13 +4,16 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 6 – alle 17 Items, Golfcart, Wind, Eis und Minen.** Bis zu 8 Spieler treten per QR-Code bei.
-Ein Match geht über drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer zuerst
-einlocht, bekommt die meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs liegen Item-Koffer:
+**Stand: Meilenstein 7 – Modi, Teams, Übersichtskamera, Kosmetik, Emotes, Sound.** Bis zu 8 Spieler treten per
+QR-Code bei. Ein Match geht über drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer
+zuerst einlocht, bekommt die meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs liegen Item-Koffer:
 Alle 17 Items sind spielbar – vom Golfcart über Luftschlag und Frost-Bombe bis zum Fernrohr-Schuss –, dazu der
 Schlägerschwung im Nahkampf. Wer getroffen wird, ist kurz gestunnt – ein dreistufiger Schutz verhindert
-Dauer-Stuns. Wind lenkt Bälle in der Luft ab. Bots füllen freie Plätze und setzen alle Items ein. Die Grafik
-wird in einem späteren Schritt überarbeitet.
+Dauer-Stuns. Wind lenkt Bälle in der Luft ab. Bots füllen freie Plätze und setzen alle Items ein.
+Gespielt wird **Jeder gegen jeden**, in **Teams** (2–4), als **Pure Golf** ohne Kampf oder mit **eigenen Regeln**.
+Statt Splitscreen gibt es auf Wunsch eine **Übersichtskamera** für alle. Golfer tragen Hüte, Gesichter, Outfits,
+alberne Schläger und Ball-Spuren, die man durch Spielen freischaltet, und schicken **Emotes** vom Handy. Das
+Display spielt Musik und Geräusche. Die Grafik wird in einem späteren Schritt überarbeitet.
 
 | Lobby | Im Loch: acht Spieler, acht Kacheln |
 |---|---|
@@ -23,6 +26,14 @@ wird in einem späteren Schritt überarbeitet.
 | Nahkampf | Items am Handy |
 |---|---|
 | ![Zwei Kacheln: links der Angreifer mit „Knockout! +5“, rechts das Opfer mit Sternen über dem Kopf, oben links der Killfeed](docs/bild-kampf.png) | ![Handy: eine Item-Karte wird gehalten, darüber erklärt ein Panel den Suchdackel und nennt das Ziel Lena; rechts die Knöpfe Schläger, Schleichen, Hecht und Sprung](docs/bild-handy-items.png) |
+
+| Modus Teams in der Lobby | Übersichtskamera |
+|---|---|
+| ![Lobby: drei Golfer mit Krone, Kochmütze und Partyhut, Teamringe am Boden, Karten mit Team Feuer und Team Wasser, über einem Golfer ein Emote](docs/bild-lobby-teams.png) | ![Eine gemeinsame Kamera zeigt das ganze Loch von schräg oben, Namensschilder über den Golfern, unten eine Leiste mit Punkten pro Spieler](docs/bild-uebersicht.png) |
+
+| Outfit am Handy | Match-Einstellungen am Handy |
+|---|---|
+| ![Handy, Reiter Outfit: Hut Krone, Gesicht, Outfit, Schläger Baguette, Ball-Spur; darunter die eigene Bilanz](docs/bild-handy-outfit.png) | ![Handy, Reiter Match: Teams 2/3/4, Eigenbeschuss, Kamera Splitscreen oder Übersicht, Wind, Musik, Schatten, Töne am Handy](docs/bild-handy-regeln.png) |
 
 | Golfcart | Zielwahl für die Himmelspost am Handy |
 |---|---|
@@ -77,11 +88,52 @@ ersten Start „Zugriff zulassen“ wählen).
 - Höchstens **8 Spieler**, Bots eingerechnet. Wer danach beitritt, schaut zu und rückt nach, sobald ein Platz
   frei wird.
 - Der **VIP** wählt die Zahl der Löcher (3, 6, 9 oder 18), holt mit **+** Bots dazu, kann Leute und Bots aus dem
-  Raum entfernen (✕ neben dem Namen, zweimal tippen) und Schatten ein- oder ausschalten. Verlässt er den Raum
+  Raum entfernen (✕ neben dem Namen, zweimal tippen) und stellt Modus und Regeln ein (siehe unten). Verlässt er den Raum
   oder ist sein Handy länger als 10 s weg, wird der nächste Spieler VIP.
 - „Match starten“ ist erst frei, wenn alle verbundenen Spieler bereit sind. Ein getrenntes Handy hält die
   anderen nicht auf. Bots sind immer bereit.
 - Der Kurs „Moosgrund“ hat drei Löcher. Bei 6, 9 oder 18 Löchern wird er mehrmals hintereinander gespielt.
+- Die Lobby am Handy hat drei Reiter: **Golfer** (Name, Farbe, Figur), **Outfit** (Kosmetik) und **Match**
+  (Einstellungen; ändern darf nur der VIP, alle anderen sehen sie). Rechts steht immer „Bereit“ und eine
+  Zusammenfassung der Regeln; die Lobby am Display zeigt dieselbe Zusammenfassung.
+
+### Modi
+
+| Modus | Was gilt |
+|---|---|
+| ⚔️ Jeder gegen jeden | alle Items, Nahkampf an – wie bisher |
+| 🤝 Teams | 2, 3 oder 4 Teams (Feuer, Wasser, Blitz, Wiese). Jeder Einlocher punktet fürs Team; das Team mit der höchsten Summe gewinnt, alle Mitglieder zählen als Sieger. **Eigenbeschuss** aus (Standard): Treffer auf Mitspieler prallen ab, Suchdackel und Minen verschonen sie. |
+| ⛳ Pure Golf | nur die vier Items ohne Kampf (Flummi-Treter, Käseglocke, Doppelter Espresso, Düsen-Driver), kein Nahkampf |
+| 🛠️ Eigene Regeln | Item-Liste (jedes Item an/aus), Nahkampf an/aus, Koffer-Respawn 5/10/20/40 s, Zeitfaktor 0,5–2× für Zeitlimit, Schlussphase und Verlängerung |
+
+Für alle Modi wählt der VIP ausserdem Wind, **Kamera** (Splitscreen oder Übersicht), Musik und Schatten. Im
+Modus Teams wählt jeder sein Team am Handy; Neue kommen ins kleinste Team, der VIP kann **mischen**. Das Ergebnis
+zeigt oben die Team-Summen, darunter die Spieler mit Teamring.
+
+### Übersichtskamera
+
+Statt einer Kachel pro Spieler zeigt eine gemeinsame Kamera alle Golfer, ihre Bälle und das Loch und zoomt weich
+mit. Über jedem Golfer steht ein Namensschild (mit Power-Leiste beim Aufladen und Hinweisen wie Stun oder
+Lock-on), unten eine Leiste mit Punkten, Schlägen, Distanz und Items. Taste **O** schaltet auch mitten im Loch um.
+
+### Kosmetik und Emotes
+
+- Fünf Fächer: **Hut**, **Gesicht**, **Outfit** (Muster), **Schläger** (Baguette, Pfanne, Zuckerstange, Fisch,
+  Schirm, Flamingo …) und **Ball-Spur** (Funken, Blasen, Herzen, Regenbogen, Feuer, Konfetti).
+- Ein Teil ist von Anfang an frei, der Rest wird durch Spielen freigeschaltet (gespielte Matches, Siege,
+  eingelochte Bälle, Knockouts). Die Bilanz und die Auswahl speichert das Handy im `localStorage` – es gibt kein
+  Konto. Neu Freigeschaltetes meldet das Handy nach dem Match.
+- **Emotes:** Der 😀-Knopf öffnet ein Rad mit acht Emotes (Hallo, Haha, Jaaa, Läuft, Grrr, Oh nein, Bravo, Gut
+  gespielt). Sie erscheinen als Sprechblase über dem Golfer, in der Lobby und im Match. Auch Zuschauer können
+  Emotes schicken; sie laufen dann im Emote-Feed am Rand. Kurze Sperre gegen Dauerfeuer. Bots jubeln mit.
+
+### Sound
+
+Musik und Geräusche kommen nur vom Display: eigene Musik für Lobby, Loch, Schlussphase und Ergebnis, dazu
+Geräusche für Schläge, Einlochen, Countdown, Treffer und jedes Item. Alles wird im Browser erzeugt (WebAudio),
+es gibt keine Audio-Dateien. Browser spielen Ton erst nach einer Eingabe – ein Klick oder Tastendruck am Display
+genügt. Taste **K** schaltet die Musik, **L** alle Töne. Das Handy ist standardmässig stumm; im Menü (☰) bzw.
+in den Match-Einstellungen lassen sich leise Klick-Töne einschalten.
 
 ## Das Match
 
@@ -289,6 +341,9 @@ frei. Solange man spielt (den Bildschirm berührt), bleibt das Handy trotzdem wa
 | überall | B | Debug-Overlay (FPS, Simulationszeit, Kacheln, Schatten-Art, Stand des Matches, Latenz pro Handy) |
 | überall | N | Physik-Linien (alle Kollider) |
 | überall | M | Schatten an/aus |
+| überall | K | Musik an/aus |
+| überall | L | alle Töne an/aus |
+| überall | O | Kamera: Splitscreen ↔ Übersicht |
 | Match | J | Beitritts-Karte mit QR-Code ein/aus |
 | Match | H | Tastatur-Hilfe ein/aus |
 
@@ -390,14 +445,15 @@ Läuft ohne Browser und prüft: die Daten (Löcher, Items, Balancing), die Simul
 Untergrund, Einlochen und Lip-out, Laufen, Springen, Hechtsprung, Schlaghaltung, Wasser-Reset, Checkpoints,
 Brücken, acht Spieler gleichzeitig), die Punktevergabe und den Ablauf eines Matches (Zeitlimit, Schlussphase,
 Verlängerung, Ergebnis, Endstand, Knockouts), Stun und Trefferschutz, Nahkampf, Ball-Treffer, Koffer und jedes
-der sechs Items, das Wegenetz und die Bots (lochen auf allen Löchern innerhalb des Zeitlimits ein), die
-Lobby-Logik, die Splitscreen-Aufteilung, die Eingabe vom Handy und den Relay-Server.
+der Items, das Wegenetz und die Bots (lochen auf allen Löchern innerhalb des Zeitlimits ein), die
+Lobby-Logik, die Modi (Regeln je Modus, Teams, Teamwertung, kein Eigenbeschuss), die Kosmetik, die
+Splitscreen-Aufteilung, die Eingabe vom Handy und den Relay-Server.
 
 ```bash
 npm run e2e
 ```
 
-Fünf End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
+Sechs End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
 
 - `npm run e2e:handy` – ein Display und ein Handy: Beitritt per QR-Code, Lobby, Zielen, Schlag, Laufen,
   Einlochen mit Punkten, weiter zum nächsten Loch, Reconnect, Verlassen, Tastatur-Hilfe.
@@ -411,6 +467,9 @@ Fünf End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
 - `npm run e2e:chaos` – zwei Handys: Wind auf Minikarte und Kachel, Golfcart fahren (Gas, Lenken), Einsteigen als
   Mitfahrer und Aussteigen, Himmelspost per Zielwahl auf der Minikarte, Paparazzo-Blendung, Frostbeule,
   XXL-Brezel, Mine entschärfen mit dem Kontext-Knopf, Adlerauge-Zoom.
+- `npm run e2e:modi` – zwei Handys und ein Bot: Modus Teams einstellen, Team wählen, Outfit mit freigeschalteter
+  und gesperrter Kosmetik, Emotes in Lobby und Match, Übersichtskamera mit Namensschildern, kein Eigenbeschuss,
+  Team-Ergebnis am Display und am Handy, Musik je Phase, Umschalten auf Splitscreen mit O.
 
 Die Server müssen dafür laufen (`npm run dev`), und [Playwright](https://playwright.dev) mit Chromium muss
 installiert sein; es gehört bewusst nicht zu den Abhängigkeiten des Projekts. Screenshots landen in `e2e/out/`.

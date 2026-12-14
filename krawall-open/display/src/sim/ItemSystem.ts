@@ -107,6 +107,8 @@ export class ItemSystem {
   private readonly shoveCooldown = new Map<string, number>();
   /** Ids der Items, die in diesem Loch aus Koffern kommen. Leer = keine Koffer. */
   enabled: string[];
+  /** Lobby-Option (Eigene Regeln): Respawn der Koffer in s; null = Wert aus dem Balancing. */
+  respawnTime: number | null = null;
   private nextRocketId = 1;
 
   constructor(readonly sim: SimWorld) {
@@ -139,7 +141,7 @@ export class ItemSystem {
           if (Math.abs(player.pos.y - crate.pos.y) > 2.5) continue;
           const itemId = this.roll(player);
           if (!itemId || !this.give(player, itemId)) continue;
-          crate.respawnLeft = sim.bal.items.respawnTime;
+          crate.respawnLeft = this.respawnTime ?? sim.bal.items.respawnTime;
           sim.emit({ type: 'pickup', playerId: player.id, itemId, pos: { ...crate.pos } });
           break;
         }
@@ -262,14 +264,14 @@ export class ItemSystem {
         const range = this.throwRange(params);
         const lx = player.pos.x + Math.sin(player.aimYaw) * range;
         const lz = player.pos.z + Math.cos(player.aimYaw) * range;
-        const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o) && Math.hypot(o.pos.x - lx, o.pos.z - lz) <= params.radius);
+        const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o, player.id) && Math.hypot(o.pos.x - lx, o.pos.z - lz) <= params.radius);
         return { ...base, shape: 'throw', range, reach: range, radius: params.radius, targets: targets.map((p) => p.id) };
       }
       case 'himmelspost':
       case 'miesepeterwolke': {
         const at = this.mapTarget(player, params, null);
         const radius = params.radius;
-        const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o) && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) <= radius);
+        const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o, player.id) && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) <= radius);
         return { ...base, shape: 'area', range: params.range, reach: params.range, radius, at, targets: targets.map((p) => p.id) };
       }
       case 'maulwurfshuegel':
@@ -281,8 +283,8 @@ export class ItemSystem {
   }
 
   /** Kann ein Item diesen Spieler gerade anvisieren? (treffbar und nicht unsichtbar) */
-  canTarget(other: PlayerSim): boolean {
-    return other.targetable && !other.hidden;
+  canTarget(other: PlayerSim, by?: PlayerId | null): boolean {
+    return other.targetable && !other.hidden && !this.sim.allies(by, other.id);
   }
 
   /** Wurfweite der Frostbeule auf ebenem Boden. */
@@ -352,7 +354,7 @@ export class ItemSystem {
   inCone(player: PlayerSim, range: number, coneDeg: number, cover = false): PlayerSim[] {
     const half = (coneDeg * DEG2RAD) / 2;
     return this.sim.players.filter((other) => {
-      if (other === player || !this.canTarget(other)) return false;
+      if (other === player || !this.canTarget(other, player.id)) return false;
       const dx = other.pos.x - player.pos.x;
       const dz = other.pos.z - player.pos.z;
       const d = Math.hypot(dx, dz);
@@ -377,7 +379,7 @@ export class ItemSystem {
     let target: PlayerSim | null = null;
     let bestAngle = params.assistDeg * DEG2RAD;
     for (const other of this.sim.players) {
-      if (other === player || !this.canTarget(other)) continue;
+      if (other === player || !this.canTarget(other, player.id)) continue;
       const dx = other.pos.x - player.pos.x;
       const dz = other.pos.z - player.pos.z;
       const dist = Math.hypot(dx, dz);
@@ -410,7 +412,7 @@ export class ItemSystem {
     let best: PlayerSim | null = null;
     let bestDist = range;
     for (const other of this.sim.players) {
-      if (other === player || !this.canTarget(other)) continue;
+      if (other === player || !this.canTarget(other, player.id)) continue;
       const d = Math.hypot(other.pos.x - player.pos.x, other.pos.y - player.pos.y, other.pos.z - player.pos.z);
       if (d <= bestDist) {
         bestDist = d;
@@ -445,7 +447,7 @@ export class ItemSystem {
       const rocket = this.rockets[i];
       rocket.age += dt;
       const target = rocket.targetId ? sim.getPlayer(rocket.targetId) : undefined;
-      if (target && this.canTarget(target)) {
+      if (target && this.canTarget(target, rocket.ownerId)) {
         target.locked = true;
         // Zum Ziel eindrehen – aber nur so schnell, wie der Dackel wenden kann.
         const tx = target.pos.x - rocket.pos.x;
@@ -575,6 +577,7 @@ export class ItemSystem {
         (p) =>
           p.targetable &&
           p.id !== mine.ownerId &&
+          !this.sim.allies(mine.ownerId, p.id) &&
           !p.sneaking &&
           (p.grounded || p.riding) &&
           Math.hypot(p.pos.x - mine.pos.x, p.pos.z - mine.pos.z) <= params.triggerRadius * (p.riding ? 1.6 : 1) * Math.max(1, p.giantScale * 0.7) &&
@@ -655,7 +658,7 @@ export class ItemSystem {
     const sim = this.sim;
     const r = params.radius;
     for (const player of sim.players) {
-      if (player.id === ownerId) continue;
+      if (player.id === ownerId || sim.allies(ownerId, player.id)) continue;
       if (Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z) > r || Math.abs(player.pos.y - pos.y) > r) continue;
       if (player.freeze(params.freeze)) sim.emit({ type: 'hit', playerId: player.id, by: ownerId, cause: 'frostbeule', result: 'stunned', stun: params.freeze, pos: { ...player.pos } });
     }
@@ -703,7 +706,7 @@ export class ItemSystem {
       let best: PlayerSim | null = null;
       let bestDist = 40;
       for (const p of sim.players) {
-        if (p.id === cloud.ownerId || !this.canTarget(p)) continue;
+        if (p.id === cloud.ownerId || !this.canTarget(p, cloud.ownerId)) continue;
         const d = Math.hypot(p.pos.x - cloud.pos.x, p.pos.z - cloud.pos.z);
         if (d < bestDist) {
           bestDist = d;
@@ -747,7 +750,7 @@ export class ItemSystem {
       if (giant.giantLeft <= 0 || giant.riding || !giant.targetable) continue;
       const reach = baseR * giant.giantScale + baseR;
       for (const other of sim.players) {
-        if (other === giant || !other.targetable || other.riding) continue;
+        if (other === giant || !other.targetable || other.riding || sim.allies(giant.id, other.id)) continue;
         const dx = other.pos.x - giant.pos.x;
         const dz = other.pos.z - giant.pos.z;
         const d = Math.hypot(dx, dz);

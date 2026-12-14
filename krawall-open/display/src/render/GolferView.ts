@@ -2,8 +2,9 @@
 // (Laufen, Springen, Hechtsprung, Schleichen, Ausholen, Schwung, Jubel).
 
 import * as THREE from 'three';
-import { clamp, damp, lerp } from '@krawall/shared';
-import type { CharacterDef, PlayerMode } from '@krawall/shared';
+import { DEFAULT_COSMETICS, clamp, damp, lerp } from '@krawall/shared';
+import type { CharacterDef, Cosmetics, PlayerMode } from '@krawall/shared';
+import { buildClub, buildCosmeticHat, buildFace, outfitMaterial } from './cosmetics';
 
 /** Was die Animation vom Spieler wissen muss. PlayerSim erfüllt das; die Lobby liefert eine feste Pose. */
 export interface GolferPose {
@@ -41,6 +42,36 @@ const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'horn' | 'raise' | 
   maulwurfshuegel: 'plant',
   nebelkerze: 'plant',
 };
+/** So lange steht ein Emote über dem Golfer (s). */
+const EMOTE_TIME = 2.6;
+
+const emoteCache = new Map<string, THREE.CanvasTexture>();
+/** Emoji in einer weissen Sprechblase als Textur (pro Emoji einmal gemalt). */
+function emoteTexture(icon: string): THREE.CanvasTexture {
+  const cached = emoteCache.get(icon);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  g.beginPath();
+  g.arc(64, 58, 50, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.moveTo(52, 100);
+  g.lineTo(64, 124);
+  g.lineTo(76, 100);
+  g.fill();
+  g.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(icon, 64, 62);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  emoteCache.set(icon, tex);
+  return tex;
+}
+
 /** So lange dauert die Geste nach dem Einsatz (s). */
 const GESTURE_TIME = 0.55;
 
@@ -78,6 +109,13 @@ export class GolferView {
   private readonly flame: THREE.Mesh;
   private readonly materials: THREE.Material[] = [];
   private readonly baseScale = new THREE.Vector3();
+  /** Propellermütze: dreht sich. */
+  private readonly spinner: THREE.Object3D | null;
+  private teamRing: THREE.Mesh | null = null;
+  private readonly emote: THREE.Sprite;
+  private readonly emoteMat: THREE.SpriteMaterial;
+  private emoteLeft = 0;
+  private emoteIcon = '';
   /** Zeigt diese Kachel den Golfer selbst? Nur dann bleibt er unsichtbar halb durchscheinend sichtbar. */
   private ghost = 1;
   private walkPhase = 0;
@@ -86,7 +124,7 @@ export class GolferView {
   private crouch = 0;
   private dive = 0;
 
-  constructor(colorHex: string, character: CharacterDef) {
+  constructor(colorHex: string, character: CharacterDef, cosmetics: Cosmetics = DEFAULT_COSMETICS) {
     const color = new THREE.Color(colorHex);
     const dark = color.clone().multiplyScalar(0.62);
     const shirt = new THREE.MeshLambertMaterial({ color });
@@ -95,7 +133,7 @@ export class GolferView {
     const skin = new THREE.MeshLambertMaterial({ color: SKIN });
     const hatMat = new THREE.MeshLambertMaterial({ color: dark });
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.34, 0.72, 8), shirt);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.34, 0.72, 12), outfitMaterial(cosmetics.outfit, colorHex) ?? shirt);
     torso.position.y = 0.98;
     torso.castShadow = true;
 
@@ -118,30 +156,38 @@ export class GolferView {
     this.armL.position.set(0.4, 1.28, 0);
     this.armR.position.set(-0.4, 1.28, 0);
 
-    // Schläger in der rechten Hand
-    const club = new THREE.Group();
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5),
-      new THREE.MeshLambertMaterial({ color: 0xd9dde5 }),
-    );
-    shaft.position.y = -0.5;
+    // Schläger in der rechten Hand (Skin aus der Kosmetik)
     this.clubMat = new THREE.MeshLambertMaterial({ color: 0x40454f });
-    const clubHead = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.22), this.clubMat);
-    clubHead.position.set(0, -1.0, 0.08);
+    const { group: club, tip } = buildClub(cosmetics.clubSkin, this.clubMat);
     // Düsen-Driver: Flamme am Schlägerkopf.
     this.flame = new THREE.Mesh(
       new THREE.ConeGeometry(0.09, 0.4, 7),
       new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.85 }),
     );
-    this.flame.position.set(0, -1.0, -0.15);
+    this.flame.position.set(tip.x, tip.y, tip.z - 0.23);
     this.flame.rotation.x = -Math.PI / 2;
     this.flame.visible = false;
-    club.add(shaft, clubHead, this.flame);
+    club.add(this.flame);
     club.position.y = -0.52;
     club.rotation.x = -0.55;
     this.armR.add(club);
 
-    this.body.add(torso, head, eyeL, eyeR, this.armL, this.armR, this.buildHat(character.hat, hatMat));
+    let hat: THREE.Group;
+    if (cosmetics.hat === 'standard') {
+      hat = this.buildHat(character.hat, hatMat);
+      this.spinner = null;
+    } else {
+      const built = buildCosmeticHat(cosmetics.hat);
+      hat = built.group;
+      this.spinner = built.spinner;
+    }
+    this.body.add(torso, head, eyeL, eyeR, this.armL, this.armR, hat, buildFace(cosmetics.face));
+
+    // Emote-Blase über dem Kopf (Sprite, immer zur Kamera gedreht).
+    this.emoteMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
+    this.emote = new THREE.Sprite(this.emoteMat);
+    this.emote.renderOrder = 12;
+    this.emote.visible = false;
 
     // Käseglocke: durchscheinende Halbkugel über dem Golfer.
     this.shield = new THREE.Mesh(
@@ -174,7 +220,7 @@ export class GolferView {
     this.ice.visible = false;
     this.ice.renderOrder = 4;
 
-    this.root.add(this.body, this.legL, this.legR, this.shield, this.stars, this.ice);
+    this.root.add(this.body, this.legL, this.legR, this.shield, this.stars, this.ice, this.emote);
     const [wide, tall] = BUILD_SCALE[character.build];
     this.baseScale.set(wide, tall, wide);
     this.root.scale.copy(this.baseScale);
@@ -182,11 +228,26 @@ export class GolferView {
     this.root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh || mesh === this.shield || mesh === this.ice) return;
+      if ((obj as THREE.Sprite).isSprite) return;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) if (!this.materials.includes(m)) this.materials.push(m);
     });
     // Erst nach vorn kippen (Hechtsprung), dann in Blickrichtung drehen.
     this.root.rotation.order = 'YXZ';
+  }
+
+  private updateEmote(dt: number, hidden: boolean): void {
+    if (this.emoteLeft <= 0) {
+      this.emote.visible = false;
+      return;
+    }
+    this.emoteLeft -= dt;
+    const t = EMOTE_TIME - this.emoteLeft;
+    const pop = t < 0.25 ? 0.4 + (t / 0.25) * 0.8 : t < 0.4 ? 1.2 - ((t - 0.25) / 0.15) * 0.2 : 1;
+    this.emote.visible = !hidden;
+    this.emote.scale.setScalar(1.15 * pop);
+    this.emote.position.y = 2.75 + t * 0.18;
+    this.emoteMat.opacity = Math.min(1, this.emoteLeft / 0.5);
   }
 
   private buildHat(kind: CharacterDef['hat'], material: THREE.Material): THREE.Group {
@@ -211,6 +272,34 @@ export class GolferView {
       add(new THREE.BoxGeometry(0.4, 0.04, 0.3), 0, 1.72, 0.34);
     }
     return hat;
+  }
+
+  /** Modus Teams: Ring in Teamfarbe um die Füsse. */
+  setTeam(hex: string | null): void {
+    if (this.teamRing) {
+      this.root.remove(this.teamRing);
+      this.teamRing.geometry.dispose();
+      (this.teamRing.material as THREE.Material).dispose();
+      this.teamRing = null;
+    }
+    if (!hex) return;
+    this.teamRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.5, 0.68, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.85, depthWrite: false }),
+    );
+    this.teamRing.position.y = 0.06;
+    this.teamRing.renderOrder = 3;
+    this.root.add(this.teamRing);
+  }
+
+  /** Emote über dem Kopf zeigen (ploppt auf, schwebt, verblasst). */
+  showEmote(icon: string): void {
+    if (icon !== this.emoteIcon) {
+      this.emoteIcon = icon;
+      this.emoteMat.map = emoteTexture(icon);
+      this.emoteMat.needsUpdate = true;
+    }
+    this.emoteLeft = EMOTE_TIME;
   }
 
   /**
@@ -239,6 +328,8 @@ export class GolferView {
     this.stars.visible = player.mode === 'stunned';
     this.stars.rotation.y = this.time * 7;
     this.ice.visible = player.mode === 'frozen';
+    if (this.spinner) this.spinner.rotation.y += dt * (8 + Math.hypot(player.vel.x, player.vel.z) * 3);
+    this.updateEmote(dt, player.invisibleLeft > 0);
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
     this.root.scale.copy(this.baseScale).multiplyScalar(player.giantScale);

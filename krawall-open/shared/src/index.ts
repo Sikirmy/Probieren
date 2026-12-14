@@ -7,3 +7,5 @@ export * from './items';
 export * from './courses';
 export * from './terrain';
 export * from './scoring';
+export * from './rules';
+export * from './cosmetics';

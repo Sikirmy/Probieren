@@ -65,6 +65,10 @@ export class SimWorld {
   private nextIceId = 1;
   /** Lobby-Option: Schlägerschwung erlaubt. */
   meleeEnabled = true;
+  /** Modus Teams: Team jedes Spielers. Leer = jeder gegen jeden. */
+  readonly teamOf = new Map<PlayerId, number>();
+  /** Modus Teams: Treffer auf Mitspieler zählen. */
+  friendlyFire = true;
   private readonly rayDir = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
   private readonly terrainHandle: number;
@@ -265,6 +269,7 @@ export class SimWorld {
 
   /** Treffer auf einen Spieler auswerten und melden. Alle Trefferquellen laufen hier durch. */
   hitPlayer(target: PlayerSim, spec: HitSpec): HitResult {
+    if (this.allies(spec.by, target.id)) return 'immune';
     const result = target.hit(spec.stun, spec.dirX, spec.dirZ, spec.knockback, spec.kind);
     this.emit({
       type: 'hit',
@@ -278,6 +283,13 @@ export class SimWorld {
     return result;
   }
 
+  /** Gleiches Team und Eigenbeschuss aus? Dann trifft nichts von `by` den Spieler `id`. */
+  allies(by: PlayerId | null | undefined, id: PlayerId): boolean {
+    if (this.friendlyFire || !by || by === id) return false;
+    const team = this.teamOf.get(by);
+    return team !== undefined && team === this.teamOf.get(id);
+  }
+
   /** Schlägerschwung: trifft alle Gegner in Reichweite vor dem Golfer. Ein Treffer gibt dem Angreifer kurz Tempo. */
   melee(attacker: PlayerSim): void {
     if (!this.meleeEnabled) return;
@@ -287,7 +299,7 @@ export class SimWorld {
     let hits = 0;
     let first: PlayerSim | null = null;
     for (const target of this.players) {
-      if (target === attacker || !target.targetable) continue;
+      if (target === attacker || !target.targetable || this.allies(attacker.id, target.id)) continue;
       const dx = target.pos.x - attacker.pos.x;
       const dz = target.pos.z - attacker.pos.z;
       const dist = Math.hypot(dx, dz);

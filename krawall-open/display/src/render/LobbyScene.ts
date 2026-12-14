@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { DEG2RAD, MAX_PLAYERS } from '@krawall/shared';
-import type { CharacterDef } from '@krawall/shared';
+import type { CharacterDef, Cosmetics } from '@krawall/shared';
 import type { SimWorld } from '../sim/SimWorld';
 import { disposeObject } from './dispose';
 import { GolferView } from './GolferView';
@@ -13,6 +13,9 @@ export interface LobbyGolfer {
   id: string;
   colorHex: string;
   character: CharacterDef;
+  cosmetics: Cosmetics;
+  /** Modus Teams: Ring in Teamfarbe. */
+  teamHex: string | null;
   /** Bereit = der Golfer jubelt. */
   ready: boolean;
   connected: boolean;
@@ -85,7 +88,7 @@ export class LobbyScene {
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const golfer = golfers[i] ?? null;
       const entry = this.entries[i];
-      const key = golfer ? `${golfer.id}|${golfer.colorHex}|${golfer.character.id}` : '';
+      const key = golfer ? `${golfer.id}|${golfer.colorHex}|${golfer.character.id}|${JSON.stringify(golfer.cosmetics)}|${golfer.teamHex}` : '';
       if (entry && entry.key === key && golfer) {
         entry.golfer = golfer;
         continue;
@@ -96,11 +99,17 @@ export class LobbyScene {
         this.entries[i] = null;
       }
       if (golfer) {
-        const view = new GolferView(golfer.colorHex, golfer.character);
+        const view = new GolferView(golfer.colorHex, golfer.character, golfer.cosmetics);
+        view.setTeam(golfer.teamHex);
         this.root.add(view.root);
         this.entries[i] = { view, key, golfer };
       }
     }
+  }
+
+  /** Emote über einem Golfer in der Lobby. */
+  emote(id: string, icon: string): void {
+    this.entries.find((e) => e?.golfer.id === id)?.view.showEmote(icon);
   }
 
   update(dt: number, aspect: number): void {

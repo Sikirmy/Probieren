@@ -22,8 +22,8 @@ import type {
   EffectKind,
 } from './models';
 
-/** Version 2: Lobby, mehrere Spieler, Rollenwechsel (Meilenstein 3). */
-export const PROTOCOL_VERSION = 2;
+/** Version 3: Modi, Teams, Kosmetik, Emotes (Meilenstein 7). */
+export const PROTOCOL_VERSION = 3;
 
 export type ClientRole = 'display' | 'player' | 'spectator';
 
@@ -286,6 +286,13 @@ export interface MsgEmote {
   id: string;
 }
 
+/** Team wählen (Lobby, Modus Teams). Der VIP kann mit `shuffle` alle neu verteilen. */
+export interface MsgTeam {
+  t: 'team';
+  team?: number;
+  shuffle?: boolean;
+}
+
 /** Antwort auf `ping` (Latenzmessung pro Handy fürs Debug-Overlay). */
 export interface MsgPong {
   t: 'pong';
@@ -304,6 +311,7 @@ export type ControllerToDisplay =
   | MsgAngle
   | MsgItem
   | MsgEmote
+  | MsgTeam
   | MsgPong;
 
 // ═════════════════════════ Spiel-Ebene: Display -> Handy ═════════════════════════
@@ -422,12 +430,22 @@ export interface RankingRow {
   dist: number;
   /** Sekunden bis zum Einlochen oder null. */
   time: number | null;
+  /** Team im Modus Teams, sonst null. */
+  team: number | null;
+}
+
+/** Punktestand eines Teams (Modus Teams). */
+export interface TeamRow {
+  team: number;
+  score: number;
 }
 
 /** Rangliste, 2 Hz (für Zuschauer und Info-Leiste). */
 export interface MsgRanking {
   t: 'ranking';
   rows: RankingRow[];
+  /** Nur im Modus Teams, nach Punkten sortiert. */
+  teams?: TeamRow[];
 }
 
 export interface MsgHoleResult {
@@ -441,6 +459,17 @@ export interface MsgMatchResult {
   t: 'matchResult';
   rows: RankingRow[];
   winners: PlayerId[];
+  teams?: TeamRow[];
+  /** Siegerteam(s) im Modus Teams. */
+  winnerTeams?: number[];
+}
+
+/** Ein Emote (von einem Spieler oder Zuschauer) – Zuschauer sehen es auf ihrer Rangliste. */
+export interface MsgEmoteShown {
+  t: 'emote';
+  from: PlayerId;
+  name: string;
+  id: string;
 }
 
 export interface MsgNotice {
@@ -466,6 +495,7 @@ export type DisplayToController =
   | MsgHoleResult
   | MsgMatchResult
   | MsgNotice
+  | MsgEmoteShown
   | MsgPing;
 
 export function isRelayMessage(t: string): boolean {

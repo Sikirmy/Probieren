@@ -1,8 +1,8 @@
 // Wer im Raum ist: Spieler und Zuschauer, ihre Profile, Bereit-Status, Verbindung und der VIP.
 // Reine Logik ohne Grafik und Netz – das Display ist die Quelle, die Handys bekommen Kopien (LobbyState).
 
-import { CHARACTERS, DEFAULT_COSMETICS, DEFAULT_SETTINGS, HOLE_COUNTS, MAX_PLAYERS, PLAYER_COLORS } from '@krawall/shared';
-import type { LobbyState, MatchSettings, PlayerId, PlayerProfile } from '@krawall/shared';
+import { CHARACTERS, DEFAULT_SETTINGS, GAME_MODES, HOLE_COUNTS, ITEMS_BY_ID, ITEM_RESPAWNS, MAX_PLAYERS, PLAYER_COLORS, TIME_SCALES, cleanCosmetics } from '@krawall/shared';
+import type { Cosmetics, LobbyState, MatchSettings, PlayerId, PlayerProfile } from '@krawall/shared';
 
 /** phone = Handy · keyboard = Tastatur am Display (Dev-Hilfe) · bot = vom Display gesteuerter Mitspieler. */
 export type SeatKind = 'phone' | 'keyboard' | 'bot';
@@ -22,6 +22,9 @@ export interface Seat {
   lostAt: number | null;
   /** Laufende Nummer des Beitritts; die Plätze sind danach sortiert. */
   order: number;
+  /** Team (0..3); zählt nur im Modus Teams. */
+  team: number;
+  cosmetics: Cosmetics;
 }
 
 /** So lange darf das Handy des VIP weg sein, bevor ein anderer Spieler die Lobby übernimmt. */
@@ -104,8 +107,11 @@ export class Roster {
       connected: true,
       lostAt: null,
       order,
+      team: 0,
+      cosmetics: cleanCosmetics(profile?.cosmetics),
     };
     if (asPlayer) seat.color = this.freeColor(seat.color, id);
+    seat.team = this.smallestTeam(id);
     // Nach Beitritts-Nummer einsortieren: Stellen sich Handys nach dem Neuladen des Displays in
     // anderer Reihenfolge vor, behalten trotzdem alle ihren Platz in der Reihe.
     const index = this.seats.findIndex((s) => s.order > order);
@@ -160,8 +166,9 @@ export class Roster {
   setProfile(id: PlayerId, profile: Partial<PlayerProfile> | undefined, appearance: boolean): boolean {
     const seat = this.get(id);
     if (!seat || !profile) return false;
-    const before = `${seat.name}|${seat.color}|${seat.character}`;
+    const before = `${seat.name}|${seat.color}|${seat.character}|${JSON.stringify(seat.cosmetics)}`;
     if (profile.name !== undefined) seat.name = cleanName(profile.name);
+    if (appearance && profile.cosmetics !== undefined) seat.cosmetics = cleanCosmetics(profile.cosmetics);
     if (appearance) {
       if (profile.character !== undefined) seat.character = characterIndex(profile.character);
       if (profile.color !== undefined) {
@@ -169,7 +176,40 @@ export class Roster {
         if (seat.role !== 'player' || this.freeColor(wanted, id) === wanted) seat.color = wanted;
       }
     }
-    return before !== `${seat.name}|${seat.color}|${seat.character}`;
+    return before !== `${seat.name}|${seat.color}|${seat.character}|${JSON.stringify(seat.cosmetics)}`;
+  }
+
+  /** Team mit den wenigsten Spielern (bei Gleichstand das erste). */
+  smallestTeam(exceptId: PlayerId | null = null): number {
+    const count = this.settings.teamCount;
+    const sizes = new Array<number>(count).fill(0);
+    for (const s of this.players) if (s.id !== exceptId && s.team < count) sizes[s.team]++;
+    return sizes.indexOf(Math.min(...sizes));
+  }
+
+  /** Spieler wählt ein Team (nur in der Lobby, nur im Modus Teams). */
+  setTeam(id: PlayerId, team: unknown): boolean {
+    const seat = this.get(id);
+    if (!seat || this.settings.mode !== 'teams' || typeof team !== 'number' || !Number.isInteger(team)) return false;
+    if (team < 0 || team >= this.settings.teamCount || team === seat.team) return false;
+    seat.team = team;
+    return true;
+  }
+
+  /** Nach einer Änderung der Teamzahl: Wer in einem Team ist, das es nicht mehr gibt, wechselt ins kleinste. */
+  balanceTeams(): void {
+    for (const seat of this.players) if (seat.team >= this.settings.teamCount) seat.team = this.smallestTeam(seat.id);
+  }
+
+  /** Teams neu mischen: reihum verteilen, Bots zuletzt (VIP-Knopf "Mischen"). */
+  shuffleTeams(random: () => number = Math.random): void {
+    const humans = this.players.filter((s) => s.kind !== 'bot');
+    const bots = this.players.filter((s) => s.kind === 'bot');
+    for (let i = humans.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [humans[i], humans[j]] = [humans[j], humans[i]];
+    }
+    [...humans, ...bots].forEach((seat, i) => (seat.team = i % this.settings.teamCount));
   }
 
   setReady(id: PlayerId, ready: boolean): boolean {
@@ -202,6 +242,7 @@ export class Roster {
       seat.role = 'player';
       seat.color = this.freeColor(seat.color, seat.id);
       seat.ready = seat.kind !== 'phone';
+      seat.team = this.smallestTeam(seat.id);
       promoted.push(seat);
     }
     if (promoted.length > 0) this.updateVip(now);
@@ -242,17 +283,32 @@ export class Roster {
   /** Nur der VIP ändert Einstellungen; es zählen nur bekannte Felder mit gültigem Wert. */
   patchSettings(id: PlayerId, patch: unknown): boolean {
     if (!this.isVip(id) || typeof patch !== 'object' || patch === null) return false;
-    const p = patch as Partial<MatchSettings>;
-    let changed = false;
-    if (typeof p.shadows === 'boolean' && p.shadows !== this.settings.shadows) {
-      this.settings = { ...this.settings, shadows: p.shadows };
-      changed = true;
+    const p = patch as Record<string, unknown>;
+    const next: MatchSettings = { ...this.settings, items: { ...this.settings.items } };
+    const bool = (key: 'shadows' | 'wind' | 'melee' | 'friendlyFire' | 'music') => {
+      if (typeof p[key] === 'boolean') next[key] = p[key] as boolean;
+    };
+    bool('shadows');
+    bool('wind');
+    bool('melee');
+    bool('friendlyFire');
+    bool('music');
+    if ((HOLE_COUNTS as readonly unknown[]).includes(p.holes)) next.holes = p.holes as MatchSettings['holes'];
+    if (GAME_MODES.some((m) => m.id === p.mode)) next.mode = p.mode as MatchSettings['mode'];
+    if (p.camera === 'split' || p.camera === 'overview') next.camera = p.camera;
+    if (p.teamCount === 2 || p.teamCount === 3 || p.teamCount === 4) next.teamCount = p.teamCount;
+    if ((ITEM_RESPAWNS as readonly unknown[]).includes(p.itemRespawn)) next.itemRespawn = p.itemRespawn as number;
+    if ((TIME_SCALES as readonly unknown[]).includes(p.timeScale)) next.timeScale = p.timeScale as number;
+    if (typeof p.items === 'object' && p.items !== null) {
+      for (const [itemId, on] of Object.entries(p.items as Record<string, unknown>)) {
+        if (ITEMS_BY_ID.has(itemId) && typeof on === 'boolean') next.items[itemId] = on;
+      }
     }
-    if ((HOLE_COUNTS as readonly unknown[]).includes(p.holes) && p.holes !== this.settings.holes) {
-      this.settings = { ...this.settings, holes: p.holes as MatchSettings['holes'] };
-      changed = true;
-    }
-    return changed;
+    if (JSON.stringify(next) === JSON.stringify(this.settings)) return false;
+    const teamsChanged = next.teamCount !== this.settings.teamCount || (next.mode === 'teams' && this.settings.mode !== 'teams');
+    this.settings = next;
+    if (teamsChanged) this.balanceTeams();
+    return true;
   }
 
   lobbyState(): LobbyState {
@@ -263,14 +319,14 @@ export class Roster {
           name: seat.name,
           color: seat.color,
           character: CHARACTERS[seat.character].id,
-          cosmetics: DEFAULT_COSMETICS,
+          cosmetics: seat.cosmetics,
         },
         role: seat.role,
         ready: seat.ready,
         isVip: this.isVip(seat.id),
         isBot: seat.kind === 'bot',
         connected: seat.connected,
-        team: null,
+        team: this.settings.mode === 'teams' ? seat.team : null,
       })),
       settings: this.settings,
       vipId: this.vipId,

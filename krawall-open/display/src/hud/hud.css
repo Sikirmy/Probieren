@@ -1212,3 +1212,283 @@ body {
 .tile .frost-overlay.show {
   opacity: 1;
 }
+
+/* ───────── Teams auf der Ergebnistafel ───────── */
+
+.result-teams {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin: 0 0 12px;
+}
+
+.result-team {
+  flex: 1 1 0;
+  max-width: 220px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--team) 28%, rgba(0, 0, 0, 0.35));
+  border: 3px solid var(--team);
+  animation: team-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.result-team.top {
+  transform: scale(1.06);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--team) 70%, transparent);
+}
+
+.rt-name {
+  font-size: 19px;
+}
+
+.rt-total {
+  font-size: 30px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-gain {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  color: #7dff9b;
+}
+
+@keyframes team-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.lc-team {
+  margin: 3px auto 0;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #10202b;
+  width: fit-content;
+}
+
+.lc-team[hidden] {
+  display: none;
+}
+
+.tag .team-chip {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.7em;
+  color: #10202b;
+}
+
+.tag .team-chip[hidden] {
+  display: none;
+}
+
+/* ───────── Emotes von Zuschauern ───────── */
+
+.emote-feed {
+  position: absolute;
+  z-index: 6;
+  left: 14px;
+  bottom: 70px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.emote-bubble {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #10202b;
+  font-size: 17px;
+  border: 3px solid var(--player);
+  animation: emote-rise 3.2s ease-out forwards;
+}
+
+.eb-icon {
+  font-size: 28px;
+}
+
+@keyframes emote-rise {
+  0% {
+    transform: translateX(-120%) scale(0.6);
+    opacity: 0;
+  }
+  10% {
+    transform: translateX(0) scale(1.08);
+    opacity: 1;
+  }
+  15% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+
+.flash-note {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  font-size: 22px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flash-note.show {
+  animation: note-flash 1.6s ease-out;
+}
+
+@keyframes note-flash {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.05);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ───────── Übersichtskamera ───────── */
+
+.overview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.overview.hidden,
+[data-phase='lobby'] .overview {
+  display: none;
+}
+
+.ov-labels {
+  position: absolute;
+  inset: 0;
+}
+
+.ov-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+
+.ov-name {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--player);
+  color: #10202b;
+  text-shadow: none;
+  box-shadow: 0 0 0 3px var(--team, transparent);
+}
+
+.ov-status:empty {
+  display: none;
+}
+
+.ov-label.alert .ov-status {
+  color: #ff5a5a;
+  animation: ov-blink 0.4s steps(2) infinite;
+}
+
+@keyframes ov-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.ov-bar {
+  width: 64px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.ov-fill {
+  height: 100%;
+  background: var(--player);
+}
+
+.ov-fill.over {
+  background: #ff5a3c;
+}
+
+.ov-strip {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  max-width: 96vw;
+}
+
+.ov-card {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 10px;
+  min-width: 130px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  background: rgba(20, 32, 43, 0.86);
+  border-left: 6px solid var(--player);
+  box-shadow: inset 0 -3px 0 var(--team, transparent);
+  font-size: 14px;
+}
+
+.ov-card.done {
+  opacity: 0.7;
+}
+
+.ov-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+
+.ov-card-points {
+  text-align: right;
+  color: var(--accent);
+}
+
+.ov-card-info {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.ov-card-items {
+  text-align: right;
+  font-size: 15px;
+}

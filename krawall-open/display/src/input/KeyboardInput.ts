@@ -20,7 +20,10 @@ export type KeyCommand =
   | 'help'
   | 'join'
   | 'keyboardPlayer'
-  | 'bot';
+  | 'bot'
+  | 'music'
+  | 'sound'
+  | 'camera';
 
 const COMMAND_KEYS: Record<string, KeyCommand> = {
   Enter: 'confirm',
@@ -34,6 +37,9 @@ const COMMAND_KEYS: Record<string, KeyCommand> = {
   KeyJ: 'join',
   KeyT: 'keyboardPlayer',
   KeyG: 'bot',
+  KeyK: 'music',
+  KeyL: 'sound',
+  KeyO: 'camera',
 };
 
 const BLOCK_DEFAULT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', 'Tab']);

@@ -2,7 +2,7 @@
 // rechts die Aktions-Buttons bzw. im Schlag-Modus Winkel, Power-Leiste und Schlag-Button.
 // Der Joystick-Zustand geht mit 30 Hz raus, Buttons sofort als Ereignis.
 
-import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS } from '@krawall/shared';
+import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS, TEAMS } from '@krawall/shared';
 import type {
   ButtonId,
   EffectKind,
@@ -16,12 +16,15 @@ import type {
   MsgMatchResult,
   MsgYou,
   RankingRow,
+  TeamRow,
 } from '@krawall/shared';
 import type { Connection } from './connection';
 import { buzz } from './device';
 import { Joystick } from './joystick';
 import { Minimap } from './minimap';
 import { renderRanking } from './ranking';
+import { EmoteButton } from './emotes';
+import { phoneSoundOn, setPhoneSound } from './uisound';
 
 /** Ab so langem Halten (ms) oder so viel Bewegung (px) wird aus dem Tipp auf eine Item-Karte ein Zielen. */
 const ITEM_HOLD_MS = 180;
@@ -143,6 +146,7 @@ export class Pad {
   private phase: MatchPhase = 'playing';
   private phaseLeft = 0;
   private ranking: RankingRow[] = [];
+  private teams: TeamRow[] | undefined;
   private holeIndex = 0;
   private holeTotal = 1;
   private holeResult: MsgHoleResult | null = null;
@@ -172,6 +176,7 @@ export class Pad {
     stats.append(' m');
     this.clock = el('span', 'clock', bar);
     this.holeName = el('span', 'hole', bar);
+    new EmoteButton(bar, this.root, conn);
     const leave = el('button', 'leave', bar, '☰');
     leave.addEventListener('click', () => this.menu.classList.toggle('show'));
     this.effectRow = el('div', 'effects', this.root);
@@ -271,6 +276,13 @@ export class Pad {
     this.endRoundButton.addEventListener('click', () => {
       this.menu.classList.remove('show');
       this.conn.send({ t: 'vip', action: 'backToLobby' });
+    });
+    const soundToggle = el('button', 'menu-item', sheet);
+    const paintSound = () => (soundToggle.textContent = phoneSoundOn() ? '🔊 Töne am Handy: an' : '🔇 Töne am Handy: aus');
+    paintSound();
+    soundToggle.addEventListener('click', () => {
+      setPhoneSound(!phoneSoundOn());
+      paintSound();
     });
     const leaveRoom = el('button', 'menu-item danger', sheet, 'Raum verlassen');
     leaveRoom.addEventListener('click', () => {
@@ -704,7 +716,8 @@ export class Pad {
         break;
       case 'ranking':
         this.ranking = msg.rows;
-        if (this.veil.classList.contains('show') && this.phase !== 'matchResult') renderRanking(this.veilRanking, this.ranking, this.myId);
+        this.teams = msg.teams;
+        if (this.veil.classList.contains('show') && this.phase !== 'matchResult') renderRanking(this.veilRanking, this.ranking, this.myId, this.teams);
         break;
       default:
         break;
@@ -825,7 +838,9 @@ export class Pad {
         const result = this.matchResult;
         const winners = result.rows.filter((row) => result.winners.includes(row.id)).map((row) => row.name);
         const won = this.myId !== null && result.winners.includes(this.myId);
-        text = won ? '🏆 Du gewinnst!' : `🏆 ${winners.join(' und ')} ${winners.length === 1 ? 'gewinnt' : 'gewinnen'}!`;
+        const teamNames = (result.winnerTeams ?? []).map((t) => TEAMS[t].name);
+        if (teamNames.length > 0) text = won ? `🏆 Dein Team gewinnt!` : `🏆 ${teamNames.join(' und ')} ${teamNames.length === 1 ? 'gewinnt' : 'gewinnen'}!`;
+        else text = won ? '🏆 Du gewinnst!' : `🏆 ${winners.join(' und ')} ${winners.length === 1 ? 'gewinnt' : 'gewinnen'}!`;
         const place = result.rows.findIndex((row) => row.id === this.myId);
         if (place >= 0) sub = `Du: ${place + 1}. Platz mit ${result.rows[place].score} Punkten`;
         ranking = result.rows;
@@ -858,7 +873,7 @@ export class Pad {
     this.veilWait.textContent = wait;
     this.veil.classList.toggle('show', text !== '');
     this.veilRanking.hidden = ranking === null;
-    if (ranking) renderRanking(this.veilRanking, ranking, this.myId);
+    if (ranking) renderRanking(this.veilRanking, ranking, this.myId, this.phase === 'matchResult' ? this.matchResult?.teams : this.teams);
     this.againButton.textContent = again;
     this.againButton.classList.toggle('show', again !== '');
     this.lobbyButton.classList.toggle('show', toLobby);

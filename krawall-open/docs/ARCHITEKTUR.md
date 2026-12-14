@@ -3,7 +3,8 @@
 Couch-Multiplayer-Party-Golf: Ein grosser Bildschirm zeigt das Spiel, bis zu 8 Handys sind die Controller.
 Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und sabotieren sich unterwegs.
 
-Stand: **Meilenstein 6** (alle 17 Items, Golfcart, Wind, Eis, Minen; dazu Nahkampf, Stun und Trefferschutz).
+Stand: **Meilenstein 7** (Modi mit Teams, Übersichtskamera, Kosmetik mit Freischalten, Emotes, Sound und Musik;
+dazu alle 17 Items, Golfcart, Wind, Nahkampf, Stun und Trefferschutz).
 Was schon läuft und was erst als Typ/Daten existiert, steht in [Abschnitt 8](#8-stand-der-meilensteine).
 
 ## 1. Überblick
@@ -69,6 +70,8 @@ krawall-open/
 │   │   ├── courses.ts      Kurs- und Loch-Register
 │   │   ├── terrain.ts      Terrain-Generator (Loch-Datei → Höhenraster + Untergrund)
 │   │   ├── scoring.ts      Punkte eines Lochs als erklärte Zeilen (reine Funktion)
+│   │   ├── rules.ts        Modi und Teams; rulesFor(): was im gewählten Modus gilt (Items, Nahkampf, Zeiten, Teams)
+│   │   ├── cosmetics.ts    Kosmetik-Katalog mit Freischalt-Bedingungen, Bilanz, Emotes
 │   │   └── math.ts
 │   ├── data/
 │   │   ├── balancing.json  alle Spielwerte
@@ -96,10 +99,13 @@ krawall-open/
 │   │   ├── input/          Tastatur + Maus
 │   │   ├── net/            RelayClient (Raum, Nachrichten), RemoteInput (Handy -> PlayerIntent),
 │   │   │                   Minikarte als Bild, QR-Code als SVG
+│   │   ├── audio/Sound.ts  WebAudio: Geräusche und Musik, alles erzeugt, keine Dateien
 │   │   ├── render/         Stage (Renderer, Kacheln, Schatten-Regel), Kurs, Golfer, Ball, Kamera, Partikel,
+│   │   │                   OverviewCamera (eine Kamera für alle), cosmetics (Hüte, Gesichter, Muster, Schläger),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
 │   │   │                   ItemViews (Koffer, Suchdackel, Schusslinie)
-│   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis
+│   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis,
+│   │   │                   OverviewHud (Namensschilder und Spielerleiste der Übersichtskamera), Emote-Feed
 │   │   └── debug/          Physik-Linien
 │   └── test/               Headless-Tests: Simulation (auch mit acht Spielern), Kampf und Items, Match-Ablauf und
 │                           Punkte, Wegenetz und Bots, Lobby-Logik, Kachel-Aufteilung, Eingabe vom Handy; dazu Mess-Skripte
@@ -109,7 +115,10 @@ krawall-open/
 │       ├── main.ts         zeigt je nach Phase und Rolle: Beitreten, Lobby, Controller oder Zuschauer-Ansicht
 │       ├── connection.ts   WebSocket, Beitritt, Token, automatischer Reconnect
 │       ├── join.ts         Raum-Code, Name, Farbe
-│       ├── lobby.ts        Farbe, Golfer, Bereit; für den VIP: Start, Lochzahl, Bots, Entfernen, Schatten
+│       ├── lobby.ts        Reiter Golfer/Outfit/Match, Team-Wahl, Bereit; für den VIP: Modus, Regeln, Start, Bots, Entfernen
+│       ├── emotes.ts       Emote-Knopf mit Rad
+│       ├── stats.ts        Bilanz (Matches, Siege, Einlochen, Knockouts) im localStorage, meldet Freischaltungen
+│       ├── uisound.ts      leise Klick-Töne am Handy (standardmässig aus)
 │       ├── pad.ts          Joystick, Wischen, Buttons, Item-Karten (Gesten), Schlag-Modus, Uhr und Punkte, Menü, Ergebnis
 │       ├── watch.ts        Zuschauer: Rangliste
 │       ├── ranking.ts, joystick.ts, minimap.ts
@@ -123,6 +132,8 @@ krawall-open/
 ├── e2e/lobby.e2e.cjs       End-to-End-Test: Display + zehn Handys (Lobby, acht Kacheln, Reconnect)
 ├── e2e/match.e2e.cjs       End-to-End-Test: Display + zwei Handys + zwei Bots (ganzes Match über drei Löcher)
 ├── e2e/kampf.e2e.cjs       End-to-End-Test: Display + zwei Handys (Items, Nahkampf, Stun, Trefferschutz)
+├── e2e/chaos.e2e.cjs       End-to-End-Test: Golfcart, Wind, Zielwahl, restliche Items
+├── e2e/modi.e2e.cjs        End-to-End-Test: Teams, Outfit, Emotes, Übersichtskamera, Team-Ergebnis
 └── Dockerfile
 ```
 
@@ -285,7 +296,8 @@ frei. Das ist Verbindungsverwaltung, keine Spiellogik. Weitere Regeln des Server
 | `btn` | sofort | `b`, `d` | Button gedrückt/losgelassen: `jump`, `dive`, `club`, `item`, `interact`, `sneak`, `shot`, `gas`, `brake` |
 | `angle` | Ereignis | `i` | Winkelstufe 0–4 |
 | `item` | Ereignis | `a`, `slot`, `target?` | Item-Karte: `use` (antippen oder loslassen), `aim` (gehalten: Vorschau auf dem Display), `drop` (nach oben gezogen), `cancel` (nach unten gezogen); `select` nur wählen; Zielpunkt von der Minikarte |
-| `emote` | Ereignis | `id` | Emote über dem Golfer |
+| `emote` | Ereignis | `id` | Emote über dem Golfer (auch von Zuschauern; Sperre 1,2 s) |
+| `team` | Ereignis | `team?`, `shuffle?` | Team wählen (Modus Teams, Lobby); `shuffle` nur VIP: Teams mischen |
 | `pong` | Antwort | `ts` | Latenzmessung |
 
 `ay` ist die aufsummierte Drehung, nicht die Änderung pro Paket. Das Display wertet die Differenz zum letzten
@@ -309,6 +321,7 @@ gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausse
 | `holeResult` | je Loch | `rows`, `you?` | Punkte-Breakdown |
 | `matchResult` | am Ende | `rows`, `winners` | Endstand |
 | `notice` | Ereignis | `kind`, `text` | Hinweis, z. B. „Du spielst ab dem nächsten Loch mit“ |
+| `emote` | Ereignis | `from`, `name`, `id` | Emote eines anderen – für die Zuschauer-Ansicht |
 | `ping` | 1 Hz | `ts` | Latenzmessung |
 
 `you.mode` bestimmt die Ansicht des Handys: `run`, `shot`, `cartDriver`, `cartPassenger`, `stunned`, `respawn`,
@@ -325,7 +338,19 @@ kennt `warn` (Luftschlag naht) und `boom`.
 `respawn`, `checkpoint`, `countdown`, `pickup`, `hit`, `stun`, `lockOn`), `ranking`, `holeResult` (alle Zeilen,
 dazu `you` = die eigene Punkte-Erklärung), `matchResult`, `notice` (beim Einsammeln: was das Item tut) und
 `ping`. Die Minikarte in `hole.minimap` ist ein PNG als Data-URL mit +Z oben und +X links – so wie der Blick
-vom Abschlag. `PROTOCOL_VERSION` ist 2.
+vom Abschlag.
+
+**Neu in Meilenstein 7:** `settings` kennt `mode` (`ffa`, `teams`, `pure`, `custom`), `teamCount`, `friendlyFire`,
+`camera` (`split`, `overview`), `wind`, `melee`, `items` (Id → an/aus), `itemRespawn`, `timeScale`, `music`. Die
+Lobby-Spieler tragen `cosmetics` (`hat`, `face`, `outfit`, `clubSkin`, `ballTrail`) und im Modus Teams `team`.
+`ranking`, `holeResult` und `matchResult` tragen pro Zeile `team` und dazu `teams` (Team-Summen),
+`matchResult` zusätzlich `winnerTeams`. Neu sind `team` (Handy → Display) und `emote` (Display → Zuschauer).
+`PROTOCOL_VERSION` ist 3.
+
+Die Regeln eines Matches leitet `rulesFor(settings, balancing)` aus den Einstellungen ab und friert sie beim
+Start ein; Simulation (Nahkampf, Items, Respawn, Eigenbeschuss, Wind) und Match (Zeiten, Teamwertung) lesen
+nur diese Regeln. Kein Eigenbeschuss heisst: `SimWorld.hitPlayer` meldet für Mitspieler `immune`, Items
+wählen sie nicht als Ziel, Minen gehen bei ihnen nicht hoch.
 
 Wer führt den gewählten Item-Slot: das Display. Es schaltet von selbst weiter, wenn ein Slot leer wird; das
 Handy schickt pro Karte `item aim`/`use`/`drop`/`cancel` mit dem Slot; einen gewählten Slot gibt es am Handy nicht mehr. Beim Zielen meldet `you.aimTargets`, wen das Item treffen würde.
@@ -585,7 +610,11 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Zielhilfe des Korkenknallers | 8° um die Zielrichtung | mit dem Daumen am Handy zielt niemand auf den Punkt |
 | Tröööte | wirkt nur auf Spieler, die gerade aufladen; unter der Käseglocke hört man nichts | nach Vorgabe; der Schlag zählt, fliegt aber falsch |
 | Item wegwerfen | der Slot wird frei, das Item verschwindet | einfach und eindeutig |
-| Lobby-Optionen für Items | noch keine; die Einstellungen `items` und `melee` wirken bereits in der Simulation | Schalter und „Pure Golf“ kommen mit den Modi (Meilenstein 7) |
+| Lobby-Optionen für Items | jedes Item einzeln im Modus „Eigene Regeln“; „Pure Golf“ lässt nur Items ohne `combat` zu | ein Schalter pro Item ist eindeutig; Pure Golf braucht keine Liste |
+| Teams | Neue ins kleinste Team, freie Wahl in der Lobby, VIP kann mischen; Team-Summe aller Punkte; Eigenbeschuss standardmässig aus | jeder Einlocher punktet fürs Team (Vorgabe); Mitspieler abschiessen soll nicht nebenbei passieren |
+| Kosmetik | alles im Browser gezeichnet; Freischalten über eine Bilanz im `localStorage` des Handys, kein Konto | kein Server-Speicher nötig; das Display prüft nur, ob die Ids gültig sind |
+| Musik | prozedural mit WebAudio, eigene Stimmung je Phase | keine fremden Dateien, kein Download, keine Lizenzfragen |
+| Übersichtskamera | rahmt alle aktiven Spieler, Bälle und das Loch; Blick vom Abschlag zum Loch | ein Bild ohne Splitscreen für viele Spieler auf kleinen Bildschirmen |
 | Bots im Kampf | setzen Items ein, wenn es passt, und schlagen bei jeder Begegnung mit 35 % Wahrscheinlichkeit zu | sie sollen mitmischen, aber das Golfspielen nicht vergessen |
 | Deployment | ein Port für alles; Dockerfile liegt bei, getestet | günstige Hoster bieten meist genau einen Port |
 
@@ -599,14 +628,14 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 4 | Match-Flow: Timer, Countdown, Scoring, 3 Löcher, Bots | **fertig** |
 | 5 | Item-System, erste 6 Items, Nahkampf, Stun/Schutz | **fertig** |
 | 6 | Golfcart, restliche Items, Wind, Hazards | **fertig** |
-| 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | offen |
+| 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Noch nicht enthalten: Modi (Teams, Pure Golf, Custom) samt
-Item-Schaltern in der Lobby, Kurswahl (es gibt einen Kurs), Gyro-Zielen, WebRTC-Upgrade, Gamepad, Sound, Emotes, die überarbeitete Grafik.
+Noch nicht enthalten: Kurswahl (es gibt einen Kurs), Gyro-Zielen, WebRTC-Upgrade, Gamepad, die überarbeitete Grafik.
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und
 Querformat-Sperre, ob acht Kacheln auf einem Mittelklasse-Laptop 60 Bilder pro Sekunde halten, ob die
-Stärke der Bots zu echten Spielern am Handy passt, und ob Item- und Schläger-Knöpfe am Handy gut zu treffen sind.
+Stärke der Bots zu echten Spielern am Handy passt, ob Item- und Schläger-Knöpfe am Handy gut zu treffen sind, und
+wie Musik und Geräusche über echte Lautsprecher klingen (im Test läuft der Ton nur stumm mit).

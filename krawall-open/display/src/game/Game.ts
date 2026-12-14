@@ -3,6 +3,7 @@
 // Schlussphase bzw. Verlängerung -> Ergebnis mit Punkten; am Ende der Endstand. Den Ablauf und die Punkte
 // rechnet Match.ts, hier werden sie gezeigt und an die Handys geschickt. Bots füllen freie Plätze.
 
+import * as THREE from 'three';
 import {
   BALANCING,
   BOT_NAMES,
@@ -17,24 +18,36 @@ import {
   angleDiff,
   getCourse,
   getHole,
+  COSMETICS,
+  COSMETIC_SLOTS,
+  EMOTES_BY_ID,
+  EMOTE_COOLDOWN_MS,
+  TEAMS,
+  describeSettings,
   lerp,
   mulberry32,
+  rulesFor,
 } from '@krawall/shared';
 import type {
   ControllerMode,
   ControllerToDisplay,
+  Cosmetics,
   EffectKind,
   HoleResultRow,
   MatchPhase,
   MsgFeedback,
   MsgHello,
   PlayerId,
+  MatchRules,
   RankingRow,
   ScoreLine,
+  TeamRow,
 } from '@krawall/shared';
+import { Sound } from '../audio/Sound';
 import { PhysicsWireframe } from '../debug/PhysicsWireframe';
 import { Hud } from '../hud/Hud';
-import type { ResultRow, TileHud, TileLink } from '../hud/Hud';
+import type { ResultRow, ResultTeam, TileHud, TileLink } from '../hud/Hud';
+import type { OverviewPlayer } from '../hud/OverviewHud';
 import type { LobbyCard } from '../hud/LobbyScreen';
 import { KeyboardInput } from '../input/KeyboardInput';
 import type { KeyCommand } from '../input/KeyboardInput';
@@ -50,6 +63,7 @@ import { GolferView } from '../render/GolferView';
 import { ItemViews } from '../render/ItemViews';
 import { spareRect, viewLayout } from '../render/layout';
 import { LobbyScene } from '../render/LobbyScene';
+import { OverviewCamera } from '../render/OverviewCamera';
 import { SURFACE_COLORS } from '../render/palette';
 import { Particles } from '../render/Particles';
 import { ShotPreview } from '../render/ShotPreview';
@@ -65,6 +79,16 @@ import type { MatchEvent } from './Match';
 import { formatTime, rankOrder } from './ranking';
 import { Roster } from './Roster';
 import type { Seat } from './Roster';
+
+/** Ball-Spuren (Kosmetik): Partikel pro Sekunde, Farben, Streuung. */
+const TRAILS: Record<string, { rate: number; colors: number[] | 'player'; spread: number; up: number; life: number; gravity: number }> = {
+  funken: { rate: 60, colors: [0xffe14a, 0xffffff, 0xff8a1f], spread: 1.2, up: 1.2, life: 0.45, gravity: 6 },
+  blasen: { rate: 30, colors: [0xdff6ff, 0xb8e8ff, 0xffffff], spread: 0.4, up: 1.4, life: 1.1, gravity: -1 },
+  herzen: { rate: 35, colors: [0xff5fb7, 0xff2a6a, 0xffc2de], spread: 0.5, up: 0.8, life: 0.8, gravity: 1 },
+  regenbogen: { rate: 80, colors: [0xff4b4b, 0xff8a1f, 0xffd53b, 0x3bd16f, 0x3b8cff, 0xa35bff], spread: 0.15, up: 0.1, life: 0.9, gravity: 0 },
+  feuer: { rate: 70, colors: [0xff3b00, 0xff8a1f, 0xffd53b], spread: 0.6, up: 2.2, life: 0.4, gravity: -2 },
+  konfetti: { rate: 45, colors: 'player', spread: 1.6, up: 1.5, life: 0.9, gravity: 5 },
+};
 
 /** Icon der Käseglocke – steht im Killfeed, wenn ein Treffer abprallt. */
 const SHIELD_ICON = ITEMS_BY_ID.get('kaeseglocke')?.icon ?? '🛡️';
@@ -104,6 +128,8 @@ interface PlayerView {
   tile: TileHud | null;
   /** Aktueller Rang nach Punkten (1 = vorn). */
   rank: number;
+  /** Takt der Ball-Spur (Partikel-Rest). */
+  trailClock: number;
 }
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
@@ -118,6 +144,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly input: KeyboardInput;
   private readonly particles = new Particles();
+  private readonly sound = new Sound();
   private readonly wireframe = new PhysicsWireframe();
   private readonly blobs = new BlobShadows(MAX_PLAYERS * 2);
   private readonly intents = new Map<PlayerId, PlayerIntent>();
@@ -131,8 +158,17 @@ export class Game {
   private readonly relayRoles = new Map<PlayerId, 'player' | 'spectator'>();
   /** Beitritts-Nummer jedes Handys, in der Reihenfolge, in der das Relay sie meldet. */
   private readonly joinOrder = new Map<PlayerId, number>();
+  /** Zeitpunkt des letzten Emotes je Handy (gegen Dauerfeuer). */
+  private readonly lastEmote = new Map<PlayerId, number>();
+  /** Letzte Emotes (für automatisierte Tests). */
+  readonly emoteLog: { from: PlayerId; id: string }[] = [];
   private phase: Phase = 'lobby';
   private match: Match | null = null;
+  /** Regeln, die beim Start des Matches galten (Änderungen in der Lobby wirken erst beim nächsten). */
+  private matchRules: MatchRules | null = null;
+  /** Übersichtskamera des aktuellen Lochs (nur im Kamera-Modus "Übersicht"). */
+  private overviewCam: OverviewCamera | null = null;
+  private readonly projected = new THREE.Vector3();
   private lastRoom: string | null = null;
   private minimap: { holeId: string; image: string } | null = null;
   private tick = 0;
@@ -170,6 +206,12 @@ export class Game {
     this.stage.scene.add(this.particles.points, this.wireframe.lines, this.blobs.mesh);
     this.stage.shadows = this.roster.settings.shadows;
 
+    // Ton braucht eine Berührung oder einen Tastendruck am Display.
+    const unlock = () => this.sound.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    this.sound.setMusicSetting(this.roster.settings.music);
+
     this.relay.onStatus = () => this.onRelayStatus();
     this.relay.onClientJoined = (id, role) => {
       this.relayRoles.set(id, role);
@@ -199,6 +241,15 @@ export class Game {
   }
 
   /** "lobby" oder die Phase des laufenden Matches (holeIntro, playing, finishCountdown, overtime, holeResult, matchResult). */
+  /** Musik-Stimmung (für automatisierte Tests). */
+  get musicMood(): string {
+    return this.sound.mood;
+  }
+
+  get stageViewCount(): number {
+    return this.stage.views.length;
+  }
+
   get phaseName(): MatchPhase {
     return this.matchPhase();
   }
@@ -245,13 +296,15 @@ export class Game {
     this.sim = new SimWorld(getHole(this.holeId), BALANCING, (Math.random() * 0x7fffffff) | 0);
     this.course = new CourseView(this.sim);
     this.stage.scene.add(this.course.root);
-    // Lobby-Optionen: Nahkampf an/aus, einzelne Items an/aus (fehlt eine Id, gilt sie als an).
-    const settings = this.roster.settings;
-    this.sim.meleeEnabled = settings.melee;
-    this.sim.items.enabled = this.sim.items.enabled.filter((id) => settings.items[id] !== false);
+    // Regeln des Modus: Nahkampf, Items, Respawn der Koffer, Teams und Eigenbeschuss.
+    const rules = this.rules;
+    this.sim.meleeEnabled = rules.melee;
+    this.sim.items.enabled = this.sim.items.enabled.filter((id) => rules.items.includes(id));
+    this.sim.items.respawnTime = rules.itemRespawn;
+    this.sim.friendlyFire = rules.teams === 0 || rules.friendlyFire;
     // Wind: Stärke aus dem Bereich des Lochs, Richtung zufällig. Lobby-Option schaltet ihn ab.
     const wind = this.sim.hole.wind;
-    if (settings.wind && wind.max > 0) {
+    if (rules.wind && wind.max > 0) {
       const strength = wind.min + Math.random() * (wind.max - wind.min);
       this.sim.wind = { dir: Math.random() * Math.PI * 2, strength: Math.round(strength * 10) / 10 };
     }
@@ -260,6 +313,16 @@ export class Game {
     this.accumulator = 0;
     this.tick = 0;
     this.rebuilt = true;
+  }
+
+  /** Lobby-Option "Übersichtskamera": eine Kamera für alle statt Splitscreen. */
+  private get overviewMode(): boolean {
+    return this.roster.settings.camera === 'overview';
+  }
+
+  /** Regeln des Matches: in der Lobby aus den aktuellen Einstellungen, im Match fest ab dem Start. */
+  private get rules(): MatchRules {
+    return this.matchRules ?? rulesFor(this.roster.settings, BALANCING);
   }
 
   private unloadWorld(): void {
@@ -306,6 +369,9 @@ export class Game {
   private enterLobby(resetReady: boolean): void {
     this.phase = 'lobby';
     this.match = null;
+    this.matchRules = null;
+    this.overviewCam = null;
+    this.hud.overview.clear();
     this.holeId = this.courseHoles()[0];
     this.buildWorld();
     const scene = (this.lobbyScene = new LobbyScene(this.sim));
@@ -315,6 +381,7 @@ export class Game {
     this.bannerLeft = 0;
     this.relay.lock(false);
     if (resetReady) this.roster.resetReady();
+    this.sound.setMood('lobby');
     this.hud.setPhase('lobby');
     this.hud.hideBanner();
     this.hud.hideResult();
@@ -369,7 +436,13 @@ export class Game {
       `bot-${n}`,
       'bot',
       'player',
-      { name: BOT_NAMES[(n - 1) % BOT_NAMES.length], color: (n * 3) % PLAYER_COLORS.length, character: CHARACTERS[(n + 2) % CHARACTERS.length].id },
+      {
+        name: BOT_NAMES[(n - 1) % BOT_NAMES.length],
+        color: (n * 3) % PLAYER_COLORS.length,
+        character: CHARACTERS[(n + 2) % CHARACTERS.length].id,
+        // Bots tragen zufällige Kosmetik – so sieht man gleich, was es gibt.
+        cosmetics: Object.fromEntries(COSMETIC_SLOTS.map(({ slot }) => [slot, COSMETICS[slot][Math.floor(Math.random() * COSMETICS[slot].length)].id])) as unknown as Cosmetics,
+      },
       performance.now(),
     );
     this.rosterChanged();
@@ -398,12 +471,15 @@ export class Game {
         id: seat.id,
         colorHex: PLAYER_COLORS[seat.color].hex,
         character: CHARACTERS[seat.character],
+        cosmetics: seat.cosmetics,
+        teamHex: this.roster.settings.mode === 'teams' ? TEAMS[seat.team].hex : null,
         ready: seat.ready,
         connected: seat.connected,
       })),
     );
     scene.update(dt, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight));
 
+    const settings = this.roster.settings;
     const cards: (LobbyCard | null)[] = [];
     const positions: { x: number; y: number }[] = [];
     for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -428,15 +504,15 @@ export class Game {
         vip: this.roster.isVip(seat.id),
         status,
         state,
+        team: settings.mode === 'teams' ? { name: TEAMS[seat.team].name, hex: TEAMS[seat.team].hex } : undefined,
       });
     }
     const lobby = this.hud.lobby;
     lobby.setCards(cards, positions);
     lobby.join.update(this.relay.status, this.relay.room, this.relay.lanAddresses);
     lobby.setSpectators(this.roster.spectators.length);
-    const settings = this.roster.settings;
     lobby.setInfo(
-      `Kurs ${getCourse(settings.courseId).name} · ${settings.holes} Löcher` +
+      [`Kurs ${getCourse(settings.courseId).name}`, ...describeSettings(settings, BALANCING)].join(' · ') +
         (settings.bots > 0 ? ` · ${settings.bots} ${settings.bots === 1 ? 'Bot' : 'Bots'}` : ''),
     );
 
@@ -463,7 +539,14 @@ export class Game {
 
   private startMatch(): void {
     if (this.roster.players.length === 0) return;
-    this.match = new Match(BALANCING, holeOrderFor(this.courseHoles(), this.roster.settings.holes));
+    const rules = (this.matchRules = rulesFor(this.roster.settings, BALANCING));
+    const teams = new Map<PlayerId, number>();
+    if (rules.teams > 0) for (const seat of this.roster.players) teams.set(seat.id, seat.team);
+    this.match = new Match(BALANCING, holeOrderFor(this.courseHoles(), this.roster.settings.holes), {
+      finishCountdown: rules.finishCountdown,
+      overtime: rules.overtime,
+      teams,
+    });
     this.phase = 'match';
     this.startHole();
   }
@@ -487,6 +570,13 @@ export class Game {
     const hole = this.sim.hole;
     this.sim.slotCount = seats.length;
     const humans = seats.some((s) => s.kind !== 'bot');
+    this.sim.teamOf.clear();
+    if (match.teamMode) {
+      for (const seat of seats) {
+        if (match.teamOfPlayer(seat.id) === null) match.setTeam(seat.id, seat.team); // Nachzügler
+        this.sim.teamOf.set(seat.id, match.teamOfPlayer(seat.id) ?? seat.team);
+      }
+    }
     seats.forEach((seat, i) => {
       const player = this.sim.addPlayer(seat.id, i);
       this.addPlayerView(seat, player, seat.kind !== 'bot' || !humans || this.botViews);
@@ -494,8 +584,10 @@ export class Game {
         this.bots.set(seat.id, new BotBrain(this.sim, this.navFor(hole.id), player, mulberry32((Math.random() * 0x7fffffff) | 0)));
       }
     });
+    this.overviewCam = new OverviewCamera(hole.tee, hole.hole);
+    this.hud.overview.clear();
     this.refreshStageViews();
-    this.timeLimit = hole.timeLimit ?? BALANCING.match.timeLimitByPar[String(hole.par)] ?? 240;
+    this.timeLimit = this.rules.timeLimit(hole.par, hole.timeLimit);
     match.beginHole(
       hole.par,
       this.timeLimit,
@@ -503,6 +595,7 @@ export class Game {
     );
     this.relay.lock(true);
 
+    this.sound.setMood('play');
     this.hud.setPhase('round');
     this.hud.hideResult();
     this.hud.hideBanner();
@@ -528,19 +621,45 @@ export class Game {
     const view: PlayerView = {
       seat,
       player,
-      golfer: new GolferView(color, CHARACTERS[seat.character]),
+      golfer: new GolferView(color, CHARACTERS[seat.character], seat.cosmetics),
       ball: new BallView(color, this.sim.bal.ball.radius),
       preview: new ShotPreview(color),
-      rig: watched ? new CameraRig(this.sim.terrain, this.sim.hole.waterLevel) : null,
-      tile: watched ? this.hud.addTile(seat.name, color, this.sim.bal.shot.angles, this.sim.bal.shot.overchargeMax) : null,
+      rig: watched && !this.overviewMode ? new CameraRig(this.sim.terrain, this.sim.hole.waterLevel) : null,
+      tile: watched && !this.overviewMode ? this.hud.addTile(seat.name, color, this.sim.bal.shot.angles, this.sim.bal.shot.overchargeMax) : null,
       rank: this.views.length + 1,
+      trailClock: 0,
     };
+    const team = this.match?.teamOfPlayer(seat.id);
+    if (team !== null && team !== undefined) {
+      view.tile?.setTeam(TEAMS[team]);
+      view.golfer.setTeam(TEAMS[team].hex);
+    }
     this.stage.scene.add(view.golfer.root, view.ball.root, view.preview.mesh);
     this.views.push(view);
   }
 
   /** Eine Kamera pro Spieler mit Kachel. Vor jeder Kachel wird eingestellt, was nur dieser Spieler sieht. */
   private refreshStageViews(): void {
+    const overview = this.overviewCam;
+    this.hud.overview.setVisible(this.overviewMode && overview !== null);
+    if (this.overviewMode && overview) {
+      this.stage.views = [
+        {
+          camera: overview.camera,
+          focus: () => overview.focus,
+          prepare: () => {
+            this.course.setActiveCheckpoint(-1);
+            for (const other of this.views) {
+              other.ball.showMarker(false);
+              other.preview.show(other.player.charge !== null);
+              other.golfer.setViewer(false, other.player.hidden);
+            }
+          },
+        },
+      ];
+      this.layoutKey = '';
+      return;
+    }
     this.stage.views = this.views
       .filter((view) => view.rig !== null)
       .map((view) => ({
@@ -574,7 +693,7 @@ export class Game {
       return;
     }
     // Sind nur noch Bots übrig, bekommen sie die Kacheln.
-    if (index >= 0 && !this.views.some((v) => v.rig)) {
+    if (index >= 0 && !this.overviewMode && !this.views.some((v) => v.rig)) {
       for (const view of this.views) {
         const color = PLAYER_COLORS[view.seat.color].hex;
         view.rig = new CameraRig(this.sim.terrain, this.sim.hole.waterLevel);
@@ -593,16 +712,19 @@ export class Game {
       switch (e.type) {
         case 'tick':
           if (match.phase === 'holeIntro') {
+            this.sound.countdown();
             this.hud.showBanner(String(e.left), 'Gleich schlagen alle gleichzeitig ab');
             this.bannerLeft = 0;
             this.relay.send('players', { t: 'fx', k: 'countdown' });
             this.sendPhase('*');
           } else if (e.left <= 5) {
+            this.sound.countdown(true);
             // Die letzten Sekunden spürt jeder, der noch unterwegs ist.
             for (const view of this.views) if (view.player.mode !== 'finished') this.sendFeedback(view.seat.id, 'countdown');
           }
           break;
         case 'go':
+          this.sound.go();
           this.sim.time = 0;
           this.hud.showBanner('Los!');
           this.bannerLeft = 0.9;
@@ -610,6 +732,8 @@ export class Game {
           this.sendPhase('*');
           break;
         case 'finishCountdown': {
+          this.sound.alarm();
+          this.sound.setMood('final');
           const name = this.roster.get(e.by)?.name ?? 'Jemand';
           this.hud.showBanner(`Noch ${Math.ceil(match.phaseLeft)} Sekunden!`, `${name} ist im Loch – alle anderen müssen sich beeilen`);
           this.bannerLeft = 3;
@@ -618,6 +742,8 @@ export class Game {
           break;
         }
         case 'overtime':
+          this.sound.alarm();
+          this.sound.setMood('final');
           this.hud.showBanner('Verlängerung!', `Noch ${Math.ceil(match.phaseLeft)} Sekunden – wer dann nicht im Loch ist, verliert Punkte`);
           this.bannerLeft = 3;
           this.relay.send('players', { t: 'fx', k: 'countdown' });
@@ -640,6 +766,8 @@ export class Game {
   private showHoleResult(rows: HoleResultRow[]): void {
     const match = this.match;
     if (!match) return;
+    this.sound.setMood('result');
+    if (!match.isLastHole) this.sound.fanfare();
     this.hud.hideBanner();
     this.hud.setFinal(null);
     const board: ResultRow[] = match.standings().map((standing, i) => {
@@ -652,10 +780,18 @@ export class Game {
         detail: row ? describe(row.lines, ' · ') : '',
         gain: row ? signed(row.holePoints) : '',
         total: total(standing.total),
-        highlight: i === 0,
+        highlight: i === 0 && !match.teamMode,
+        teamHex: this.teamHex(standing.id),
       };
     });
-    this.hud.showResult(`Loch ${match.holeIndex + 1}/${match.holeOrder.length} · ${this.sim.hole.name}`, board, '');
+    const teams: ResultTeam[] = match.teamStandings().map((team, i) => ({
+      name: TEAMS[team.team].name,
+      colorHex: TEAMS[team.team].hex,
+      total: total(team.total),
+      gain: signed(rows.filter((r) => team.members.includes(r.playerId)).reduce((sum, r) => sum + r.holePoints, 0)),
+      highlight: i === 0,
+    }));
+    this.hud.showResult(`Loch ${match.holeIndex + 1}/${match.holeOrder.length} · ${this.sim.hole.name}`, board, '', teams);
     this.sendRanking();
     this.sendHoleResult('*');
     this.sendPhase('*');
@@ -664,6 +800,9 @@ export class Game {
   private showMatchResult(): void {
     const match = this.match;
     if (!match) return;
+    this.sound.setMood('result');
+    this.sound.victory();
+    for (const id of match.winners()) this.botEmote(id, 'jubel', 1);
     const winners = match.winners();
     const board: ResultRow[] = match.standings().map((standing, i) => {
       const seat = this.roster.get(standing.id);
@@ -675,16 +814,30 @@ export class Game {
         gain: '',
         total: total(standing.total),
         highlight: winners.includes(standing.id),
+        teamHex: this.teamHex(standing.id),
       };
     });
-    const names = winners.map((id) => this.roster.get(id)?.name ?? '?');
-    this.hud.showResult(`Endstand – ${names.join(' und ')} ${names.length === 1 ? 'gewinnt' : 'gewinnen'}!`, board, '');
+    const winnerTeams = match.winnerTeams();
+    const teams: ResultTeam[] = match.teamStandings().map((team) => ({
+      name: `${winnerTeams.includes(team.team) ? '🏆 ' : ''}${TEAMS[team.team].name}`,
+      colorHex: TEAMS[team.team].hex,
+      total: total(team.total),
+      gain: '',
+      highlight: winnerTeams.includes(team.team),
+    }));
+    const names = match.teamMode ? winnerTeams.map((t) => TEAMS[t].name) : winners.map((id) => this.roster.get(id)?.name ?? '?');
+    this.hud.showResult(`Endstand – ${names.join(' und ')} ${names.length === 1 ? 'gewinnt' : 'gewinnen'}!`, board, '', teams);
     const hole = this.sim.holePos;
     for (let i = 0; i < 3; i++) {
       this.particles.burst(hole.x + (i - 1) * 3, hole.y + 1, hole.z, { count: 160, colors: CONFETTI, speed: 7, up: 13, life: 2.6, gravity: 9 });
     }
     this.sendRanking();
-    this.relay.send('*', { t: 'matchResult', rows: this.rankingRows(), winners });
+    this.relay.send('*', {
+      t: 'matchResult',
+      rows: this.rankingRows(),
+      winners,
+      ...(match.teamMode ? { teams: this.teamRows(), winnerTeams } : {}),
+    });
     this.sendPhase('*');
   }
 
@@ -789,6 +942,19 @@ export class Game {
     if (this.roster.updateVip(performance.now())) this.rosterChanged();
   }
 
+  /** Kosmetik: Spur hinter einem fliegenden oder schnell rollenden Ball. */
+  private ballTrail(view: PlayerView, x: number, y: number, z: number, dt: number): void {
+    const trail = TRAILS[view.seat.cosmetics.ballTrail];
+    const b = view.player.ball;
+    if (!trail || b.phase !== 'moving' || b.speed < 4) return;
+    view.trailClock += dt * trail.rate;
+    const count = Math.floor(view.trailClock);
+    if (count <= 0) return;
+    view.trailClock -= count;
+    const colors = trail.colors === 'player' ? [new THREE.Color(PLAYER_COLORS[view.seat.color].hex).getHex(), 0xffffff] : trail.colors;
+    this.particles.burst(x, y, z, { count, colors, speed: trail.spread, up: trail.up, life: trail.life, gravity: trail.gravity });
+  }
+
   private updateViews(dt: number, alpha: number): void {
     const match = this.match;
     if (!match) return;
@@ -816,14 +982,16 @@ export class Game {
       if (p.speedMul > 1 && p.grounded && Math.hypot(p.vel.x, p.vel.z) > 4 && Math.random() < dt * 20) {
         this.particles.burst(x, y + 0.15, z, { count: 2, colors: [0xffffff, 0xe9dcc0], speed: 1.2, up: 1.6, life: 0.4 });
       }
+      this.ballTrail(view, bx, by, bz, dt);
       if (blobs) {
         if (p.mode !== 'respawning') this.addBlob(x, y, z, 0.5);
         if (b.phase !== 'respawning' && b.phase !== 'holed') this.addBlob(bx, by, bz, 0.24);
       }
       if (!view.rig || !view.tile) {
-        // Bot ohne Kachel: kein Wegweiser, keine Flugbahn-Vorschau.
+        // Bot ohne Kachel (oder Übersichtskamera): kein Wegweiser; Vorschau nur in der Übersicht beim Aufladen.
         view.ball.update(dt, b, bx, by, bz, CAMERA_NOWHERE, true);
-        view.preview.show(false);
+        if (this.overviewMode) view.preview.update(this.sim, p);
+        view.preview.show(this.overviewMode && p.charge !== null);
         continue;
       }
       if (finished && p.holedAt !== null && this.sim.time - p.holedAt > CELEBRATE_SECONDS) {
@@ -884,6 +1052,7 @@ export class Game {
       });
     }
     this.blobs.end();
+    if (this.overviewMode) this.updateOverview(dt, alpha, match);
 
     const tiles = this.stage.views.length;
     const key = `${tiles}|${this.canvas.clientWidth}x${this.canvas.clientHeight}`;
@@ -893,6 +1062,78 @@ export class Game {
     }
     this.updateClock(match);
     this.hud.join.update(this.relay.status, this.relay.room, this.relay.lanAddresses);
+  }
+
+  /** Übersichtskamera nachführen und Namensschilder samt Spielerleiste aktualisieren. */
+  private updateOverview(dt: number, alpha: number, match: Match): void {
+    const cam = this.overviewCam;
+    if (!cam) return;
+    const hp = this.sim.holePos;
+    const points: { x: number; y: number; z: number }[] = [{ x: hp.x, y: hp.y, z: hp.z }];
+    for (const view of this.views) {
+      const p = view.player;
+      if (p.mode === 'finished' || p.mode === 'respawning') continue;
+      points.push(p.pos);
+      if (p.ball.phase !== 'respawning' && p.ball.phase !== 'holed') points.push(p.ball.pos);
+    }
+    if (points.length === 1) for (const view of this.views) points.push(view.player.pos);
+    cam.update(dt, points, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight));
+    cam.camera.updateMatrixWorld();
+
+    const players: OverviewPlayer[] = this.views.map((view) => {
+      const p = view.player;
+      const x = lerp(p.prevPos.x, p.pos.x, alpha);
+      const y = lerp(p.prevPos.y, p.pos.y, alpha);
+      const z = lerp(p.prevPos.z, p.pos.z, alpha);
+      const v = this.projected.set(x, y + 2.3 * p.giantScale + 0.3, z).project(cam.camera);
+      const onScreen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && p.mode !== 'respawning';
+      let status = '';
+      if (p.mode === 'finished') status = `🏁 ${match.finishOrder.indexOf(view.seat.id) + 1}.`;
+      else if (p.locked) status = '⚠ Suchdackel!';
+      else if (p.mode === 'stunned') status = `💫 ${p.stunLeft.toFixed(1)} s`;
+      else if (p.mode === 'frozen') status = '🧊';
+      else if (p.shieldLeft > 0) status = '🛡️';
+      else if (p.giantLeft > 0) status = '🥨';
+      const team = match.teamOfPlayer(view.seat.id);
+      return {
+        id: view.seat.id,
+        name: view.seat.name,
+        colorHex: PLAYER_COLORS[view.seat.color].hex,
+        teamHex: team === null ? null : TEAMS[team].hex,
+        screen: onScreen ? { x: (v.x + 1) / 2, y: (1 - v.y) / 2 } : null,
+        charge: p.charge,
+        status,
+        alert: p.locked,
+        hidden: p.hidden,
+        points: match.total(view.seat.id),
+        strokes: p.strokes,
+        dist: Math.round(Math.hypot(hp.x - p.ball.pos.x, hp.z - p.ball.pos.z)),
+        items: p.items.map((item) => (item ? (ITEMS_BY_ID.get(item.id)?.icon ?? '') : '')).filter(Boolean),
+        finished: p.mode === 'finished',
+      };
+    });
+    this.hud.overview.update(players);
+  }
+
+  /** Kamera-Modus umschalten (Taste O) – auch mitten im Loch. */
+  private applyCamera(): void {
+    if (!this.match || this.views.length === 0) return;
+    const humans = this.views.some((v) => v.seat.kind !== 'bot');
+    for (const view of this.views) {
+      if (this.overviewMode) {
+        if (view.tile) this.hud.removeTile(view.tile);
+        view.tile = null;
+        view.rig = null;
+      } else if (!view.rig && (view.seat.kind !== 'bot' || !humans || this.botViews)) {
+        const color = PLAYER_COLORS[view.seat.color].hex;
+        view.rig = new CameraRig(this.sim.terrain, this.sim.hole.waterLevel);
+        view.tile = this.hud.addTile(view.seat.name, color, this.sim.bal.shot.angles, this.sim.bal.shot.overchargeMax);
+        const team = this.match.teamOfPlayer(view.seat.id);
+        if (team !== null) view.tile.setTeam(TEAMS[team]);
+      }
+    }
+    this.hud.overview.clear();
+    this.refreshStageViews();
   }
 
   /** Uhr des Lochs, die letzten Sekunden gross in der Mitte, Hinweis unter der Ergebnistafel. */
@@ -952,6 +1193,7 @@ export class Game {
       const tile = view?.tile;
       switch (e.type) {
         case 'shot':
+          this.sound.shot(e.power, e.boosted);
           this.sendFeedback(e.playerId, 'shot');
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, {
             count: 6 + Math.round(e.power * 10),
@@ -962,6 +1204,7 @@ export class Game {
           });
           break;
         case 'bounce':
+          this.sound.bounce(e.speed);
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, {
             count: Math.min(14, 3 + Math.round(e.speed)),
             colors: [SURFACE_COLORS[e.surface], 0xffffff],
@@ -971,11 +1214,14 @@ export class Game {
           });
           break;
         case 'lipOut':
+          this.sound.lipOut();
           this.sendFeedback(e.playerId, 'lipOut');
           tile?.toast('Lip-out! Zu schnell.');
           break;
         case 'holeIn': {
+          this.sound.holeIn((this.match?.finishOrder.length ?? 0) === 0);
           this.sendFeedback(e.playerId, 'holeIn');
+          this.botEmote(e.playerId, 'jubel', 0.7);
           this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, {
             count: 160,
             colors: CONFETTI,
@@ -996,6 +1242,8 @@ export class Game {
           break;
         }
         case 'hazard': {
+          if (e.reason === 'water') this.sound.splash();
+          else if (e.reason !== 'manual') this.sound.fall();
           this.sendFeedback(e.playerId, 'respawn');
           if (e.reason === 'water') {
             this.particles.burst(e.pos.x, (this.sim.hole.waterLevel ?? e.pos.y) + 0.1, e.pos.z, {
@@ -1012,16 +1260,28 @@ export class Game {
           break;
         }
         case 'respawn':
+          this.sound.respawn();
           view?.rig?.snap();
           break;
         case 'checkpoint':
+          this.sound.checkpoint();
           this.sendFeedback(e.playerId, 'checkpoint');
           tile?.toast('✔ Checkpoint aktiviert', 1.6);
           break;
         case 'hit':
           this.onHit(e, tile ?? null);
           break;
+        case 'jump':
+          this.sound.jump();
+          break;
+        case 'dive':
+          this.sound.dive();
+          break;
+        case 'melee':
+          this.sound.swing();
+          break;
         case 'pickup': {
+          this.sound.pickup();
           const item = ITEMS_BY_ID.get(e.itemId);
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 24, colors: [0xffc533, 0x7a3df0, 0xffffff], speed: 3, up: 5, life: 0.7 });
           if (!item) break;
@@ -1032,6 +1292,7 @@ export class Game {
           break;
         }
         case 'itemUse': {
+          this.itemSound(e.itemId);
           const colors: Record<string, number[]> = {
             espresso: [0x6b4226, 0xffffff],
             kaeseglocke: [0xffe066, 0xffffff],
@@ -1064,9 +1325,11 @@ export class Game {
           this.particles.burst(e.to.x, e.to.y, e.to.z, { count: 10, colors: [0xfff2a8, 0xffffff], speed: 3, up: 3, life: 0.4 });
           break;
         case 'lockOn':
+          this.sound.lockOn();
           this.sendFeedback(e.playerId, 'lockOn');
           break;
         case 'rocketEnd':
+          if (e.reason !== 'expired') this.sound.boom(0.6);
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, {
             count: e.reason === 'expired' ? 12 : 50,
             colors: [0xff9a3c, 0xffd53b, 0xffffff, 0x9a5a2c],
@@ -1076,6 +1339,7 @@ export class Game {
           });
           break;
         case 'horn': {
+          this.sound.horn();
           // Schallkegel: Wölkchen entlang der Zielrichtung.
           for (let d = 2; d <= 14; d += 3) {
             this.particles.burst(e.pos.x + Math.sin(e.yaw) * d, e.pos.y + 1.3, e.pos.z + Math.cos(e.yaw) * d, {
@@ -1101,6 +1365,7 @@ export class Game {
           this.onMine(e);
           break;
         case 'frost':
+          this.sound.frost();
           this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 70, colors: [0xffffff, 0xbfeaff, 0x7fdcff], speed: e.radius * 1.1, up: 3, life: 0.9, gravity: 2 });
           break;
         case 'freeze':
@@ -1108,6 +1373,7 @@ export class Game {
           break;
         case 'strike':
           if (e.action === 'warn') {
+            this.sound.incoming(2.4);
             // Alle in der Nähe werden gewarnt.
             for (const v of this.views) {
               if (Math.hypot(v.player.pos.x - e.pos.x, v.player.pos.z - e.pos.z) > e.radius + 6) continue;
@@ -1115,16 +1381,19 @@ export class Game {
               this.sendFeedback(v.seat.id, 'warn');
             }
           } else {
+            this.sound.boom(1.4);
             this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.pos.y + 60, 0xffe9a8, 1.2);
             this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 90, colors: [0xff9a3c, 0xffd53b, 0xffffff, 0x6b4a2b], speed: 9, up: 10, life: 1.1 });
           }
           break;
         case 'bolt':
+          this.sound.thunder();
           this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.from.y, 0xfff7a8, 0.18);
           this.itemViews?.flashCloud(e.from.x, e.from.z);
           this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 20, colors: [0xfff7a8, 0xffffff], speed: 4, up: 4, life: 0.4 });
           break;
         case 'flash': {
+          this.sound.flash();
           this.particles.burst(e.pos.x + Math.sin(e.yaw), e.pos.y + 1.5, e.pos.z + Math.cos(e.yaw), { count: 30, colors: [0xffffff, 0xfff6d8], speed: 6, up: 1, life: 0.25, gravity: 0 });
           for (const id of e.victims) this.sendFeedback(id, 'hit');
           const who = this.roster.get(e.playerId);
@@ -1137,12 +1406,15 @@ export class Game {
           }
           break;
         case 'cart':
+          if (e.action === 'spawn') this.sound.cartHorn();
+          else if (e.action === 'sink') this.sound.splash();
           if (e.action === 'spawn') this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 30, colors: [0xffffff, 0x2f8f5b], speed: 4, up: 4, life: 0.6 });
           else if (e.action === 'ram' && e.playerId) this.sendFeedback(e.playerId, 'hit');
           else if (e.action === 'sink') this.particles.burst(e.pos.x, (this.sim.hole.waterLevel ?? e.pos.y) + 0.2, e.pos.z, { count: 60, colors: [0xffffff, 0x7fdcff], speed: 4, up: 9, life: 1 });
           else if (e.action === 'gone') this.particles.burst(e.pos.x, e.pos.y + 0.8, e.pos.z, { count: 30, colors: [0xdddddd, 0xffffff], speed: 3, up: 3, life: 0.8 });
           break;
         case 'shove':
+          this.sound.shove();
           this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 12, colors: [0xd9a35b, 0xffffff], speed: 3, up: 3, life: 0.4 });
           tile?.toast('🥨 Vom Riesen geschubst!', 1.4);
           this.sendFeedback(e.playerId, 'hit');
@@ -1157,21 +1429,57 @@ export class Game {
     }
   }
 
+  /** Klang beim Einsetzen eines Items (die Wirkung selbst klingt bei ihrem eigenen Ereignis). */
+  private itemSound(itemId: string): void {
+    switch (itemId) {
+      case 'korkenknaller':
+        this.sound.gunshot();
+        break;
+      case 'donnerbuechse':
+      case 'adlerauge':
+        this.sound.gunshot(true);
+        break;
+      case 'suchdackel':
+        this.sound.bark();
+        break;
+      case 'xxlbrezel':
+        this.sound.grow();
+        break;
+      case 'nebelkerze':
+        this.sound.smoke();
+        break;
+      case 'duesendriver':
+        this.sound.rocket();
+        break;
+      default:
+        this.sound.itemUse(ITEMS_BY_ID.get(itemId)?.category ?? '');
+    }
+  }
+
+  /** Bots zeigen manchmal Gefühle (Jubel beim Einlochen, Lachen nach einem Treffer). */
+  private botEmote(id: PlayerId, emoteId: string, chance: number): void {
+    if (this.roster.get(id)?.kind === 'bot' && Math.random() < chance) this.playEmote(id, emoteId);
+  }
+
   /** Minen: Ablegen, scharf, Explosion, Entschärfen. */
   private onMine(e: Extract<SimEvent, { type: 'mine' }>): void {
     const tileOf = (id: PlayerId | null) => (id ? this.views.find((v) => v.seat.id === id)?.tile : undefined);
     switch (e.action) {
       case 'placed':
+        this.sound.mine('placed');
         this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 14, colors: [0x6b4a2b, 0x8a6a45], speed: 2, up: 3, life: 0.5 });
         break;
       case 'armed':
+        this.sound.mine('armed');
         tileOf(e.playerId)?.toast('🕳️ Mine scharf', 1);
         break;
       case 'boom':
+        this.sound.boom(0.9);
         this.particles.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, { count: 60, colors: [0x6b4a2b, 0xff9a3c, 0xffd53b, 0xffffff], speed: 7, up: 9, life: 0.9 });
         if (e.playerId) this.sendFeedback(e.playerId, 'boom');
         break;
       case 'defused': {
+        this.sound.mine('defused');
         tileOf(e.playerId)?.toast('🔧 Mine entschärft!', 1.4);
         const who = e.playerId ? this.roster.get(e.playerId) : undefined;
         if (who) this.hud.feed(`🔧 ${who.name} entschärft eine Mine`);
@@ -1188,6 +1496,11 @@ export class Game {
     const at = { x: e.pos.x, y: e.pos.y + 1.4, z: e.pos.z };
     switch (e.result) {
       case 'stunned': {
+        this.sound.hit(true);
+        if (attacker) {
+          this.botEmote(attacker.id, 'lachen', 0.35);
+          this.botEmote(e.playerId, 'wut', 0.3);
+        }
         this.particles.burst(at.x, at.y, at.z, { count: 26, colors: [0xffe14a, 0xffffff, 0xff8a1f], speed: 4, up: 5, life: 0.7 });
         tile?.toast(attacker ? `💫 ${attacker.name} hat dich erwischt!` : '💫 Getroffen!', Math.max(1, e.stun));
         this.sendFeedback(e.playerId, 'stun');
@@ -1204,6 +1517,7 @@ export class Game {
         break;
       }
       case 'blocked':
+        this.sound.block();
         this.particles.burst(at.x, at.y, at.z, { count: 18, colors: [0xffe066, 0xffffff], speed: 5, up: 2, life: 0.5 });
         tile?.toast(`${SHIELD_ICON} Abgeprallt!`, 1.2);
         this.hud.feed(`${SHIELD_ICON} ${victim?.name ?? '?'} lässt ${attacker ? attacker.name : 'den Treffer'} abprallen`);
@@ -1261,6 +1575,18 @@ export class Game {
         this.applySettings();
         this.broadcastLobby();
         break;
+      case 'music':
+        this.hud.flashNote(this.sound.toggleMusic() ? '🎵 Musik an' : '🎵 Musik aus');
+        break;
+      case 'sound':
+        this.hud.flashNote(this.sound.toggleEnabled() ? '🔊 Ton an' : '🔇 Ton aus');
+        break;
+      case 'camera':
+        this.roster.settings = { ...this.roster.settings, camera: this.roster.settings.camera === 'overview' ? 'split' : 'overview' };
+        this.hud.flashNote(this.roster.settings.camera === 'overview' ? '🎥 Übersichtskamera' : '🎥 Splitscreen');
+        this.applyCamera();
+        this.broadcastLobby();
+        break;
       case 'help':
         if (match) this.hud.toggleHelp();
         break;
@@ -1272,6 +1598,7 @@ export class Game {
 
   private applySettings(): void {
     this.stage.shadows = this.roster.settings.shadows;
+    this.sound.setMusicSetting(this.roster.settings.music);
   }
 
   // ───────────────────────── Handys ─────────────────────────
@@ -1326,12 +1653,29 @@ export class Game {
         else this.relay.send(from, { t: 'lobby', lobby: this.roster.lobbyState() }); // abgelehnt: Handy zurücksetzen
         break;
       case 'ready':
-        if (this.phase === 'lobby' && this.roster.setReady(from, message.ready === true)) this.rosterChanged();
+        if (this.phase === 'lobby' && this.roster.setReady(from, message.ready === true)) {
+          if (message.ready === true) this.sound.readyBlip();
+          this.rosterChanged();
+        }
         break;
       case 'settings':
-        // Die Länge des Matches lässt sich nur in der Lobby ändern, Schatten jederzeit.
-        if (this.roster.patchSettings(from, this.phase === 'lobby' ? message.patch : { shadows: message.patch?.shadows })) {
+        // Regeln lassen sich nur in der Lobby ändern; Schatten und Musik jederzeit.
+        if (this.roster.patchSettings(from, this.phase === 'lobby' ? message.patch : { shadows: message.patch?.shadows, music: message.patch?.music })) {
           this.applySettings();
+          this.broadcastLobby();
+        }
+        break;
+      case 'emote':
+        this.playEmote(from, message.id);
+        break;
+      case 'team':
+        if (this.phase !== 'lobby') break;
+        if (message.shuffle === true) {
+          if (this.roster.isVip(from) && this.roster.settings.mode === 'teams') {
+            this.roster.shuffleTeams();
+            this.broadcastLobby();
+          }
+        } else if (this.roster.setTeam(from, message.team)) {
           this.broadcastLobby();
         }
         break;
@@ -1367,6 +1711,27 @@ export class Game {
     }
   }
 
+  /**
+   * Emote von einem Handy (Spieler oder Zuschauer) oder einem Bot: Blase über dem Golfer, bei Zuschauern
+   * (und Spielern ohne Golfer im Bild) unten links. Zuschauer-Handys sehen alle Emotes auf ihrer Rangliste.
+   */
+  private playEmote(from: PlayerId, emoteId: unknown): void {
+    const emote = typeof emoteId === 'string' ? EMOTES_BY_ID.get(emoteId) : undefined;
+    const seat = this.roster.get(from);
+    if (!emote || !seat) return;
+    const now = performance.now();
+    if (now - (this.lastEmote.get(from) ?? -Infinity) < EMOTE_COOLDOWN_MS) return;
+    this.lastEmote.set(from, now);
+    this.emoteLog.push({ from, id: emote.id });
+    if (this.emoteLog.length > 20) this.emoteLog.shift();
+    const view = this.views.find((v) => v.seat.id === from);
+    if (this.phase === 'lobby' && seat.role === 'player') this.lobbyScene?.emote(from, emote.icon);
+    else if (view && this.match) view.golfer.showEmote(emote.icon);
+    else this.hud.showEmote(seat.name, emote.icon, seat.role === 'player' ? PLAYER_COLORS[seat.color].hex : '#9fb3c8');
+    this.sound.emote();
+    this.relay.send('spectators', { t: 'emote', from, name: seat.name, id: emote.id });
+  }
+
   /** Ein Handy stellt sich vor (nach dem Beitritt, nach einem Reconnect oder nach Neuladen des Displays). */
   private onHello(from: PlayerId, message: MsgHello): void {
     const now = performance.now();
@@ -1389,6 +1754,7 @@ export class Game {
         rtt: 0,
         lastMode: null,
       });
+      if (this.phase === 'lobby') this.sound.join();
       if (seat.role !== relayRole) {
         this.relay.role(from, seat.role);
         this.relayRoles.set(from, seat.role);
@@ -1588,6 +1954,7 @@ export class Game {
         strokes: entry.strokes,
         dist: entry.holedAt !== null ? 0 : round(entry.dist, 0),
         time: entry.holedAt === null ? null : round(entry.holedAt, 1),
+        team: match.teamOfPlayer(entry.id),
       });
     }
     // Stabil sortieren: Die Reihenfolge nach Fortschritt bleibt bei gleichen Punkten erhalten.
@@ -1601,7 +1968,8 @@ export class Game {
       const view = this.views.find((v) => v.seat.id === row.id);
       if (view) view.rank = i + 1;
     });
-    this.relay.send('*', { t: 'ranking', rows });
+    const teams = this.match?.teamMode ? this.teamRows() : undefined;
+    this.relay.send('*', { t: 'ranking', rows, ...(teams ? { teams } : {}) });
     this.hud.setRanking(
       `${this.sim.hole.name} · Par ${this.sim.hole.par}`,
       rows.map((row) => ({
@@ -1611,6 +1979,16 @@ export class Game {
       })),
       this.relay.room ? `Mitmachen: Taste J zeigt den QR-Code · Raum ${this.relay.room}` : '',
     );
+  }
+
+  private teamRows(): TeamRow[] {
+    return this.match?.teamStandings().map((t) => ({ team: t.team, score: t.total })) ?? [];
+  }
+
+  /** Teamfarbe eines Spielers im Modus Teams, sonst undefined. */
+  private teamHex(id: PlayerId): string | undefined {
+    const team = this.match?.teamOfPlayer(id);
+    return team === null || team === undefined ? undefined : TEAMS[team].hex;
   }
 
   private sendFeedback(id: PlayerId, kind: MsgFeedback['k']): void {

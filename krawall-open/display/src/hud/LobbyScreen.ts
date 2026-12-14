@@ -12,6 +12,8 @@ export interface LobbyCard {
   /** Kurzer Status, z. B. "Bereit", "wählt noch …", "getrennt · 42 s". */
   status: string;
   state: 'ready' | 'waiting' | 'lost';
+  /** Modus Teams: Teamname und -farbe. */
+  team?: { name: string; hex: string };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
@@ -27,6 +29,7 @@ interface CardNodes {
   crown: HTMLSpanElement;
   name: HTMLSpanElement;
   character: HTMLDivElement;
+  team: HTMLDivElement;
   status: HTMLDivElement;
   key: string;
 }
@@ -46,7 +49,7 @@ export class LobbyScreen {
     el('div', 'lobby-tagline', head, GAME_TAGLINE);
     const steps = el('ol', 'lobby-steps', head);
     el('li', '', steps, 'QR-Code mit dem Handy scannen');
-    el('li', '', steps, 'Name eingeben, Farbe und Golfer wählen');
+    el('li', '', steps, 'Name eingeben, Farbe, Golfer und Outfit wählen');
     el('li', '', steps, '„Bereit“ tippen – der erste Spieler startet');
     this.info = el('div', 'lobby-info', head);
 
@@ -61,8 +64,9 @@ export class LobbyScreen {
       const crown = el('span', 'lc-crown', top, '👑');
       const name = el('span', 'lc-text', top);
       const character = el('div', 'lc-character', root);
+      const team = el('div', 'lc-team', root);
       const status = el('div', 'lc-status', root);
-      this.cards.push({ root, crown, name, character, status, key: '' });
+      this.cards.push({ root, crown, name, character, team, status, key: '' });
     }
     el('div', 'lobby-keys', this.root, 'Am Bildschirm:  G = Bot dazu · ⌫ = Bot weg · T = Tastatur-Spieler · Enter = Start');
   }
@@ -93,7 +97,7 @@ export class LobbyScreen {
       const card = cards[i] ?? null;
       const pos = positions[i];
       const key = card
-        ? `${card.name}|${card.colorHex}|${card.character}|${card.vip}|${card.status}|${card.state}|${pos.x.toFixed(4)}|${pos.y.toFixed(4)}`
+        ? `${card.name}|${card.colorHex}|${card.character}|${card.vip}|${card.status}|${card.state}|${card.team?.name ?? ''}|${pos.x.toFixed(4)}|${pos.y.toFixed(4)}`
         : `-|${pos.x.toFixed(4)}|${pos.y.toFixed(4)}`;
       if (key === nodes.key) continue;
       nodes.key = key;
@@ -105,6 +109,10 @@ export class LobbyScreen {
       nodes.crown.hidden = !card?.vip;
       nodes.name.textContent = card ? card.name : 'frei';
       nodes.character.textContent = card ? card.character : '';
+      nodes.team.hidden = !card?.team;
+      nodes.team.textContent = card?.team?.name ?? '';
+      nodes.team.style.background = card?.team?.hex ?? '';
+      nodes.root.style.setProperty('--team', card?.team?.hex ?? 'transparent');
       nodes.status.textContent = card ? card.status : '';
     }
   }

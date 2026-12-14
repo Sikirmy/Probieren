@@ -31,6 +31,20 @@ export interface Standing {
   total: number;
 }
 
+export interface TeamStanding {
+  team: number;
+  total: number;
+  members: PlayerId[];
+}
+
+/** Zeiten und Teams aus den Regeln des Modus (fehlt etwas, gilt das Balancing). */
+export interface MatchOptions {
+  finishCountdown?: number;
+  overtime?: number;
+  /** Modus Teams: Team jedes Spielers. Nachzügler meldet das Spiel mit setTeam(). */
+  teams?: ReadonlyMap<PlayerId, number>;
+}
+
 /** Sekunden, ab denen ein laufender Countdown jede Sekunde meldet. */
 const FINAL_SECONDS = 10;
 
@@ -61,11 +75,34 @@ export class Match {
   /** Das Ergebnis ist vorbei, das nächste Loch aber noch nicht geladen. */
   private waitingForNextHole = false;
 
+  private readonly teamOf = new Map<PlayerId, number>();
+  private readonly finishCountdownTime: number;
+  private readonly overtimeTime: number;
+
   constructor(
     private readonly bal: Balancing,
     /** Loch-Ids in Spielreihenfolge (ein Kurs kann mehrmals hintereinander vorkommen). */
     readonly holeOrder: readonly string[],
-  ) {}
+    options: MatchOptions = {},
+  ) {
+    this.finishCountdownTime = options.finishCountdown ?? bal.match.finishCountdown;
+    this.overtimeTime = options.overtime ?? bal.match.overtime;
+    for (const [id, team] of options.teams ?? []) this.teamOf.set(id, team);
+  }
+
+  /** Wird im Modus Teams gespielt? */
+  get teamMode(): boolean {
+    return this.teamOf.size > 0;
+  }
+
+  teamOfPlayer(id: PlayerId): number | null {
+    return this.teamOf.get(id) ?? null;
+  }
+
+  /** Nachzügler im Modus Teams einem Team zuordnen. */
+  setTeam(id: PlayerId, team: number): void {
+    if (this.teamMode) this.teamOf.set(id, team);
+  }
 
   get holeId(): string {
     return this.holeOrder[this.holeIndex];
@@ -123,7 +160,7 @@ export class Match {
         this.phaseLeft -= dt;
         if (this.phaseLeft <= 0) {
           this.phase = 'overtime';
-          this.phaseLeft = this.bal.match.overtime;
+          this.phaseLeft = this.overtimeTime;
           this.wentOvertime = true;
           this.lastWhole = 0;
           events.push({ type: 'overtime' });
@@ -163,7 +200,7 @@ export class Match {
       this.endHole(events);
     } else if (this.phase === 'playing') {
       this.phase = 'finishCountdown';
-      this.phaseLeft = this.bal.match.finishCountdown;
+      this.phaseLeft = this.finishCountdownTime;
       this.lastWhole = 0;
       events.push({ type: 'finishCountdown', by: id });
     }
@@ -287,8 +324,35 @@ export class Match {
     return this.players.map((id) => ({ id, total: this.total(id) })).sort((a, b) => b.total - a.total);
   }
 
-  /** Sieger: alle mit dem höchsten Punktestand. */
+  /**
+   * Modus Teams: Jeder Punkt eines Spielers zählt fürs Team. Teams ohne Spieler fehlen.
+   * Sortiert nach Punkten (bei Gleichstand nach Team-Nummer).
+   */
+  teamStandings(): TeamStanding[] {
+    const byTeam = new Map<number, TeamStanding>();
+    for (const id of this.players) {
+      const team = this.teamOf.get(id);
+      if (team === undefined) continue;
+      const entry = byTeam.get(team) ?? { team, total: 0, members: [] };
+      entry.total += this.total(id);
+      entry.members.push(id);
+      byTeam.set(team, entry);
+    }
+    return [...byTeam.values()].sort((a, b) => b.total - a.total || a.team - b.team);
+  }
+
+  /** Modus Teams: Siegerteam(s). */
+  winnerTeams(): number[] {
+    const teams = this.teamStandings();
+    return teams.filter((t) => t.total === teams[0]?.total).map((t) => t.team);
+  }
+
+  /** Sieger: alle mit dem höchsten Punktestand – im Modus Teams alle Spieler der Siegerteams. */
   winners(): PlayerId[] {
+    if (this.teamMode) {
+      const teams = this.winnerTeams();
+      return this.players.filter((id) => teams.includes(this.teamOf.get(id) ?? -1));
+    }
     const standings = this.standings();
     return standings.filter((s) => s.total === standings[0].total).map((s) => s.id);
   }

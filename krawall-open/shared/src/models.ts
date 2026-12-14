@@ -366,10 +366,10 @@ export interface MatchSettings {
   gyroAim: boolean;
   bots: number;
   shadows: boolean;
-  /** Custom: Überschreibungen der Zeitwerte aus dem Balancing (Sekunden). */
-  timeLimitByPar?: Partial<Record<3 | 4 | 5, number>>;
-  finishCountdown?: number;
-  overtime?: number;
+  /** Custom: Faktor auf alle Zeitlimits (Loch, Schlussphase, Verlängerung). */
+  timeScale: number;
+  /** Musik auf dem Display. */
+  music: boolean;
 }
 
 export type MatchPhase =
@@ -460,4 +460,6 @@ export const DEFAULT_SETTINGS: MatchSettings = {
   gyroAim: false,
   bots: 0,
   shadows: true,
+  timeScale: 1,
+  music: true,
 };

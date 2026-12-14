@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 
-const MAX = 600;
+const MAX = 1500;
 
 export class Particles {
   readonly points: THREE.Points;
