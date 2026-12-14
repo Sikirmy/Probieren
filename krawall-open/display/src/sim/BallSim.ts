@@ -28,6 +28,8 @@ export class BallSim {
   private readonly velBefore: Vec3 = { x: 0, y: 0, z: 0 };
   private lipCooldown = 0;
   private restTimer = 0;
+  /** Eingefroren (Frostbeule): liegt bis dahin fest, wo er ist. */
+  frozenLeft = 0;
 
   constructor(
     private readonly sim: SimWorld,
@@ -90,9 +92,44 @@ export class BallSim {
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   }
 
+  /** Anschubsen (Cart, XXL-Brezel, Explosion): ruhende Bälle kommen ins Rollen, der Schütze bleibt derselbe. */
+  push(vx: number, vy: number, vz: number): void {
+    if (this.phase === 'holed' || this.phase === 'respawning' || this.phase === 'frozen') return;
+    const v = this.phase === 'moving' ? this.body.linvel() : { x: 0, y: 0, z: 0 };
+    this.phase = 'moving';
+    this.restTimer = 0;
+    this.body.wakeUp();
+    this.body.setLinvel({ x: v.x + vx, y: Math.max(v.y, 0) + vy, z: v.z + vz }, true);
+  }
+
+  /** Frostbeule: Ball bleibt im Eisblock stecken, auch mitten im Flug. */
+  freeze(seconds: number): void {
+    if (this.phase === 'holed' || this.phase === 'respawning') return;
+    this.phase = 'frozen';
+    this.frozenLeft = seconds;
+    this.sideAccel = 0;
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+    this.body.setBodyType(RAPIER.RigidBodyType.Fixed, false);
+    this.setVel(0, 0, 0);
+  }
+
+  private thaw(): void {
+    this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    this.frozenLeft = 0;
+    // Taut der Ball in der Luft auf, fällt er einfach herunter.
+    if (this.sim.probeGround(this.pos.x, this.pos.y, this.pos.z, this.radius * 1.6)) this.rest();
+    else {
+      this.phase = 'moving';
+      this.body.wakeUp();
+    }
+  }
+
   /** Ball verschwindet bis zum Neusetzen am Checkpoint. */
   beginRespawn(): void {
     if (this.phase === 'holed') return;
+    if (this.phase === 'frozen') this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, false);
+    this.frozenLeft = 0;
     this.phase = 'respawning';
     this.body.setEnabled(false);
     this.setVel(0, 0, 0);
@@ -100,6 +137,8 @@ export class BallSim {
 
   /** Ball ruhend an eine neue Stelle setzen. */
   place(x: number, y: number, z: number): void {
+    if (this.phase === 'frozen') this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, false);
+    this.frozenLeft = 0;
     this.body.setEnabled(true);
     this.body.setTranslation({ x, y, z }, true);
     this.pos.x = this.prevPos.x = x;
@@ -131,8 +170,21 @@ export class BallSim {
 
   /** Vor dem Physikschritt: Luftkräfte anwenden und Geschwindigkeit für die Aufprall-Erkennung merken. */
   preStep(dt: number): void {
+    if (this.phase === 'frozen') {
+      this.frozenLeft -= dt;
+      if (this.frozenLeft <= 0) this.thaw();
+      return;
+    }
     if (this.phase !== 'moving') return;
     const v = this.body.linvel();
+    // Wind schiebt nur in der Luft – rollende Bälle bleiben berechenbar.
+    const wind = this.sim.wind;
+    if (!this.grounded && wind.strength > 0) {
+      const a = wind.strength * this.sim.bal.wind.accelPerStrength * dt;
+      v.x += Math.sin(wind.dir) * a;
+      v.z += Math.cos(wind.dir) * a;
+      this.body.setLinvel(v, true);
+    }
     if (!this.grounded && this.sideAccel !== 0) {
       const h = Math.hypot(v.x, v.z);
       if (h > 1) {
@@ -156,7 +208,7 @@ export class BallSim {
     this.prevPos.x = pos.x;
     this.prevPos.y = pos.y;
     this.prevPos.z = pos.z;
-    if (this.phase === 'holed' || this.phase === 'respawning') return;
+    if (this.phase === 'holed' || this.phase === 'respawning' || this.phase === 'frozen') return;
 
     if (this.phase === 'resting') {
       if (this.body.isSleeping()) return;

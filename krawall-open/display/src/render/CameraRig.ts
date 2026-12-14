@@ -14,6 +14,10 @@ export interface CameraTarget {
   ballX: number;
   ballY: number;
   ballZ: number;
+  /** Grösse des Golfers (XXL-Brezel), Fahrt im Cart, Fernrohr-Zoom (1 = aus). */
+  scale?: number;
+  cart?: boolean;
+  zoom?: number;
 }
 
 export class CameraRig {
@@ -72,8 +76,18 @@ export class CameraRig {
     this.focus.z = lerp(this.focus.z, tz, kh);
     this.focus.y = lerp(this.focus.y, ty, damp(6, dt));
     const kz = damp(4, dt);
-    this.distance = lerp(this.distance, target.shotMode ? 9 : 7.5, kz);
-    this.height = lerp(this.height, target.shotMode ? 4.3 : 3.3, kz);
+    // Riese: Kamera weiter weg und höher. Cart: etwas weiter zurück. Fernrohr: über die Schulter, enges Bild.
+    const scale = target.scale ?? 1;
+    const zoom = target.zoom ?? 1;
+    const back = (target.shotMode ? 9 : target.cart ? 10 : 7.5) * (0.6 + 0.4 * scale);
+    const up = (target.shotMode ? 4.3 : target.cart ? 4 : 3.3) * (0.5 + 0.5 * scale);
+    this.distance = lerp(this.distance, zoom > 1 ? 2.2 : back, kz);
+    this.height = lerp(this.height, zoom > 1 ? 2.3 * scale : up, kz);
+    const fov = 58 / zoom;
+    if (Math.abs(this.camera.fov - fov) > 0.05) {
+      this.camera.fov = lerp(this.camera.fov, fov, damp(8, dt));
+      this.camera.updateProjectionMatrix();
+    }
 
     const sin = Math.sin(target.aimYaw);
     const cos = Math.cos(target.aimYaw);
@@ -83,6 +97,7 @@ export class CameraRig {
     let minY = this.terrain.heightAt(cam.position.x, cam.position.z) + 0.9;
     if (this.waterLevel !== null) minY = Math.max(minY, this.waterLevel + 0.7);
     if (cam.position.y < minY) cam.position.y = minY;
-    cam.lookAt(this.focus.x + sin * 5, this.focus.y + 1.3, this.focus.z + cos * 5);
+    const look = zoom > 1 ? 60 : 5;
+    cam.lookAt(this.focus.x + sin * look, this.focus.y + 1.3 * scale, this.focus.z + cos * look);
   }
 }

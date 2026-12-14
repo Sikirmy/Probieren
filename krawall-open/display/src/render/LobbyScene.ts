@@ -34,6 +34,11 @@ const IDLE: GolferPose = {
   sinceMelee: Infinity,
   shieldLeft: 0,
   invulnerableLeft: 0,
+  giantScale: 1,
+  sinceItem: Infinity,
+  lastItem: '',
+  superShot: null,
+  invisibleLeft: 0,
 };
 const CHEER: GolferPose = { ...IDLE, mode: 'finished' };
 

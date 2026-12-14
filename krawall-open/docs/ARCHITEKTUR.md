@@ -3,7 +3,7 @@
 Couch-Multiplayer-Party-Golf: Ein grosser Bildschirm zeigt das Spiel, bis zu 8 Handys sind die Controller.
 Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und sabotieren sich unterwegs.
 
-Stand: **Meilenstein 5** (Item-System mit den ersten sechs Items, Nahkampf, Stun und Trefferschutz).
+Stand: **Meilenstein 6** (alle 17 Items, Golfcart, Wind, Eis, Minen; dazu Nahkampf, Stun und Trefferschutz).
 Was schon läuft und was erst als Typ/Daten existiert, steht in [Abschnitt 8](#8-stand-der-meilensteine).
 
 ## 1. Überblick
@@ -157,7 +157,17 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
 - **Terrain:** Aus den Terrain-Operationen der Loch-Datei entsteht ein Höhenraster mit Untergrund pro Dreieck.
   Physik (Trimesh) und Grafik benutzen dieselben Dreiecke.
 - **Ereignisse:** Die Simulation meldet `SimEvent`s (Schlag, Aufsetzen, Lip-out, Eingelocht, Gefahr, Respawn,
-  Checkpoint). HUD, Partikel, später Sound und Handy-Feedback hängen sich daran.
+  Checkpoint, Treffer, Item-Ereignisse wie `mine`, `frost`, `strike`, `bolt`, `flash`, `freeze`, `cart`,
+  `shove`, `reveal`, `blastCone`). HUD, Partikel, später Sound und Handy-Feedback hängen sich daran.
+- **Items (`ItemSystem`):** ein Handler pro Item. Liegende Dinge (Minen, Frost-Bomben im Flug, angekündigte
+  Luftschläge, Gewitterwolken) sind eigene Einträge mit Lebenszeit, die jeder Schritt weiterführt. Items mit
+  Kartenziel (`use: "map"`) bekommen den Zielpunkt vom Handy (`item use` mit `target`); ohne Ziel nehmen sie
+  den nächsten Gegner. Unsichtbare können nicht anvisiert werden.
+- **Golfcart (`CartSystem`):** kinematisch, eigener Code wie beim Spieler: Gas/Bremse/Lenkung aus dem Intent des
+  Fahrers, Hindernis-Strahl, Bodenfolge, versinkt im Wasser. Mitfahrer hängen über `player.ride` am Cart.
+  `SimWorld.interactKind` entscheidet, was der Kontext-Knopf gerade tut (einsteigen, aussteigen, entschärfen).
+- **Wind und Eis:** Wind beschleunigt nur fliegende Bälle (`balancing.wind`). Die Frostbeule legt über Wasser
+  eine Eisfläche (eigener Kollider mit Untergrund `ice`), die nach 8 s wieder taut.
 
 ## 4. Datenmodelle
 
@@ -302,7 +312,10 @@ gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausse
 | `ping` | 1 Hz | `ts` | Latenzmessung |
 
 `you.mode` bestimmt die Ansicht des Handys: `run`, `shot`, `cartDriver`, `cartPassenger`, `stunned`, `respawn`,
-`spectate`.
+`spectate`. Dazu kommen in `you`: `interact` (was der Kontext-Knopf gerade tut), `blind` (Paparazzo) und
+`effects` (laufende Effekte mit Restzeit, auch `frozen`). `btn` kennt zusätzlich `interact`, `gas` und `brake`
+(gehaltene Knöpfe stehen als Bits in `in.held`), `item use` darf ein `target` (Weltpunkt) tragen, und `fx`
+kennt `warn` (Luftschlag naht) und `boom`.
 
 **Umfang in Meilenstein 5:** Verwendet werden `hello`, `profile`, `ready`, `settings` (`holes`, `shadows`), `vip`
 (`start`, `next` = Ergebnis überspringen bzw. nach dem Endstand ein neues Match, `backToLobby`, `addBot`,
@@ -501,18 +514,18 @@ elf stehen als Daten bereit; `ItemSystem.implemented(id)` sagt, welche schon ein
 | Korkenknaller | Pistole, 1 Schuss | Common | ja |
 | Käseglocke | Schild, blockt alles | Rare | ja |
 | Tröööte | Lufthorn, stört das Aufladen | Common | ja |
-| Caddy-Karre | Golfcart | Rare | ab M6 |
+| Caddy-Karre | Golfcart | Rare | ja |
 | Doppelter Espresso | Tempo-Boost | Common | ja |
-| Maulwurfshügel | 3 Landminen | Common | ab M6 |
-| Himmelspost | Orbitalschlag mit Zielpunkt | Epic | ab M6 |
-| Omas Donnerbüchse | Flinte mit Rückstoss | Rare | ab M6 |
-| Düsen-Driver | nächster Schlag 180 % | Rare | ab M6 |
-| Frostbeule | Frostbombe | Rare | ab M6 |
-| XXL-Brezel | Riesenwuchs | Epic | ab M6 |
-| Paparazzo | Blitzkamera | Common | ab M6 |
-| Nebelkerze | Unsichtbarkeit | Rare | ab M6 |
-| Strahlemann | Railgun | Epic | ab M6 |
-| Miesepeter-Wolke | Gewitter mit Zielpunkt | Epic | ab M6 |
+| Maulwurfshügel | 3 Landminen | Common | ja |
+| Himmelspost | Orbitalschlag mit Zielpunkt | Epic | ja |
+| Omas Donnerbüchse | Flinte mit Rückstoss | Rare | ja |
+| Düsen-Driver | nächster Schlag 180 % | Rare | ja |
+| Frostbeule | Frostbombe | Rare | ja |
+| XXL-Brezel | Riesenwuchs | Epic | ja |
+| Paparazzo | Blitzkamera | Common | ja |
+| Nebelkerze | Unsichtbarkeit | Rare | ja |
+| Adlerauge | Fernrohr-Schuss (ersetzt die Railgun) | Epic | ja |
+| Miesepeter-Wolke | Gewitter mit Zielpunkt | Epic | ja |
 
 ## 7. Gewählte Standards
 
@@ -558,7 +571,10 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Spieler untereinander | laufen durcheinander hindurch; Bälle stossen einander an | Rempeln und Treffer kommen mit dem Nahkampf (M5) |
 | Platz freigeben | Lobby: „✕“ zweimal tippen; im Match: Menü ☰ → „Raum verlassen“ | sonst bliebe der Platz 60 s reserviert |
 | Tastatur-Spieler | Dev-Hilfe in der Lobby (Taste T); `?solo` startet sofort | testen ohne Handy |
-| Die ersten sechs Items | Suchdackel, Flummi-Treter, Korkenknaller, Käseglocke, Tröööte, Doppelter Espresso | die ersten der Liste ohne das Golfcart, das mit Meilenstein 6 kommt; zusammen decken sie Angriff, Abwehr, Störung und Bewegung ab |
+| Zielwahl für Himmelspost und Wolke | Karte antippen schaltet die Minikarte in den Zielmodus, Tippen auf die Karte setzt das Ziel | ein Zielpunkt auf 100 m ist mit Blickrichtung nicht zu treffen |
+| Kontext-Knopf am Handy | ein einziger Knopf, der nur erscheint, wenn etwas geht (Einsteigen, Aussteigen, Entschärfen) | weniger Knöpfe, die man suchen muss |
+| Eigene Minen | lösen beim Besitzer nicht aus | sonst legt man sich beim Weiterlaufen selbst herein |
+| Strahlemann | ersetzt durch das Adlerauge (Fernrohr-Schuss) | ein Laser über die ganze Bahn wäre mit dem Daumen kaum zu kontern |
 | Dritter Treffer | löst die Unverwundbarkeit aus und stunnt selbst nicht | sonst wären es drei Stuns am Stück – der Schutz soll Stunlocks verhindern |
 | Schlägerschwung | trifft alle Gegner in 1,8 m in einem weiten Bogen (240°) vor dem Golfer | am Handy zielt man grob; wer hinter einem steht, bleibt verschont |
 | Hechtsprung | weicht Projektilen, Schüssen und fliegenden Bällen aus, nicht dem Schläger | nach Vorgabe: i-Frames gegen Projektile und Laser |
@@ -568,7 +584,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Suchdackel und Deckung | verpufft an Bäumen, Felsen und Stegen | man kann sich retten, ohne dass es ein Hechtsprung sein muss |
 | Zielhilfe des Korkenknallers | 8° um die Zielrichtung | mit dem Daumen am Handy zielt niemand auf den Punkt |
 | Tröööte | wirkt nur auf Spieler, die gerade aufladen; unter der Käseglocke hört man nichts | nach Vorgabe; der Schlag zählt, fliegt aber falsch |
-| Item wegwerfen | der Slot wird frei, das Item verschwindet | Minen, die liegen bleiben, kommen mit Meilenstein 6 |
+| Item wegwerfen | der Slot wird frei, das Item verschwindet | einfach und eindeutig |
 | Lobby-Optionen für Items | noch keine; die Einstellungen `items` und `melee` wirken bereits in der Simulation | Schalter und „Pure Golf“ kommen mit den Modi (Meilenstein 7) |
 | Bots im Kampf | setzen Items ein, wenn es passt, und schlagen bei jeder Begegnung mit 35 % Wahrscheinlichkeit zu | sie sollen mitmischen, aber das Golfspielen nicht vergessen |
 | Deployment | ein Port für alles; Dockerfile liegt bei, getestet | günstige Hoster bieten meist genau einen Port |
@@ -582,13 +598,13 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 3 | 8 Handys, adaptiver Splitscreen, Lobby, Reconnect | **fertig** |
 | 4 | Match-Flow: Timer, Countdown, Scoring, 3 Löcher, Bots | **fertig** |
 | 5 | Item-System, erste 6 Items, Nahkampf, Stun/Schutz | **fertig** |
-| 6 | Golfcart, restliche Items, Wind, Hazards | Checkpoints und Wasser/Abgrund/Aus laufen schon; die elf übrigen Items stehen als Daten bereit |
+| 6 | Golfcart, restliche Items, Wind, Hazards | **fertig** |
 | 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | offen |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Noch nicht enthalten: Golfcart und die elf übrigen Items, Wind, Modi (Teams, Pure Golf, Custom) samt
-Item-Schaltern in der Lobby, Kurswahl (es gibt einen Kurs), Gyro-Zielen, WebRTC-Upgrade, Gamepad, Sound, Emotes.
+Noch nicht enthalten: Modi (Teams, Pure Golf, Custom) samt
+Item-Schaltern in der Lobby, Kurswahl (es gibt einen Kurs), Gyro-Zielen, WebRTC-Upgrade, Gamepad, Sound, Emotes, die überarbeitete Grafik.
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und

@@ -134,7 +134,6 @@ export interface Balancing {
     /** Zuschlag auf die Gewichte für den Letzten (linear nach Distanz zum Loch). */
     rubberBand: { rareBonus: number; epicBonus: number };
   };
-  cart: { speed: number; seats: number; ramStun: number; lifetime: number };
   wind: { accelPerStrength: number };
   match: {
     holes: number;

@@ -46,6 +46,9 @@ const PATTERNS: Record<string, number | number[]> = {
   checkpoint: 40,
   lipOut: [40, 50, 40],
   countdown: 30,
+  tap: 12,
+  warn: [60, 40, 60, 40, 60],
+  boom: [200, 50, 120],
 };
 
 /** Vibration; wo es keine gibt (iOS Safari), übernimmt das Aufblitzen des Controllers. */

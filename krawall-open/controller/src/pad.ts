@@ -5,6 +5,8 @@
 import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS } from '@krawall/shared';
 import type {
   ButtonId,
+  EffectKind,
+  InteractKind,
   ItemDef,
   ControllerMode,
   DisplayToController,
@@ -36,6 +38,25 @@ const KNOWN_ITEMS_KEY = 'krawall.knownItems';
 /** Zieldrehung in rad pro Pixel Wischen: zügig beim Laufen, fein im Schlag-Modus. */
 const AIM_SENSITIVITY = 0.008;
 const AIM_SENSITIVITY_SHOT = 0.0025;
+
+/** Beschriftung des Kontext-Knopfs. */
+const INTERACT_LABELS: Record<InteractKind, string> = {
+  cartEnter: '🛺|Einsteigen',
+  cartExit: '🛺|Aussteigen',
+  defuse: '🔧|Entschärfen',
+};
+
+/** Effekt-Chips unter der Info-Leiste. */
+const EFFECT_LABELS: Record<EffectKind, string> = {
+  speed: '☕ Tempo',
+  shield: '🛡️ Schild',
+  giant: '🥨 Riese',
+  invisible: '🌫️ Unsichtbar',
+  blind: '📸 Geblendet',
+  rocketClub: '🚀 Düsen-Schlag bereit',
+  invulnerable: '✨ Geschützt',
+  frozen: '🧊 Eingefroren',
+};
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -78,6 +99,17 @@ export class Pad {
   private readonly sneakButton: HTMLButtonElement;
   private readonly slotButtons: HTMLButtonElement[] = [];
   private readonly lockAlert: HTMLElement;
+  /** Kontext-Knöpfe (Laufen und Cart): Einsteigen, Aussteigen, Entschärfen. */
+  private readonly interactButtons: HTMLButtonElement[] = [];
+  private lastInteract: InteractKind | null = null;
+  private readonly effectRow: HTMLElement;
+  private lastEffects = '';
+  private readonly blindNode: HTMLElement;
+  private readonly stickHint: HTMLElement;
+  private readonly cartHint: HTMLElement;
+  /** Zielwahl auf der Karte (Luftschlag, Gewitter): Slot des Items oder null. */
+  private mapPick: number | null = null;
+  private readonly mapPickBar: HTMLElement;
   /** Beim Halten einer Item-Karte: was das Item tut, wen es trifft, wie man es einsetzt oder wegwirft. */
   private readonly itemDetail: HTMLElement;
   private readonly detailHead: HTMLElement;
@@ -142,10 +174,11 @@ export class Pad {
     this.holeName = el('span', 'hole', bar);
     const leave = el('button', 'leave', bar, '☰');
     leave.addEventListener('click', () => this.menu.classList.toggle('show'));
+    this.effectRow = el('div', 'effects', this.root);
 
     // ── Links: Joystick ──
     const stickZone = el('section', 'zone stick', this.root);
-    el('div', 'zone-hint', stickZone, 'Laufen');
+    this.stickHint = el('div', 'zone-hint', stickZone, 'Laufen');
     this.joystick = new Joystick(stickZone);
 
     // ── Mitte: Minikarte, Wischen dreht die Zielrichtung ──
@@ -162,15 +195,25 @@ export class Pad {
     this.detailTarget = el('div', 'detail-target', this.itemDetail);
     this.detailGesture = el('div', 'detail-gesture', this.itemDetail);
     this.bindAim(aimZone);
+    this.bindMapPick(canvas);
     this.knownItems = new Set(readKnownItems());
 
     // ── Rechts: Aktionen (Laufen) ──
     const run = el('section', 'zone actions run', this.root);
     this.bindAim(run);
-    this.sneakButton = this.button(run, 'btn sneak', 'Schleichen', () => this.toggleSneak());
-    this.button(run, 'btn club', 'Schläger', () => this.press('club'));
-    this.button(run, 'btn dive', 'Hecht', () => this.press('dive'));
-    this.button(run, 'btn jump', 'Sprung', () => this.press('jump'));
+    this.sneakButton = this.button(run, 'btn sneak', '🤫|Schleichen', () => this.toggleSneak());
+    this.button(run, 'btn club', '🏌️|Schläger', () => this.press('club'));
+    this.button(run, 'btn dive', '🤸|Hecht', () => this.press('dive'));
+    this.button(run, 'btn jump', '⤴|Sprung', () => this.press('jump'));
+    this.interactButtons.push(this.button(run, 'btn ctx', '', () => this.press('interact')));
+
+    // ── Rechts: im Golfcart (Fahrer: Gas/Bremse, alle: Aussteigen) ──
+    const cart = el('section', 'zone actions cart', this.root);
+    this.bindAim(cart);
+    this.cartHint = el('div', 'cart-hint', cart, '');
+    this.pedal(cart, 'btn pedal brake', '🛑|Bremse', HELD.brake, 'brake');
+    this.pedal(cart, 'btn pedal gas', '⏩|Gas', HELD.gas, 'gas');
+    this.interactButtons.push(this.button(cart, 'btn ctx', '', () => this.press('interact')));
 
     // ── Rechts: Schlag-Modus ──
     const shot = el('section', 'zone actions shot', this.root);
@@ -190,9 +233,9 @@ export class Pad {
     this.powerLabel = el('div', 'label', power);
     const row = el('div', 'shot-row', shot);
     const side = el('div', 'shot-side', row);
-    this.button(side, 'btn mini', 'Schläger', () => this.press('club'));
-    this.button(side, 'btn mini', 'Sprung', () => this.press('jump'));
-    this.button(side, 'btn mini', 'Hecht', () => this.press('dive'));
+    this.button(side, 'btn mini', '🏌️|Schläger', () => this.press('club'));
+    this.button(side, 'btn mini', '⤴|Sprung', () => this.press('jump'));
+    this.button(side, 'btn mini', '🤸|Hecht', () => this.press('dive'));
     const shotButton = el('button', 'btn shotbtn', row, 'SCHLAG');
     el('small', '', shotButton, 'halten · loslassen');
     this.bindShot(shotButton);
@@ -213,6 +256,13 @@ export class Pad {
     this.count = el('div', 'count', this.root);
     this.toast = el('div', 'toast', this.root);
     this.pickupCard = el('div', 'pickup-card', this.root);
+    // Paparazzo: Das Handy wird weiss, solange man geblendet ist.
+    this.blindNode = el('div', 'blind-veil', this.root, '📸 Geblendet!');
+    // Zielwahl auf der Karte: Hinweis und Abbrechen.
+    this.mapPickBar = el('div', 'map-pick-bar', this.root);
+    el('span', '', this.mapPickBar, '🎯 Tippe auf die Karte: Ziel wählen');
+    const cancelPick = el('button', 'map-pick-cancel', this.mapPickBar, 'Abbrechen');
+    cancelPick.addEventListener('click', () => this.endMapPick());
 
     // ── Menü: Raum verlassen, als VIP die Runde beenden ──
     this.menu = el('div', 'menu', this.root);
@@ -236,12 +286,15 @@ export class Pad {
 
   // ───────────────────────── Eingabe ─────────────────────────
 
+  /** Knopf mit Icon und Beschriftung ("🤸|Hecht"); reagiert schon beim Berühren und vibriert kurz. */
   private button(parent: HTMLElement, className: string, label: string, onDown: () => void): HTMLButtonElement {
-    const button = el('button', className, parent, label);
+    const button = el('button', className, parent);
+    setLabel(button, label);
     button.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       button.classList.add('down');
+      buzz('tap');
       onDown();
     });
     const up = () => button.classList.remove('down');
@@ -249,6 +302,29 @@ export class Pad {
     button.addEventListener('pointercancel', up);
     button.addEventListener('pointerleave', up);
     return button;
+  }
+
+  /** Pedal im Cart: gedrückt halten = Gas bzw. Bremse. */
+  private pedal(parent: HTMLElement, className: string, label: string, bit: number, id: ButtonId): void {
+    const button = el('button', className, parent);
+    setLabel(button, label);
+    const set = (down: boolean) => {
+      if (down === ((this.held & bit) !== 0)) return;
+      this.held = down ? this.held | bit : this.held & ~bit;
+      button.classList.toggle('down', down);
+      this.conn.send({ t: 'btn', b: id, d: down ? 1 : 0 });
+    };
+    button.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      button.setPointerCapture(e.pointerId);
+      buzz('tap');
+      set(true);
+    });
+    const up = () => set(false);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointercancel', up);
+    button.addEventListener('lostpointercapture', up);
   }
 
   /** Einmaliger Druck (Sprung, Hechtsprung): sofort als Ereignis senden. */
@@ -317,7 +393,13 @@ export class Pad {
       this.holding = null;
       if (hold) {
         const action = cancelled ? 'cancel' : hold.action;
-        if (action !== 'cancel' || hold.aiming) this.conn.send({ t: 'item', a: action, slot: index });
+        const id = this.you?.items[index];
+        const def = id ? ITEMS_BY_ID.get(id) : undefined;
+        if (action === 'use' && def?.use === 'map') {
+          // Karten-Items: Ziel auf der Minikarte antippen.
+          if (hold.aiming) this.conn.send({ t: 'item', a: 'cancel', slot: index });
+          this.startMapPick(index);
+        } else if (action !== 'cancel' || hold.aiming) this.conn.send({ t: 'item', a: action, slot: index });
       }
       this.paintHolding();
     };
@@ -374,9 +456,11 @@ export class Pad {
         ? '🗑 Loslassen = wegwerfen'
         : hold.action === 'cancel'
           ? '✕ Loslassen = abbrechen'
-          : item.use === 'aim'
-            ? 'Loslassen = einsetzen · ↔ zielen · ⬆ wegwerfen'
-            : 'Loslassen = einsetzen · ⬆ wegwerfen · ⬇ abbrechen';
+          : item.use === 'map'
+            ? 'Loslassen = Ziel auf der Karte wählen · ⬆ wegwerfen'
+            : item.use === 'aim'
+              ? 'Loslassen = einsetzen · ↔ zielen · ⬆ wegwerfen'
+              : 'Loslassen = einsetzen · ⬆ wegwerfen · ⬇ abbrechen';
     this.itemDetail.dataset.action = hold.action;
   }
 
@@ -406,7 +490,13 @@ export class Pad {
     el('span', 'detail-cat', head, `${ITEM_CATEGORIES[item.category].label} · ${ITEM_TIER_LABELS[item.tier]}`);
     if (fresh) el('span', 'pickup-new', head, 'Neu!');
     el('div', 'pickup-text', body, item.description);
-    el('div', 'pickup-how', body, item.use === 'aim' ? 'Karte antippen = einsetzen · halten = zielen' : 'Karte antippen = einsetzen');
+    const how =
+      item.use === 'aim'
+        ? 'Karte antippen = einsetzen · halten = zielen'
+        : item.use === 'map'
+          ? 'Karte antippen, dann Ziel auf der Minikarte tippen'
+          : 'Karte antippen = einsetzen';
+    el('div', 'pickup-how', body, how);
     card.classList.remove('show');
     void card.offsetWidth;
     card.classList.add('show');
@@ -414,11 +504,54 @@ export class Pad {
     this.pickupTimer = window.setTimeout(() => card.classList.remove('show'), fresh ? PICKUP_CARD_NEW_MS : PICKUP_CARD_MS);
   }
 
+  // ───────────────────────── Zielwahl auf der Karte ─────────────────────────
+
+  private startMapPick(slot: number): void {
+    this.mapPick = slot;
+    this.root.classList.add('map-pick');
+    buzz('pickup');
+  }
+
+  private endMapPick(): void {
+    this.mapPick = null;
+    this.root.classList.remove('map-pick');
+    this.minimap.target = null;
+  }
+
+  /** Während der Zielwahl: Tippen auf die Karte setzt das Ziel und setzt das Item ein. */
+  private bindMapPick(canvas: HTMLCanvasElement): void {
+    const place = (e: PointerEvent) => {
+      const at = this.minimap.toWorld(e.clientX, e.clientY);
+      this.minimap.target = at;
+      return at;
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.mapPick === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      canvas.setPointerCapture(e.pointerId);
+      place(e);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.mapPick !== null && canvas.hasPointerCapture(e.pointerId)) place(e);
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (this.mapPick === null) return;
+      const at = place(e);
+      const slot = this.mapPick;
+      this.endMapPick();
+      if (!at) return;
+      buzz('shot');
+      this.conn.send({ t: 'item', a: 'use', slot, target: { x: Number(at.x.toFixed(1)), z: Number(at.z.toFixed(1)) } });
+    });
+  }
+
   /** Wischen auf freier Fläche dreht Kamera und Zielrichtung. */
   private bindAim(zone: HTMLElement): void {
     let pointer: number | null = null;
     let lastX = 0;
     zone.addEventListener('pointerdown', (e) => {
+      if (this.mapPick !== null) return;
       if (pointer !== null || (e.target as HTMLElement).closest('button, .angles, .slots')) return;
       pointer = e.pointerId;
       lastX = e.clientX;
@@ -525,7 +658,14 @@ export class Pad {
         } else if (this.holding) this.paintHolding();
         this.lockAlert.classList.toggle('show', msg.lock);
         this.root.classList.toggle('locked', msg.lock);
-        if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💫 Getroffen! ${msg.stun.toFixed(1)} s`;
+        const frozen = msg.effects?.some((e) => e.kind === 'frozen') ?? false;
+        this.root.classList.toggle('frozen', frozen);
+        if (msg.mode === 'stunned' && this.mode === 'stunned') {
+          this.veilText.textContent = frozen ? `🧊 Eingefroren! ${msg.stun.toFixed(1)} s` : `💫 Getroffen! ${msg.stun.toFixed(1)} s`;
+        }
+        this.paintInteract(msg.interact);
+        this.paintEffects(msg);
+        this.blindNode.style.opacity = msg.blind > 0 ? String(Math.min(1, msg.blind / 1.2)) : '0';
         this.rank.textContent = `${msg.rank}.`;
         this.points.textContent = String(msg.score);
         this.setLeft(msg.left);
@@ -536,6 +676,7 @@ export class Pad {
       }
       case 'hole':
         this.minimap.setHole(msg);
+        this.endMapPick();
         this.holeIndex = msg.index;
         this.holeTotal = msg.total;
         this.holeName.textContent = `${msg.index + 1}/${msg.total} ${msg.name} · Par ${msg.par}`;
@@ -567,6 +708,30 @@ export class Pad {
         break;
       default:
         break;
+    }
+  }
+
+  /** Kontext-Knopf zeigen, wenn es gerade etwas zu tun gibt. */
+  private paintInteract(kind: InteractKind | null): void {
+    if (kind === this.lastInteract) return;
+    if (kind && !this.lastInteract) buzz('pickup');
+    this.lastInteract = kind;
+    for (const button of this.interactButtons) {
+      button.classList.toggle('show', kind !== null);
+      if (kind) setLabel(button, INTERACT_LABELS[kind]);
+    }
+  }
+
+  /** Laufende Effekte als Chips (mit Restzeit). */
+  private paintEffects(msg: MsgYou): void {
+    const effects = msg.effects ?? [];
+    const key = effects.map((e) => `${e.kind}:${Math.ceil(e.left)}`).join(',');
+    if (key === this.lastEffects) return;
+    this.lastEffects = key;
+    this.effectRow.textContent = '';
+    for (const effect of effects) {
+      const chip = el('span', `effect ${effect.kind}`, this.effectRow, EFFECT_LABELS[effect.kind]);
+      if (effect.left > 0) el('b', '', chip, ` ${Math.ceil(effect.left)} s`);
     }
   }
 
@@ -623,8 +788,10 @@ export class Pad {
 
   private setMode(mode: ControllerMode): void {
     this.mode = mode;
+    const canItem = mode === 'run' || mode === 'shot' || mode === 'cartDriver' || mode === 'cartPassenger';
+    if (!canItem) this.endMapPick();
     // Gestunnt, eingelocht, Reset: Eine gehaltene Item-Karte gilt als abgebrochen.
-    if (mode !== 'run' && mode !== 'shot' && this.holding) {
+    if (!canItem && this.holding) {
       if (this.holding.aiming) this.conn.send({ t: 'item', a: 'cancel', slot: this.holding.slot });
       this.holding = null;
       this.paintHolding();
@@ -632,7 +799,16 @@ export class Pad {
     this.root.dataset.mode = mode;
     // Ansicht wechselt: Ein noch gehaltener Schlag-Button gilt als losgelassen.
     if (mode !== 'shot') this.setShotHeld(false);
+    // Cart verlassen: Pedale loslassen.
+    if (mode !== 'cartDriver' && (this.held & (HELD.gas | HELD.brake)) !== 0) {
+      this.held &= ~(HELD.gas | HELD.brake);
+      this.conn.send({ t: 'btn', b: 'gas', d: 0 });
+      this.conn.send({ t: 'btn', b: 'brake', d: 0 });
+      this.root.querySelectorAll('.pedal').forEach((node) => node.classList.remove('down'));
+    }
     this.hint.textContent = mode === 'shot' ? '↔ Wischen = fein zielen' : '↔ Wischen = umsehen';
+    this.stickHint.textContent = mode === 'cartDriver' ? 'Lenken · ⬆ Gas · ⬇ Rückwärts' : mode === 'cartPassenger' ? 'Du fährst mit' : 'Laufen';
+    this.cartHint.textContent = mode === 'cartPassenger' ? '🛺 Du fährst mit – Items gehen!' : '';
     this.updateVeil();
   }
 
@@ -740,6 +916,14 @@ export class Pad {
     this.powerFill.style.setProperty('--p', `${(charge / s.overchargeMax) * 100}%`);
     this.powerLabel.textContent = charge > 0 ? `${Math.round(charge * 100)} %` : '';
   }
+}
+
+/** Knopf-Beschriftung "Icon|Text" als zwei Zeilen setzen. */
+function setLabel(button: HTMLElement, label: string): void {
+  button.textContent = '';
+  const [icon, text] = label.includes('|') ? label.split('|') : ['', label];
+  if (icon) el('span', 'btn-icon', button, icon);
+  el('span', 'btn-label', button, text);
 }
 
 function readKnownItems(): string[] {

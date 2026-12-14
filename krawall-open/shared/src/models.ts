@@ -87,7 +87,8 @@ export type EffectKind =
   | 'invisible' // Rauchbombe
   | 'blind' // Blitzkamera
   | 'rocketClub' // nächster Schlag verstärkt
-  | 'invulnerable'; // Schutz nach 3. Treffer
+  | 'invulnerable' // Schutz nach 3. Treffer
+  | 'frozen'; // eingefroren (Frostbeule)
 
 export interface ActiveEffect {
   kind: EffectKind;

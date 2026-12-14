@@ -23,6 +23,24 @@ export class Minimap {
 
   /** Farbe des eigenen Punkts (die Spielerfarbe, wie sie das Display vergeben hat). */
   color = '#ffffff';
+  /** Gewähltes Ziel bei der Zielwahl (Luftschlag, Gewitter) oder null. */
+  target: { x: number; z: number } | null = null;
+  /** Abbildung Welt -> Bild des letzten Zeichnens (für toWorld). */
+  private view: { ox: number; oy: number; scale: number; dpr: number } | null = null;
+
+  /** Bildschirmpunkt (Tipp) in Weltkoordinaten; null, wenn ausserhalb der Karte. */
+  toWorld(clientX: number, clientY: number): { x: number; z: number } | null {
+    const { hole, view } = this;
+    if (!hole || !view) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = (clientX - rect.left) * view.dpr;
+    const cy = (clientY - rect.top) * view.dpr;
+    const b = hole.bounds;
+    const x = b.maxX - (cx - view.ox) / view.scale;
+    const z = b.maxZ - (cy - view.oy) / view.scale;
+    if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
+    return { x, z };
+  }
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -57,6 +75,7 @@ export class Minimap {
     const scale = Math.min(w / worldW, h / worldH);
     const ox = (w - worldW * scale) / 2;
     const oy = (h - worldH * scale) / 2;
+    this.view = { ox, oy, scale, dpr };
     const px = (x: number) => ox + (b.maxX - x) * scale;
     const py = (z: number) => oy + (b.maxZ - z) * scale;
 
@@ -92,6 +111,51 @@ export class Minimap {
     ctx.lineTo(hx, hy - 6 * dpr);
     ctx.fill();
     dot(hx, hy, 2.5, '#151515');
+
+    // Wind: Pfeil oben links, zeigt, wohin der Wind weht.
+    const wind = hole.wind;
+    if (wind && wind.strength > 0.05) {
+      const cx = ox + 22 * dpr;
+      const cy = oy + 22 * dpr;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 17 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+      const dx = -Math.sin(wind.dir);
+      const dy = -Math.cos(wind.dir);
+      const len = 11 * dpr;
+      ctx.strokeStyle = '#7fdcff';
+      ctx.fillStyle = '#7fdcff';
+      ctx.lineWidth = 3 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(cx - dx * len, cy - dy * len);
+      ctx.lineTo(cx + dx * len * 0.4, cy + dy * len * 0.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * len, cy + dy * len);
+      ctx.lineTo(cx + dx * len * 0.2 - dy * 6 * dpr, cy + dy * len * 0.2 + dx * 6 * dpr);
+      ctx.lineTo(cx + dx * len * 0.2 + dy * 6 * dpr, cy + dy * len * 0.2 - dx * 6 * dpr);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `800 ${10 * dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(`Wind ${wind.strength.toFixed(1)}`, cx + 21 * dpr, cy + 4 * dpr);
+    }
+
+    // Zielwahl: Fadenkreuz am gewählten Punkt.
+    if (this.target) {
+      const tx = px(this.target.x);
+      const ty = py(this.target.z);
+      ctx.strokeStyle = '#ff2d3a';
+      ctx.lineWidth = 3 * dpr;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 10 * dpr, 0, Math.PI * 2);
+      ctx.moveTo(tx - 15 * dpr, ty);
+      ctx.lineTo(tx + 15 * dpr, ty);
+      ctx.moveTo(tx, ty - 15 * dpr);
+      ctx.lineTo(tx, ty + 15 * dpr);
+      ctx.stroke();
+    }
 
     if (!you) return;
     const bx = px(you.bx);

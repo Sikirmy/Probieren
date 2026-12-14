@@ -1164,3 +1164,51 @@ body {
   font-size: 11px;
   margin-top: 6px;
 }
+
+/* ── Meilenstein 6: Kontext-Taste, Wind, Blendung, Frost ── */
+.tile .interact {
+  position: absolute;
+  left: 50%;
+  bottom: calc(150px * var(--s, 1));
+  transform: translateX(-50%) scale(0.9);
+  padding: calc(6px * var(--s, 1)) calc(14px * var(--s, 1));
+  font-weight: 800;
+  font-size: calc(17px * var(--s, 1));
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+  border: 2px solid #ffd53b;
+}
+.tile .interact.show {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+.tile .wind-line {
+  color: #7fdcff;
+}
+.tile .blind-overlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #ffffff 55%, #fff6d8 100%);
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(26px * var(--s, 1));
+  font-weight: 900;
+  color: #c9b27a;
+  transition: opacity 0.25s;
+  z-index: 5;
+}
+.tile .frost-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 calc(90px * var(--s, 1)) calc(30px * var(--s, 1)) rgba(170, 225, 255, 0.85);
+  transition: opacity 0.2s;
+  z-index: 4;
+}
+.tile .frost-overlay.show {
+  opacity: 1;
+}

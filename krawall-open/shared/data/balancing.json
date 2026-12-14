@@ -198,12 +198,6 @@
       "epicBonus": 20
     }
   },
-  "cart": {
-    "speed": 14,
-    "seats": 8,
-    "ramStun": 2,
-    "lifetime": 45
-  },
   "wind": {
     "accelPerStrength": 1.2
   },

@@ -23,6 +23,7 @@ import {
 import type {
   ControllerMode,
   ControllerToDisplay,
+  EffectKind,
   HoleResultRow,
   MatchPhase,
   MsgFeedback,
@@ -192,6 +193,11 @@ export class Game {
     return this.sim;
   }
 
+  /** Sichtfeld der ersten Kamera in Grad (für Tests: Fernrohr-Zoom). */
+  debugFov(): number | null {
+    return this.views.find((v) => v.rig)?.rig?.camera.fov ?? null;
+  }
+
   /** "lobby" oder die Phase des laufenden Matches (holeIntro, playing, finishCountdown, overtime, holeResult, matchResult). */
   get phaseName(): MatchPhase {
     return this.matchPhase();
@@ -243,6 +249,12 @@ export class Game {
     const settings = this.roster.settings;
     this.sim.meleeEnabled = settings.melee;
     this.sim.items.enabled = this.sim.items.enabled.filter((id) => settings.items[id] !== false);
+    // Wind: Stärke aus dem Bereich des Lochs, Richtung zufällig. Lobby-Option schaltet ihn ab.
+    const wind = this.sim.hole.wind;
+    if (settings.wind && wind.max > 0) {
+      const strength = wind.min + Math.random() * (wind.max - wind.min);
+      this.sim.wind = { dir: Math.random() * Math.PI * 2, strength: Math.round(strength * 10) / 10 };
+    }
     this.itemViews = new ItemViews(this.sim.items);
     this.stage.scene.add(this.itemViews.root);
     this.accumulator = 0;
@@ -539,6 +551,7 @@ export class Game {
           for (const other of this.views) {
             other.ball.showMarker(other === view);
             other.preview.show(other === view);
+            other.golfer.setViewer(other === view, other.player.hidden);
           }
         },
       }));
@@ -722,7 +735,7 @@ export class Game {
     if (this.phase === 'lobby') this.updateLobby(dt);
     else this.updateViews(dt, this.accumulator / TICK);
     this.course.update(dt);
-    this.itemViews?.update(dt, this.particles);
+    this.itemViews?.update(dt, this.particles, this.accumulator / TICK);
     if (this.phase !== 'lobby') this.itemViews?.updatePreviews(this.sim.players);
     this.particles.update(dt);
     this.wireframe.update(this.sim);
@@ -749,6 +762,7 @@ export class Game {
         intent.jump = intent.dive = false;
         intent.shotHeld = false;
         intent.melee = intent.useItem = intent.dropItem = false;
+        intent.interact = intent.gas = intent.brake = false;
       }
       this.intents.set(seat.id, intent);
     }
@@ -815,7 +829,20 @@ export class Game {
       if (finished && p.holedAt !== null && this.sim.time - p.holedAt > CELEBRATE_SECONDS) {
         view.rig.updateOrbit(dt, hp.x, hp.y, hp.z);
       } else {
-        view.rig.update(dt, { x, y, z, aimYaw, shotMode: p.inShotRange, ballX: bx, ballY: by, ballZ: bz });
+        const sniper = p.aimingItem && p.items[p.selected]?.id === 'adlerauge';
+        view.rig.update(dt, {
+          x,
+          y,
+          z,
+          aimYaw,
+          shotMode: p.inShotRange,
+          ballX: bx,
+          ballY: by,
+          ballZ: bz,
+          scale: p.giantScale,
+          cart: p.riding,
+          zoom: sniper ? (ITEMS_BY_ID.get('adlerauge')?.params.zoom ?? 3) : 1,
+        });
       }
       view.ball.update(dt, b, bx, by, bz, view.rig.camera.position, p.inShotRange);
       view.preview.update(this.sim, p);
@@ -846,6 +873,14 @@ export class Game {
         shield: p.shieldLeft,
         espresso: p.espressoLeft,
         invulnerable: p.invulnerableLeft,
+        frozen: p.mode === 'frozen' ? p.frozenLeft : 0,
+        giant: p.giantLeft,
+        invisible: p.invisibleLeft,
+        blind: p.blindLeft,
+        superShot: p.superShot !== null,
+        interact: this.interactText(view),
+        windBearing: angleDiff(aimYaw, this.sim.wind.dir),
+        windStrength: this.sim.wind.strength,
       });
     }
     this.blobs.end();
@@ -1004,7 +1039,17 @@ export class Game {
             suchdackel: [0xff9a3c, 0xffffff],
             troeoete: [0xffd53b, 0xffffff],
             korkenknaller: [0xfff2a8, 0xffffff],
+            donnerbuechse: [0xffd53b, 0x555555],
+            adlerauge: [0xfff2a8, 0xffffff],
+            xxlbrezel: [0xd9a35b, 0xffffff],
+            duesendriver: [0xff6a00, 0xffd53b],
+            paparazzo: [0xffffff],
+            caddykarre: [0x2f8f5b, 0xffffff],
           };
+          if (e.itemId === 'nebelkerze') {
+            // Rauchwolke, in der der Spieler verschwindet.
+            this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 60, colors: [0xcfd6de, 0xa0a8b2, 0xffffff], speed: 2.5, up: 2.5, life: 1.4, gravity: -0.5 });
+          }
           this.particles.burst(e.pos.x, e.pos.y + (e.itemId === 'flummitreter' ? 0.1 : 1.2), e.pos.z, {
             count: e.itemId === 'flummitreter' ? 40 : 14,
             colors: colors[e.itemId] ?? [0xffffff],
@@ -1052,8 +1097,85 @@ export class Game {
           }
           break;
         }
+        case 'mine':
+          this.onMine(e);
+          break;
+        case 'frost':
+          this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 70, colors: [0xffffff, 0xbfeaff, 0x7fdcff], speed: e.radius * 1.1, up: 3, life: 0.9, gravity: 2 });
+          break;
+        case 'freeze':
+          tile?.toast('🧊 Eingefroren!', Math.min(2, e.seconds));
+          break;
+        case 'strike':
+          if (e.action === 'warn') {
+            // Alle in der Nähe werden gewarnt.
+            for (const v of this.views) {
+              if (Math.hypot(v.player.pos.x - e.pos.x, v.player.pos.z - e.pos.z) > e.radius + 6) continue;
+              v.tile?.toast('📦 Luftschlag! Raus aus dem roten Kreis!', 2.2);
+              this.sendFeedback(v.seat.id, 'warn');
+            }
+          } else {
+            this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.pos.y + 60, 0xffe9a8, 1.2);
+            this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 90, colors: [0xff9a3c, 0xffd53b, 0xffffff, 0x6b4a2b], speed: 9, up: 10, life: 1.1 });
+          }
+          break;
+        case 'bolt':
+          this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.from.y, 0xfff7a8, 0.18);
+          this.itemViews?.flashCloud(e.from.x, e.from.z);
+          this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 20, colors: [0xfff7a8, 0xffffff], speed: 4, up: 4, life: 0.4 });
+          break;
+        case 'flash': {
+          this.particles.burst(e.pos.x + Math.sin(e.yaw), e.pos.y + 1.5, e.pos.z + Math.cos(e.yaw), { count: 30, colors: [0xffffff, 0xfff6d8], speed: 6, up: 1, life: 0.25, gravity: 0 });
+          for (const id of e.victims) this.sendFeedback(id, 'hit');
+          const who = this.roster.get(e.playerId);
+          if (who && e.victims.length > 0) this.hud.feed(`📸 ${who.name} blendet ${e.victims.map((id) => this.roster.get(id)?.name ?? '?').join(', ')}`);
+          break;
+        }
+        case 'blastCone':
+          for (let d = 2; d <= e.range; d += 3) {
+            this.particles.burst(e.pos.x + Math.sin(e.yaw) * d, e.pos.y, e.pos.z + Math.cos(e.yaw) * d, { count: 6, colors: [0xffd53b, 0xff9a3c, 0x555555], speed: 1 + d * 0.3, up: 1, life: 0.35, gravity: 1 });
+          }
+          break;
+        case 'cart':
+          if (e.action === 'spawn') this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 30, colors: [0xffffff, 0x2f8f5b], speed: 4, up: 4, life: 0.6 });
+          else if (e.action === 'ram' && e.playerId) this.sendFeedback(e.playerId, 'hit');
+          else if (e.action === 'sink') this.particles.burst(e.pos.x, (this.sim.hole.waterLevel ?? e.pos.y) + 0.2, e.pos.z, { count: 60, colors: [0xffffff, 0x7fdcff], speed: 4, up: 9, life: 1 });
+          else if (e.action === 'gone') this.particles.burst(e.pos.x, e.pos.y + 0.8, e.pos.z, { count: 30, colors: [0xdddddd, 0xffffff], speed: 3, up: 3, life: 0.8 });
+          break;
+        case 'shove':
+          this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 12, colors: [0xd9a35b, 0xffffff], speed: 3, up: 3, life: 0.4 });
+          tile?.toast('🥨 Vom Riesen geschubst!', 1.4);
+          this.sendFeedback(e.playerId, 'hit');
+          break;
+        case 'reveal':
+          if (view) this.particles.burst(view.player.pos.x, view.player.pos.y + 1, view.player.pos.z, { count: 20, colors: [0xcfd6de, 0xffffff], speed: 2, up: 2, life: 0.6 });
+          tile?.toast('🌫️ Wieder sichtbar', 1.2);
+          break;
         default:
           break;
+      }
+    }
+  }
+
+  /** Minen: Ablegen, scharf, Explosion, Entschärfen. */
+  private onMine(e: Extract<SimEvent, { type: 'mine' }>): void {
+    const tileOf = (id: PlayerId | null) => (id ? this.views.find((v) => v.seat.id === id)?.tile : undefined);
+    switch (e.action) {
+      case 'placed':
+        this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 14, colors: [0x6b4a2b, 0x8a6a45], speed: 2, up: 3, life: 0.5 });
+        break;
+      case 'armed':
+        tileOf(e.playerId)?.toast('🕳️ Mine scharf', 1);
+        break;
+      case 'boom':
+        this.particles.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, { count: 60, colors: [0x6b4a2b, 0xff9a3c, 0xffd53b, 0xffffff], speed: 7, up: 9, life: 0.9 });
+        if (e.playerId) this.sendFeedback(e.playerId, 'boom');
+        break;
+      case 'defused': {
+        tileOf(e.playerId)?.toast('🔧 Mine entschärft!', 1.4);
+        const who = e.playerId ? this.roster.get(e.playerId) : undefined;
+        if (who) this.hud.feed(`🔧 ${who.name} entschärft eine Mine`);
+        break;
       }
     }
   }
@@ -1316,6 +1438,8 @@ export class Game {
     if (player.mode === 'finished') return 'spectate';
     if (player.mode === 'respawning') return 'respawn';
     if (player.mode === 'stunned' || player.mode === 'frozen') return 'stunned';
+    if (player.mode === 'driving') return 'cartDriver';
+    if (player.mode === 'passenger') return 'cartPassenger';
     return player.inShotRange ? 'shot' : 'run';
   }
 
@@ -1344,7 +1468,7 @@ export class Game {
       minimap: this.minimap.image,
       hole: hole.hole,
       tee: { x: tee.x, z: tee.z },
-      wind: { dir: 0, strength: 0 },
+      wind: { dir: round(this.sim.wind.dir, 3), strength: this.sim.wind.strength },
     });
   }
 
@@ -1373,14 +1497,14 @@ export class Game {
       score: this.match?.total(view.seat.id) ?? 0,
       strokes: p.strokes,
       dist: round(Math.hypot(hp.x - b.pos.x, hp.z - b.pos.z), 1),
-      stun: p.mode === 'stunned' ? round(p.stunLeft, 1) : 0,
+      stun: p.mode === 'stunned' ? round(p.stunLeft, 1) : p.mode === 'frozen' ? round(p.frozenLeft, 1) : 0,
       charge: p.charge === null ? -1 : round(p.charge, 3),
       angle: p.angleIndex,
       items: p.items.map((item) => (item ? item.id : null)),
       charges: p.items.map((item) => (item ? item.charges : 0)),
       slot: p.selected,
       aimTargets: p.aimingItem ? this.aimTargetNames(p) : [],
-      interact: null,
+      interact: this.sim.interactKind(p),
       sneak: p.sneaking,
       x: round(p.pos.x, 1),
       z: round(p.pos.z, 1),
@@ -1388,9 +1512,35 @@ export class Game {
       bx: round(b.pos.x, 1),
       bz: round(b.pos.z, 1),
       lock: p.locked,
-      blind: 0,
+      blind: round(Math.max(0, p.blindLeft), 1),
+      effects: this.effectsOf(p),
       left: this.phaseLeft(),
     });
+  }
+
+  /** Hinweis für die Kontext-Taste in der Kachel: Taste je nach Eingabegerät. */
+  private interactText(view: PlayerView): string {
+    const kind = this.sim.interactKind(view.player);
+    if (!kind) return '';
+    const key = view.seat.kind === 'keyboard' ? 'E' : '📱';
+    return `${key} · ${{ cartEnter: '🛺 Einsteigen', cartExit: '🛺 Aussteigen', defuse: '🔧 Mine entschärfen' }[kind]}`;
+  }
+
+  /** Laufende Effekte eines Spielers für die Chips am Handy und auf der Kachel. */
+  private effectsOf(p: PlayerSim): { kind: EffectKind; left: number }[] {
+    const out: { kind: EffectKind; left: number }[] = [];
+    const add = (kind: EffectKind, left: number) => {
+      if (left > 0) out.push({ kind, left: round(left, 1) });
+    };
+    add('shield', p.shieldLeft);
+    add('speed', Math.max(p.espressoLeft, p.meleeBoostLeft));
+    add('giant', p.giantLeft);
+    add('invisible', p.invisibleLeft);
+    add('blind', p.blindLeft);
+    add('frozen', p.mode === 'frozen' ? p.frozenLeft : 0);
+    add('invulnerable', p.invulnerableLeft);
+    if (p.superShot) out.push({ kind: 'rocketClub', left: 0 });
+    return out;
   }
 
   /** Namen derer, die das gehaltene Item gerade treffen würde. */

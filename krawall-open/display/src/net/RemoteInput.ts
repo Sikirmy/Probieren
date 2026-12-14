@@ -33,6 +33,11 @@ export class RemoteInput {
   private itemSlot = -1;
   /** Item-Karte wird gehalten: Vorschau zeigen. */
   private aimItem = false;
+  /** Zielpunkt für Karten-Items (Tipp auf die Minikarte), gilt für den nächsten Einsatz. */
+  private itemTarget: { x: number; z: number } | null = null;
+  private interactQueued = false;
+  private gas = false;
+  private brake = false;
   private lastStateAt = 0;
   angleIndex: number;
 
@@ -58,6 +63,8 @@ export class RemoteInput {
         this.lastAy = msg.ay;
         this.shotHeld = (msg.h & HELD.shot) !== 0;
         this.sneak = (msg.h & HELD.sneak) !== 0;
+        this.gas = (msg.h & HELD.gas) !== 0;
+        this.brake = (msg.h & HELD.brake) !== 0;
         this.lastStateAt = this.now();
         break;
       }
@@ -72,6 +79,9 @@ export class RemoteInput {
         else if (msg.b === 'sneak') this.sneak = down;
         else if (msg.b === 'club' && down) this.meleeQueued = true;
         else if (msg.b === 'item' && down) this.useQueued = true;
+        else if (msg.b === 'interact' && down) this.interactQueued = true;
+        else if (msg.b === 'gas') this.gas = down;
+        else if (msg.b === 'brake') this.brake = down;
         break;
       }
       case 'item': {
@@ -79,7 +89,11 @@ export class RemoteInput {
         if (!finite(msg.slot) || msg.slot < 0 || msg.slot >= this.itemSlots) return;
         this.itemSlot = Math.floor(msg.slot);
         this.aimItem = msg.a === 'aim';
-        if (msg.a === 'use') this.useQueued = true;
+        if (msg.a === 'use') {
+          this.useQueued = true;
+          const t = msg.target;
+          this.itemTarget = t && typeof t === 'object' && finite(t.x) && finite(t.z) ? { x: t.x, z: t.z } : null;
+        }
         else if (msg.a === 'drop') this.dropQueued = true;
         break;
       }
@@ -102,6 +116,8 @@ export class RemoteInput {
     this.meleeQueued = this.useQueued = this.dropQueued = false;
     this.itemSlot = -1;
     this.aimItem = false;
+    this.itemTarget = null;
+    this.interactQueued = this.gas = this.brake = false;
   }
 
   /** Intent für einen Simulationsschritt. Flanken (Sprung, Hechtsprung) werden dabei verbraucht. */
@@ -110,6 +126,7 @@ export class RemoteInput {
     if (stale) {
       this.mx = this.my = 0;
       this.shotHeld = false;
+      this.gas = this.brake = false;
     }
     // Der Zustand kommt mit 30 Hz, die Simulation läuft mit 60 Hz: Drehung über wenige Schritte
     // verteilen, damit die Kamera nicht ruckelt.
@@ -134,7 +151,13 @@ export class RemoteInput {
       cycleItem: false,
       // Hängt das Handy, verschwindet auch die Vorschau.
       aimItem: this.aimItem && !stale,
+      itemTarget: this.useQueued ? this.itemTarget : null,
+      interact: this.interactQueued,
+      gas: this.gas,
+      brake: this.brake,
     };
+    if (this.useQueued) this.itemTarget = null;
+    this.interactQueued = false;
     // Die Slot-Wahl gilt einmal: Danach darf das Display selbst weiterschalten (z. B. wenn ein Slot leer wird).
     this.itemSlot = -1;
     this.shotPressed = false;

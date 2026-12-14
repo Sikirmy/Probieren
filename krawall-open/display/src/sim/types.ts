@@ -30,6 +30,13 @@ export interface PlayerIntent {
   cycleItem: boolean;
   /** Item-Taste/-Karte gehalten: Vorschau zeigen, wen das gewählte Item treffen würde. */
   aimItem: boolean;
+  /** Zielpunkt für Items mit Ziel auf der Karte (Luftschlag, Gewitter); null = vor dem Spieler. */
+  itemTarget: { x: number; z: number } | null;
+  /** Flanke: Kontext-Aktion (ins Cart ein-/aussteigen, Mine entschärfen). */
+  interact: boolean;
+  /** Im Cart: Gas und Bremse gehalten (zusätzlich zum Joystick). */
+  gas: boolean;
+  brake: boolean;
 }
 
 export function idleIntent(angleIndex = 0): PlayerIntent {
@@ -48,6 +55,10 @@ export function idleIntent(angleIndex = 0): PlayerIntent {
     itemSlot: -1,
     cycleItem: false,
     aimItem: false,
+    itemTarget: null,
+    interact: false,
+    gas: false,
+    brake: false,
   };
 }
 
@@ -55,7 +66,7 @@ export function idleIntent(angleIndex = 0): PlayerIntent {
 export type HitCause = 'melee' | 'ball' | string;
 
 /** Art des Treffers – bestimmt, ob die i-Frames des Hechtsprungs ihn abwehren. */
-export type HitKind = 'melee' | 'ball' | 'projectile' | 'hitscan' | 'blast';
+export type HitKind = 'melee' | 'ball' | 'projectile' | 'hitscan' | 'blast' | 'cart';
 
 /**
  * Was ein Treffer bewirkt hat:
@@ -70,7 +81,7 @@ export type HazardReason = 'water' | 'abyss' | 'outOfBounds' | 'manual';
 
 /** Ereignisse der Simulation für HUD, Effekte, Sound und (später) Handy-Feedback. */
 export type SimEvent =
-  | { type: 'shot'; playerId: PlayerId; power: number; angleDeg: number; pos: Vec3 }
+  | { type: 'shot'; playerId: PlayerId; power: number; angleDeg: number; pos: Vec3; boosted: boolean }
   | { type: 'chargeCancel'; playerId: PlayerId }
   | { type: 'bounce'; playerId: PlayerId; surface: SurfaceType; speed: number; pos: Vec3 }
   | { type: 'lipOut'; playerId: PlayerId; pos: Vec3 }
@@ -91,7 +102,19 @@ export type SimEvent =
   | { type: 'lockOn'; playerId: PlayerId; by: PlayerId }
   | { type: 'rocketEnd'; pos: Vec3; reason: 'hit' | 'obstacle' | 'expired' }
   /** Tröööte: Kegel ab `pos` in Richtung `yaw`; `victims` haben ihren Schlag verzogen. */
-  | { type: 'horn'; playerId: PlayerId; pos: Vec3; yaw: number; victims: PlayerId[] };
+  | { type: 'horn'; playerId: PlayerId; pos: Vec3; yaw: number; victims: PlayerId[] }
+  /** Meilenstein 6: sichtbare Item-Wirkungen. */
+  | { type: 'mine'; action: 'placed' | 'armed' | 'boom' | 'defused'; id: number; pos: Vec3; playerId: PlayerId | null }
+  | { type: 'frost'; pos: Vec3; radius: number; water: boolean }
+  | { type: 'strike'; action: 'warn' | 'boom'; id: number; pos: Vec3; radius: number; playerId: PlayerId }
+  | { type: 'bolt'; pos: Vec3; radius: number; from: Vec3 }
+  | { type: 'flash'; playerId: PlayerId; pos: Vec3; yaw: number; victims: PlayerId[] }
+  | { type: 'freeze'; playerId: PlayerId; seconds: number }
+  | { type: 'cart'; action: 'spawn' | 'enter' | 'exit' | 'ram' | 'gone' | 'sink'; cartId: number; playerId: PlayerId | null; pos: Vec3 }
+  | { type: 'shove'; playerId: PlayerId; by: PlayerId; pos: Vec3 }
+  | { type: 'reveal'; playerId: PlayerId }
+  /** Donnerbüchse: Schrot-Kegel. */
+  | { type: 'blastCone'; playerId: PlayerId; pos: Vec3; yaw: number; range: number; coneDeg: number };
 
 export interface GroundHit {
   /** Abstand vom Startpunkt des Strahls nach unten. */

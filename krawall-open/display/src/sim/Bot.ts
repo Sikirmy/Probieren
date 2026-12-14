@@ -228,6 +228,65 @@ export class BotBrain {
           }
           break;
         }
+        case 'caddykarre':
+          // Bots fahren nicht: Slot freimachen.
+          intent.itemSlot = slot;
+          intent.dropItem = true;
+          return;
+        case 'duesendriver':
+          if (!player.superShot && toBall < 8) {
+            intent.itemSlot = slot;
+            intent.useItem = true;
+            return;
+          }
+          break;
+        case 'maulwurfshuegel':
+        case 'xxlbrezel':
+        case 'nebelkerze':
+          if (walking && sim.items.nearestOpponent(player, item.id === 'maulwurfshuegel' ? 25 : 15)) {
+            intent.itemSlot = slot;
+            intent.useItem = true;
+            return;
+          }
+          break;
+        case 'himmelspost':
+        case 'miesepeterwolke':
+          // Ohne Zielpunkt trifft es den nächsten sichtbaren Gegner.
+          if (sim.items.nearestOpponent(player, params.range * 0.6)) {
+            intent.itemSlot = slot;
+            intent.useItem = true;
+            return;
+          }
+          break;
+        case 'donnerbuechse':
+        case 'paparazzo': {
+          const target = sim.items.nearestOpponent(player, params.range * 0.7);
+          if (walking && target) {
+            this.itemAim = { slot, yaw: bearing(target), tolerance: 0.15 };
+            return;
+          }
+          break;
+        }
+        case 'adlerauge': {
+          const target = sim.items.nearestOpponent(player, params.range * 0.8);
+          if (walking && target) {
+            this.itemAim = { slot, yaw: bearing(target), tolerance: params.assistDeg * DEG2RAD * 0.5 };
+            return;
+          }
+          break;
+        }
+        case 'frostbeule': {
+          const range = sim.items.throwRange(params);
+          const target = sim.players.find((p) => {
+            if (p === player || !sim.items.canTarget(p)) return false;
+            return Math.abs(Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) - range) < 4;
+          });
+          if (walking && target) {
+            this.itemAim = { slot, yaw: bearing(target), tolerance: 0.08 };
+            return;
+          }
+          break;
+        }
         default:
           break;
       }

@@ -19,7 +19,30 @@ export interface GolferPose {
   /** Restzeiten der Effekte (0 = aus). */
   shieldLeft: number;
   invulnerableLeft: number;
+  /** Meilenstein 6: Grösse (XXL-Brezel), zuletzt eingesetztes Item, Düsen-Driver, Unsichtbarkeit. */
+  giantScale: number;
+  sinceItem: number;
+  lastItem: string;
+  superShot: { powerMul: number; spreadDeg: number } | null;
+  invisibleLeft: number;
 }
+
+/** Wie der Golfer ein Item benutzt: werfen, zielen/schiessen, trinken/essen, tröten, hochhalten. */
+const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'horn' | 'raise' | 'plant'> = {
+  frostbeule: 'throw',
+  suchdackel: 'throw',
+  korkenknaller: 'aim',
+  donnerbuechse: 'aim',
+  adlerauge: 'aim',
+  paparazzo: 'aim',
+  espresso: 'eat',
+  xxlbrezel: 'eat',
+  troeoete: 'horn',
+  maulwurfshuegel: 'plant',
+  nebelkerze: 'plant',
+};
+/** So lange dauert die Geste nach dem Einsatz (s). */
+const GESTURE_TIME = 0.55;
 
 const SKIN = 0xffd7b0;
 const PANTS = 0x2c3140;
@@ -50,6 +73,13 @@ export class GolferView {
   private readonly armR: THREE.Group;
   private readonly shield: THREE.Mesh;
   private readonly stars: THREE.Group;
+  private readonly ice: THREE.Mesh;
+  private readonly clubMat: THREE.MeshLambertMaterial;
+  private readonly flame: THREE.Mesh;
+  private readonly materials: THREE.Material[] = [];
+  private readonly baseScale = new THREE.Vector3();
+  /** Zeigt diese Kachel den Golfer selbst? Nur dann bleibt er unsichtbar halb durchscheinend sichtbar. */
+  private ghost = 1;
   private walkPhase = 0;
   private time = 0;
   private lean = 0;
@@ -95,9 +125,18 @@ export class GolferView {
       new THREE.MeshLambertMaterial({ color: 0xd9dde5 }),
     );
     shaft.position.y = -0.5;
-    const clubHead = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.22), new THREE.MeshLambertMaterial({ color: 0x40454f }));
+    this.clubMat = new THREE.MeshLambertMaterial({ color: 0x40454f });
+    const clubHead = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.22), this.clubMat);
     clubHead.position.set(0, -1.0, 0.08);
-    club.add(shaft, clubHead);
+    // Düsen-Driver: Flamme am Schlägerkopf.
+    this.flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.09, 0.4, 7),
+      new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.85 }),
+    );
+    this.flame.position.set(0, -1.0, -0.15);
+    this.flame.rotation.x = -Math.PI / 2;
+    this.flame.visible = false;
+    club.add(shaft, clubHead, this.flame);
     club.position.y = -0.52;
     club.rotation.x = -0.55;
     this.armR.add(club);
@@ -126,9 +165,26 @@ export class GolferView {
     this.stars.position.y = 2.25;
     this.stars.visible = false;
 
-    this.root.add(this.body, this.legL, this.legR, this.shield, this.stars);
+    // Eingefroren: Eisblock um den ganzen Golfer.
+    this.ice = new THREE.Mesh(
+      new THREE.BoxGeometry(1.25, 2.25, 1.0),
+      new THREE.MeshLambertMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.55, depthWrite: false, emissive: 0x3f7fa0 }),
+    );
+    this.ice.position.y = 1.05;
+    this.ice.visible = false;
+    this.ice.renderOrder = 4;
+
+    this.root.add(this.body, this.legL, this.legR, this.shield, this.stars, this.ice);
     const [wide, tall] = BUILD_SCALE[character.build];
-    this.root.scale.set(wide, tall, wide);
+    this.baseScale.set(wide, tall, wide);
+    this.root.scale.copy(this.baseScale);
+    // Für die Nebelkerze: alle Materialien des Golfers lassen sich ausblenden.
+    this.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || mesh === this.shield || mesh === this.ice) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) if (!this.materials.includes(m)) this.materials.push(m);
+    });
     // Erst nach vorn kippen (Hechtsprung), dann in Blickrichtung drehen.
     this.root.rotation.order = 'YXZ';
   }
@@ -157,6 +213,22 @@ export class GolferView {
     return hat;
   }
 
+  /**
+   * Nebelkerze: In der eigenen Kachel sieht man sich als Schemen (self = true), in fremden gar nicht.
+   * Wird vor jeder Kachel neu gesetzt.
+   */
+  setViewer(self: boolean, invisible: boolean): void {
+    const ghost = invisible ? (self ? 0.25 : 0) : 1;
+    if (ghost === this.ghost) return;
+    this.ghost = ghost;
+    this.body.visible = this.legL.visible = this.legR.visible = ghost > 0;
+    for (const m of this.materials) {
+      m.transparent = ghost < 1;
+      m.opacity = ghost;
+      m.needsUpdate = true;
+    }
+  }
+
   /** Pose aus dem Simulationszustand ableiten. `x/y/z/yaw` sind bereits interpoliert. */
   update(dt: number, player: GolferPose, x: number, y: number, z: number, yaw: number): void {
     this.time += dt;
@@ -166,8 +238,19 @@ export class GolferView {
     this.shield.visible = player.shieldLeft > 0 && (player.shieldLeft > 1 || Math.floor(this.time * 10) % 2 === 0);
     this.stars.visible = player.mode === 'stunned';
     this.stars.rotation.y = this.time * 7;
+    this.ice.visible = player.mode === 'frozen';
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
+    this.root.scale.copy(this.baseScale).multiplyScalar(player.giantScale);
+    // Düsen-Driver geladen: Schlägerkopf glüht, Flamme flackert.
+    const boosted = player.superShot !== null;
+    this.clubMat.color.setHex(boosted ? 0xff6a00 : 0x40454f);
+    this.flame.visible = boosted;
+    if (boosted) this.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
+    if (player.mode === 'frozen') {
+      // Im Eis erstarrt: keine Bewegung, nur die Glättung von vorher bleibt stehen.
+      return;
+    }
 
     const speed = Math.hypot(player.vel.x, player.vel.z);
     const k = damp(18, dt);
@@ -198,6 +281,18 @@ export class GolferView {
       armRz = -0.9;
       legL = Math.sin(this.time * 10) * 0.5;
       legR = -Math.sin(this.time * 10) * 0.5;
+    } else if (player.mode === 'driving' || player.mode === 'passenger') {
+      // Sitzen: Beine nach vorn, der Fahrer hält das Lenkrad, Mitfahrer winken ab und zu.
+      legL = legR = -1.45;
+      crouch = 0.42;
+      if (player.mode === 'driving') {
+        armLx = armRx = -1.1;
+        armLz = 0.25 + Math.sin(this.time * 3) * 0.05;
+        armRz = -0.25 + Math.sin(this.time * 3) * 0.05;
+      } else {
+        armLx = -0.3;
+        armRx = Math.sin(this.time * 2) > 0.6 ? Math.PI - 0.4 + Math.sin(this.time * 16) * 0.3 : -0.3;
+      }
     } else if (player.mode === 'dive') {
       dive = 1.35;
       armLx = armRx = -2.9;
@@ -241,6 +336,46 @@ export class GolferView {
       lean = 0.16;
       legL = 0.12;
       legR = -0.12;
+    }
+
+    // Item-Geste: werfen, anlegen, essen/trinken, tröten.
+    if (player.sinceItem < GESTURE_TIME && player.mode !== 'stunned' && player.mode !== 'finished') {
+      const t = player.sinceItem / GESTURE_TIME;
+      switch (ITEM_GESTURE[player.lastItem] ?? 'raise') {
+        case 'throw':
+          // Weit ausholen und über den Kopf nach vorn schleudern.
+          armRx = t < 0.35 ? lerp(0, Math.PI * 0.9, t / 0.35) : lerp(Math.PI * 0.9, -1.4, Math.min(1, (t - 0.35) / 0.3));
+          armRz = -0.2;
+          lean = t < 0.35 ? -0.15 : 0.3;
+          break;
+        case 'aim':
+          // Beide Arme waagrecht nach vorn, Rückstoss reisst sie kurz hoch.
+          armLx = armRx = -1.5 - (t < 0.25 ? (1 - t / 0.25) * 0.6 : 0);
+          armLz = -0.25;
+          armRz = 0.25;
+          lean = t < 0.2 ? -0.25 : 0;
+          break;
+        case 'eat':
+          armRx = -2.4 + Math.sin(this.time * 18) * 0.15;
+          armRz = 0.6;
+          break;
+        case 'horn':
+          armLx = armRx = -2.3;
+          armLz = -0.45;
+          armRz = 0.45;
+          lean = -0.2;
+          break;
+        case 'plant':
+          crouch = 0.35;
+          lean = 0.7;
+          armLx = armRx = -0.9;
+          break;
+        default:
+          armRx = Math.PI - 0.2;
+          armRz = -0.3;
+          break;
+      }
+      snapArms = true;
     }
 
     // Schlägerschwung (Nahkampf): der rechte Arm fegt waagrecht von rechts nach links.

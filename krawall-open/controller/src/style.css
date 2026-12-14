@@ -665,7 +665,11 @@ button {
   display: flex;
 }
 
-.pad:not([data-mode='shot']) .actions.run {
+.pad:is([data-mode='run'], [data-mode='stunned'], [data-mode='respawn'], [data-mode='spectate']) .actions.run {
+  display: block;
+}
+
+.pad:is([data-mode='cartDriver'], [data-mode='cartPassenger']) .actions.cart {
   display: block;
 }
 
@@ -1440,4 +1444,205 @@ button {
   body.landscape-only .rotate {
     display: flex;
   }
+}
+
+/* ───────── Meilenstein 6: Knöpfe mit Icons, Kontext-Knopf, Cart, Effekte, Zielwahl ───────── */
+
+.btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.05;
+  transition: transform 0.05s;
+}
+
+.btn .btn-icon {
+  font-size: 1.55em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.btn .btn-label {
+  pointer-events: none;
+}
+
+.btn.mini {
+  flex-direction: row;
+  gap: 4px;
+}
+
+.btn.mini .btn-icon {
+  font-size: 1.2em;
+}
+
+/* Kontext-Knopf: erscheint nur, wenn es etwas zu tun gibt (Einsteigen, Aussteigen, Entschärfen). */
+.btn.ctx {
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  width: auto;
+  min-width: 150px;
+  height: 54px;
+  padding: 0 16px;
+  border-radius: 27px;
+  flex-direction: row;
+  gap: 8px;
+  font-size: 17px;
+  background: #ffd53b;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.32), 0 0 0 3px #fff;
+  display: none;
+  animation: ctx-pop 0.25s ease-out;
+}
+
+.btn.ctx.show {
+  display: flex;
+}
+
+.btn.ctx .btn-icon {
+  font-size: 24px;
+}
+
+@keyframes ctx-pop {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Golfcart: Bremse links, Gas rechts – gross wie Pedale. */
+.actions.cart .pedal {
+  position: absolute;
+  bottom: 16px;
+  border-radius: 22px;
+  font-size: 17px;
+}
+
+.actions.cart .gas {
+  right: 14px;
+  width: 116px;
+  height: 150px;
+  background: #48ff7c;
+}
+
+.actions.cart .brake {
+  right: 142px;
+  width: 92px;
+  height: 104px;
+  background: #ff8a8a;
+}
+
+.actions.cart .pedal.down {
+  background: var(--accent);
+}
+
+.pad[data-mode='cartPassenger'] .actions.cart .pedal {
+  display: none;
+}
+
+.cart-hint {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 40%;
+  text-align: center;
+  font-size: 15px;
+  opacity: 0.9;
+}
+
+/* Laufende Effekte unter der Leiste. */
+.effects {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.effects .effect {
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.effects .effect.rocketClub {
+  background: #ff6a00;
+}
+
+.effects .effect.frozen {
+  background: #2a6f9a;
+}
+
+/* Paparazzo: Handy wird weiss. */
+.pad .blind-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, #ffffff 60%, #fff6d8 100%);
+  color: #b59a5a;
+  font-size: 30px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+/* Eingefroren: blauer Eisrand. */
+.pad.frozen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  box-shadow: inset 0 0 70px 26px rgba(170, 225, 255, 0.9);
+}
+
+/* Zielwahl auf der Karte: Minikarte füllt den Bildschirm. */
+.pad.map-pick .aim .map {
+  position: fixed;
+  inset: 44px 12px 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 56px);
+  z-index: 10;
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 0 4px #ff2d3a;
+}
+
+.map-pick-bar {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 20px;
+  background: #ff2d3a;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.pad.map-pick .map-pick-bar {
+  display: flex;
+}
+
+.map-pick-cancel {
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
 }

@@ -19,6 +19,7 @@ import type {
   PlayerProfile,
   ScoreLine,
   WindState,
+  EffectKind,
 } from './models';
 
 /** Version 2: Lobby, mehrere Spieler, Rollenwechsel (Meilenstein 3). */
@@ -397,6 +398,8 @@ export interface MsgYou {
   lock: boolean;
   /** Rest-Blendung in s (Handy wird weiss). */
   blind: number;
+  /** Laufende Effekte mit Restzeit in s (für die Effekt-Chips am Handy). */
+  effects: { kind: EffectKind; left: number }[];
   /** Phasen-Restzeit in s. */
   left: number;
 }
@@ -404,7 +407,7 @@ export interface MsgYou {
 /** Punktuelles Feedback: Vibration (oder Blinken auf iOS). */
 export interface MsgFeedback {
   t: 'fx';
-  k: 'hit' | 'stun' | 'holeIn' | 'lockOn' | 'pickup' | 'respawn' | 'checkpoint' | 'shot' | 'lipOut' | 'countdown';
+  k: 'hit' | 'stun' | 'holeIn' | 'lockOn' | 'pickup' | 'respawn' | 'checkpoint' | 'shot' | 'lipOut' | 'countdown' | 'warn' | 'boom';
 }
 
 /** Eine Zeile der Rangliste; die Reihenfolge der Zeilen ist die Platzierung. */

@@ -16,7 +16,7 @@ export interface ItemSlot {
 }
 
 /** Treffer dieser Art wehren die i-Frames des Hechtsprungs ab (Projektile, Schüsse, fliegende Bälle). */
-const DODGEABLE: ReadonlySet<HitKind> = new Set<HitKind>(['projectile', 'hitscan', 'ball']);
+const DODGEABLE: ReadonlySet<HitKind> = new Set<HitKind>(['projectile', 'hitscan', 'ball', 'cart']);
 
 /** Abstand, den der Charakter-Controller zu Hindernissen hält. */
 const SKIN = 0.03;
@@ -75,6 +75,25 @@ export class PlayerSim {
   locked = false;
   /** Riesensprung (Flummi-Treter): bis zur Landung bleibt das Tempo erhalten. */
   launched = false;
+  /** Frostbeule: eingefroren (mode 'frozen'). */
+  frozenLeft = 0;
+  /** XXL-Brezel: riesig, schubst alle weg. */
+  giantLeft = 0;
+  giantBonus = 0;
+  giantScale = 1;
+  /** Zielgrösse, solange die XXL-Brezel wirkt. */
+  giantSize = 2.5;
+  /** Nebelkerze: in den Kacheln der anderen unsichtbar, für Items nicht anvisierbar. */
+  invisibleLeft = 0;
+  /** Paparazzo: Kachel und Handy sind weiss. */
+  blindLeft = 0;
+  /** Düsen-Driver: der nächste Schlag fliegt mit mehr Kraft und streut. */
+  superShot: { powerMul: number; spreadDeg: number } | null = null;
+  /** Golfcart, in dem der Spieler sitzt (mode 'driving' oder 'passenger'). */
+  cartId: number | null = null;
+  /** Sekunden seit dem letzten Item-Einsatz und welches es war (für die Animation). */
+  sinceItem = Infinity;
+  lastItem = '';
 
   // ── Items ──
   readonly items: (ItemSlot | null)[];
@@ -146,6 +165,16 @@ export class PlayerSim {
     if (this.shieldLeft > 0) this.shieldLeft -= dt;
     if (this.invulnerableLeft > 0) this.invulnerableLeft -= dt;
     if (this.espressoLeft > 0) this.espressoLeft -= dt;
+    this.sinceItem += dt;
+    if (this.giantLeft > 0) this.giantLeft -= dt;
+    if (this.blindLeft > 0) this.blindLeft -= dt;
+    if (this.invisibleLeft > 0) {
+      this.invisibleLeft -= dt;
+      if (this.invisibleLeft <= 0) this.reveal();
+    }
+    // Riesenwuchs wächst und schrumpft in einer halben Sekunde.
+    const giantTarget = this.giantLeft > 0 ? this.giantSize : 1;
+    this.giantScale += clamp(giantTarget - this.giantScale, -dt * 3, dt * 3);
 
     if (this.mode === 'respawning') {
       this.respawnLeft -= dt;
@@ -160,6 +189,26 @@ export class PlayerSim {
         this.mode = 'normal';
       }
     }
+    if (this.mode === 'frozen') {
+      this.frozenLeft -= dt;
+      this.vel.x = this.vel.z = 0;
+      if (this.frozenLeft <= 0) {
+        this.frozenLeft = 0;
+        this.mode = 'normal';
+      }
+    }
+    if (this.mode === 'driving' || this.mode === 'passenger') {
+      // Im Cart: Das Cart bewegt den Spieler. Zielen, Items und Aussteigen gehen.
+      this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta);
+      this.sneaking = false;
+      this.inShotRange = false;
+      this.cancelCharge();
+      this.prevShotHeld = intent.shotHeld;
+      this.aimingItem = false;
+      if (intent.interact) sim.interact(this);
+      else if (this.mode === 'driving' || this.mode === 'passenger') this.handleItems(intent);
+      return;
+    }
 
     this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta);
     this.angleIndex = clamp(Math.round(intent.angleIndex), 0, bal.shot.angles.length - 1);
@@ -168,15 +217,17 @@ export class PlayerSim {
 
     this.updateShot(dt, intent, controllable);
 
-    // ── Items und Nahkampf ──
+    // ── Items, Nahkampf, Kontext-Aktion ──
     this.aimingItem = false;
     if (controllable) {
-      if (intent.itemSlot >= 0 && intent.itemSlot < this.items.length) this.selected = Math.floor(intent.itemSlot);
-      if (intent.cycleItem) this.cycleItem();
-      if (intent.dropItem) this.dropItem();
-      if (intent.useItem) sim.items.use(this);
-      this.aimingItem = intent.aimItem && !intent.useItem && this.items[this.selected] !== null;
+      this.handleItems(intent);
       if (intent.melee && this.meleeCooldown <= 0 && this.mode === 'normal') sim.melee(this);
+      if (intent.interact && this.mode === 'normal') sim.interact(this);
+      // Ins Cart gestiegen: Den Rest dieses Schritts übernimmt das Cart.
+      if (this.cartId !== null) {
+        this.prevShotHeld = intent.shotHeld;
+        return;
+      }
     }
 
     // ── Bewegungswunsch in Weltkoordinaten (Kamera-relativ) ──
@@ -317,6 +368,15 @@ export class PlayerSim {
     this.checkHazards();
   }
 
+  /** Slot wählen, wegwerfen, einsetzen, zielen. */
+  private handleItems(intent: PlayerIntent): void {
+    if (intent.itemSlot >= 0 && intent.itemSlot < this.items.length) this.selected = Math.floor(intent.itemSlot);
+    if (intent.cycleItem) this.cycleItem();
+    if (intent.dropItem) this.dropItem();
+    if (intent.useItem) this.sim.items.use(this, intent.itemTarget);
+    this.aimingItem = intent.aimItem && !intent.useItem && this.items[this.selected] !== null;
+  }
+
   private updateShot(dt: number, intent: PlayerIntent, controllable: boolean): void {
     const s = this.sim.bal.shot;
     const ball = this.ball;
@@ -387,9 +447,15 @@ export class PlayerSim {
   private releaseShot(yawError = 0, powerMul = 1): void {
     const sim = this.sim;
     const s = sim.bal.shot;
-    const power = Math.max(s.minPower, (this.charge ?? 0) * powerMul);
+    let power = Math.max(s.minPower, (this.charge ?? 0) * powerMul);
     let yaw = this.aimYaw + yawError;
     let sideAccel = 0;
+    const boost = this.superShot;
+    if (boost) {
+      // Düsen-Driver: mehr Kraft, dafür streut die Richtung.
+      this.superShot = null;
+      yaw += (sim.rng() * 2 - 1) * boost.spreadDeg * DEG2RAD;
+    }
     if (power > 1) {
       // Overcharge: mehr Kraft, aber zufälliger Seitendrall (Slice oder Hook).
       const over = (power - 1) / (s.overchargeMax - 1);
@@ -397,7 +463,15 @@ export class PlayerSim {
       sideAccel = sign * over * s.overchargeSideAccel * (0.5 + 0.5 * sim.rng());
       yaw += sign * over * s.overchargeYawJitterDeg * DEG2RAD * sim.rng();
     }
-    this.ball.launch(shotVelocity(sim.bal, this.angleIndex, power, yaw), sideAccel, this.id);
+    const velocity = shotVelocity(sim.bal, this.angleIndex, power, yaw);
+    if (boost) {
+      velocity.x *= boost.powerMul;
+      velocity.y *= boost.powerMul;
+      velocity.z *= boost.powerMul;
+      power *= boost.powerMul;
+    }
+    this.ball.launch(velocity, sideAccel, this.id);
+    this.reveal();
     this.strokes++;
     this.sinceShot = 0;
     this.shotCooldown = s.cooldown;
@@ -409,6 +483,7 @@ export class PlayerSim {
       power,
       angleDeg: s.angles[this.angleIndex].deg,
       pos: { ...this.ball.pos },
+      boosted: boost !== null,
     });
   }
 
@@ -433,7 +508,82 @@ export class PlayerSim {
   get speedMul(): number {
     const melee = this.meleeBoostLeft > 0 ? this.sim.bal.melee.speedBoost : 0;
     const espresso = this.espressoLeft > 0 ? this.espressoBonus : 0;
-    return 1 + Math.max(melee, espresso);
+    const giant = this.giantLeft > 0 ? this.giantBonus : 0;
+    return 1 + Math.max(melee, espresso, giant);
+  }
+
+  /** Nebelkerze vorbei (Zeit um, geschlagen, angegriffen, getroffen). */
+  reveal(): void {
+    if (this.invisibleLeft <= 0 && !this.hidden) return;
+    const was = this.invisibleLeft > 0;
+    this.invisibleLeft = 0;
+    if (was) this.sim.emit({ type: 'reveal', playerId: this.id });
+  }
+
+  /** Unsichtbar (Nebelkerze): Items können den Spieler nicht anvisieren. */
+  get hidden(): boolean {
+    return this.invisibleLeft > 0;
+  }
+
+  /** Im Golfcart? */
+  get riding(): boolean {
+    return this.mode === 'driving' || this.mode === 'passenger';
+  }
+
+  /**
+   * Frostbeule: einfrieren. Käseglocke und Unverwundbarkeit schützen. Liefert true, wenn es gewirkt hat.
+   */
+  freeze(seconds: number): boolean {
+    if (!this.targetable || this.shieldLeft > 0 || this.invulnerableLeft > 0) return false;
+    if (this.riding) this.sim.carts.eject(this);
+    this.cancelCharge();
+    this.reveal();
+    this.mode = 'frozen';
+    this.frozenLeft = Math.max(this.frozenLeft, seconds);
+    this.stunLeft = 0;
+    this.launched = false;
+    this.diveLeft = 0;
+    this.vel.x = this.vel.z = 0;
+    this.sim.emit({ type: 'freeze', playerId: this.id, seconds });
+    return true;
+  }
+
+  /** Weggeschubst (XXL-Brezel): Rückstoss ohne Stun. */
+  shove(vx: number, vz: number, up: number): void {
+    if (!this.targetable || this.riding || this.shieldLeft > 0) return;
+    this.cancelCharge();
+    this.vel.x = vx;
+    this.vel.z = vz;
+    this.vel.y = Math.max(this.vel.y, up);
+    this.grounded = false;
+    this.launched = true;
+  }
+
+  /** Vom Cart gesetzt: Position und Blickrichtung eines Mitfahrers. */
+  ride(x: number, y: number, z: number, yaw: number): void {
+    this.prevPos.x = this.pos.x;
+    this.prevPos.y = this.pos.y;
+    this.prevPos.z = this.pos.z;
+    this.prevYaw = this.yaw;
+    this.pos.x = x;
+    this.pos.y = y;
+    this.pos.z = z;
+    this.yaw = yaw;
+    this.vel.x = this.vel.y = this.vel.z = 0;
+    this.grounded = true;
+    this.body.setNextKinematicTranslation({ x, y: y + this.halfHeight + SKIN, z });
+  }
+
+  /** Aus dem Cart steigen: neben dem Cart auf den Boden. */
+  dismount(x: number, y: number, z: number): void {
+    this.cartId = null;
+    this.mode = 'normal';
+    this.pos.x = this.prevPos.x = x;
+    this.pos.y = this.prevPos.y = y;
+    this.pos.z = this.prevPos.z = z;
+    this.vel.x = this.vel.y = this.vel.z = 0;
+    this.body.setTranslation({ x, y: y + this.halfHeight + SKIN, z }, true);
+    this.body.setNextKinematicTranslation({ x, y: y + this.halfHeight + SKIN, z });
   }
 
   /** Kann der Spieler gerade Ziel von Items sein? (nicht eingelocht, nicht im Reset) */
@@ -452,6 +602,8 @@ export class PlayerSim {
     if (this.invulnerableLeft > 0) return 'immune';
     if (this.iframesLeft > 0 && DODGEABLE.has(kind)) return 'dodged';
     const sim = this.sim;
+    this.reveal();
+    if (this.riding) sim.carts.eject(this);
     const prot = sim.bal.protection;
     if (sim.time - this.lastHitAt > prot.window) this.hitCount = 0;
     this.hitCount++;
@@ -465,6 +617,7 @@ export class PlayerSim {
     this.mode = 'stunned';
     this.stunLeft = Math.max(this.stunLeft, stun * (this.hitCount === 2 ? prot.secondHitStunMul : 1));
     this.espressoLeft = 0; // der Rausch ist vorbei
+    this.frozenLeft = 0;
     this.launched = false;
     this.diveLeft = 0;
     const length = Math.hypot(dirX, dirZ);
@@ -492,6 +645,7 @@ export class PlayerSim {
   /** Schlägerschwung auslösen (Cooldown und Animation); die Treffer wertet SimWorld.melee aus. */
   swing(): void {
     this.cancelCharge();
+    this.reveal();
     this.meleeCooldown = this.sim.bal.melee.cooldown;
     this.sinceMelee = 0;
   }
@@ -522,7 +676,9 @@ export class PlayerSim {
 
   /** Spieler wartet auf den Reset am Checkpoint. */
   beginRespawn(delay: number): void {
+    if (this.riding) this.sim.carts.eject(this, false);
     this.cancelCharge();
+    this.frozenLeft = 0;
     this.stunLeft = 0;
     this.launched = false;
     this.mode = 'respawning';
@@ -532,7 +688,11 @@ export class PlayerSim {
 
   /** Eingelocht: Der Spieler wird Zuschauer. */
   finish(time: number): void {
+    if (this.riding) this.sim.carts.eject(this);
     this.cancelCharge();
+    this.invisibleLeft = 0;
+    this.giantLeft = 0;
+    this.blindLeft = 0;
     this.stunLeft = 0;
     this.shieldLeft = 0;
     this.locked = false;

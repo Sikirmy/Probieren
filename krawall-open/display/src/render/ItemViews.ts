@@ -1,10 +1,11 @@
-// Sichtbare Teile des Item-Systems: Koffer an den Spawnpunkten, fliegende Suchdackel, die
-// Schusslinie des Korkenknallers und die Ziel-Vorschau, solange jemand die Item-Karte hält.
-// Platzhalter-Grafik aus Primitives.
+// Sichtbare Teile des Item-Systems: Koffer an den Spawnpunkten, fliegende Suchdackel, Schusslinien,
+// Golfcarts, Minen, Frostbeulen, Eisplatten, Luftschläge, Gewitterwolken und die Ziel-Vorschau,
+// solange jemand die Item-Karte hält. Platzhalter-Grafik aus Primitives.
 
 import * as THREE from 'three';
 import { ITEMS_BY_ID, ITEM_CATEGORIES } from '@krawall/shared';
 import type { Vec3 } from '@krawall/shared';
+import type { Cart } from '../sim/CartSystem';
 import type { ItemPreview, ItemSystem } from '../sim/ItemSystem';
 import type { PlayerSim } from '../sim/PlayerSim';
 import { disposeObject } from './dispose';
@@ -86,6 +87,48 @@ class GroundPatch {
   }
 }
 
+/** Zu jedem Objekt der Simulation (mit Id) ein Mesh: anlegen, nachführen, entfernen. */
+class EntityMeshes<T extends { id: number }> {
+  private readonly meshes = new Map<number, THREE.Object3D>();
+
+  constructor(
+    private readonly root: THREE.Group,
+    private readonly build: (entity: T) => THREE.Object3D,
+    private readonly place: (mesh: THREE.Object3D, entity: T) => void,
+  ) {}
+
+  sync(entities: readonly T[]): void {
+    const seen = new Set<number>();
+    for (const entity of entities) {
+      seen.add(entity.id);
+      let mesh = this.meshes.get(entity.id);
+      if (!mesh) {
+        mesh = this.build(entity);
+        this.meshes.set(entity.id, mesh);
+        this.root.add(mesh);
+      }
+      this.place(mesh, entity);
+    }
+    for (const [id, mesh] of this.meshes) {
+      if (seen.has(id)) continue;
+      this.root.remove(mesh);
+      disposeObject(mesh);
+      this.meshes.delete(id);
+    }
+  }
+
+  clear(): void {
+    this.meshes.clear();
+  }
+}
+
+/** Ein Strahl vom Himmel (Luftschlag, Blitz), der schnell verblasst. */
+interface Beam {
+  mesh: THREE.Mesh;
+  left: number;
+  life: number;
+}
+
 export class ItemViews {
   readonly root = new THREE.Group();
   private readonly crates: THREE.Group[] = [];
@@ -96,8 +139,63 @@ export class ItemViews {
   private readonly patches: GroundPatch[] = [];
   private patchCount = 0;
   private time = 0;
+  private alpha = 1;
+  private readonly beams: Beam[] = [];
+  private readonly carts: EntityMeshes<Cart>;
+  private readonly mines: EntityMeshes<ItemSystem['mines'][number]>;
+  private readonly frost: EntityMeshes<ItemSystem['frostBombs'][number]>;
+  private readonly strikes: EntityMeshes<ItemSystem['strikes'][number]>;
+  private readonly clouds: EntityMeshes<ItemSystem['clouds'][number]>;
+  private readonly ice: EntityMeshes<{ id: number; x: number; z: number; radius: number; left: number }>;
 
   constructor(private readonly items: ItemSystem) {
+    const sim = items.sim;
+    this.carts = new EntityMeshes(this.root, () => buildCart(), (mesh, cart) => {
+      const a = this.alpha;
+      mesh.position.set(
+        cart.prevPos.x + (cart.pos.x - cart.prevPos.x) * a,
+        cart.prevPos.y + (cart.pos.y - cart.prevPos.y) * a,
+        cart.prevPos.z + (cart.pos.z - cart.prevPos.z) * a,
+      );
+      let dy = cart.yaw - cart.prevYaw;
+      if (dy > Math.PI) dy -= Math.PI * 2;
+      if (dy < -Math.PI) dy += Math.PI * 2;
+      mesh.rotation.y = cart.prevYaw + dy * a;
+      // Räder drehen, Lenkrad dreht mit, Eis wenn eingefroren, Blinken kurz vor dem Verschwinden.
+      const wheels = mesh.userData.wheels as THREE.Object3D[];
+      for (const wheel of wheels) wheel.rotation.x += cart.speed * 0.016 * 2.5;
+      (mesh.userData.wheel as THREE.Object3D).rotation.z = -cart.steer * 0.8;
+      (mesh.userData.ice as THREE.Object3D).visible = cart.frozenLeft > 0;
+      const left = (ITEMS_BY_ID.get('caddykarre')?.params.lifetime ?? 45) - cart.age;
+      mesh.visible = left > 3 || Math.floor(this.time * 8) % 2 === 0;
+    });
+    this.mines = new EntityMeshes(this.root, () => buildMine(), (mesh, mine) => {
+      mesh.position.set(mine.pos.x, mine.pos.y, mine.pos.z);
+      const light = mesh.userData.light as THREE.Mesh;
+      const armed = mine.armLeft <= 0;
+      (light.material as THREE.MeshBasicMaterial).color.setHex(armed ? (Math.floor(this.time * 3) % 2 === 0 ? 0xff2d3a : 0x5a1010) : 0x3cff6a);
+    });
+    this.frost = new EntityMeshes(this.root, () => buildFrostBomb(), (mesh, bomb) => {
+      mesh.position.set(bomb.pos.x, bomb.pos.y, bomb.pos.z);
+      mesh.rotation.set(this.time * 7, this.time * 5, 0);
+    });
+    this.strikes = new EntityMeshes(this.root, () => new THREE.Group(), (mesh, strike) => {
+      // Warnung: der Kreis wird mit GroundPatch gezeichnet (siehe drawStrikes); hier nur ein Marker-Stab.
+      mesh.position.set(strike.pos.x, strike.pos.y, strike.pos.z);
+    });
+    this.clouds = new EntityMeshes(this.root, () => buildCloud(), (mesh, cloud) => {
+      mesh.position.set(cloud.pos.x, cloud.pos.y + Math.sin(this.time * 1.3 + cloud.id) * 0.3, cloud.pos.z);
+      mesh.rotation.y = this.time * 0.2;
+      const flash = mesh.userData.flash as THREE.MeshBasicMaterial;
+      flash.opacity = Math.max(0, flash.opacity - 0.06);
+    });
+    this.ice = new EntityMeshes(this.root, (zone) => buildIce(zone.radius), (mesh, zone) => {
+      mesh.position.set(zone.x, (sim.hole.waterLevel ?? 0) + 0.09, zone.z);
+      // Taut: wird durchsichtiger und bekommt Risse (blinkt) in der letzten Sekunde.
+      const mat = (mesh as THREE.Mesh).material as THREE.MeshLambertMaterial;
+      mat.opacity = zone.left < 1.5 ? 0.35 + 0.3 * (zone.left / 1.5) : 0.8;
+    });
+
     const body = new THREE.MeshLambertMaterial({ color: 0xffc533 });
     const band = new THREE.MeshLambertMaterial({ color: 0x7a3df0 });
     const handle = new THREE.MeshLambertMaterial({ color: 0x40454f });
@@ -143,6 +241,7 @@ export class ItemViews {
       const preview = this.items.preview(player);
       if (preview) this.drawPreview(player, preview);
     }
+    this.drawStrikes();
     for (let i = this.patchCount; i < this.patches.length; i++) this.patches[i].mesh.visible = false;
   }
 
@@ -153,6 +252,49 @@ export class ItemViews {
       this.root.add(patch.mesh);
     }
     return this.patches[this.patchCount++];
+  }
+
+  /** Luftschlag-Warnung: roter Kreis, der sich bis zum Einschlag von aussen füllt. Für alle sichtbar. */
+  private drawStrikes(): void {
+    const sim = this.items.sim;
+    const params = ITEMS_BY_ID.get('himmelspost')?.params;
+    if (!params) return;
+    const water = sim.hole.waterLevel;
+    const height = (x: number, z: number) => Math.max(sim.terrain.heightAt(x, z), water ?? -Infinity);
+    const blink = Math.floor(this.time * 10) % 2 === 0;
+    for (const strike of this.items.strikes) {
+      const t = 1 - strike.left / params.warning;
+      const r = params.radius;
+      const { x, z } = strike.pos;
+      const ring = (r0: number, r1: number) => (u: number, v: number): [number, number] => {
+        const a = u * Math.PI * 2;
+        const rr = r0 + (r1 - r0) * v;
+        return [x + Math.sin(a) * rr, z + Math.cos(a) * rr];
+      };
+      this.patch().set(ring(0, r), height, TARGET_COLOR, 0.12 + 0.2 * t);
+      this.patch().set(ring(r * (1 - t), r), height, TARGET_COLOR, 0.35);
+      this.patch().set(ring(r - 0.4, r), height, blink ? 0xffffff : TARGET_COLOR, 0.9);
+    }
+  }
+
+  /** Strahl vom Himmel bis (x, y, z): Einschlag des Luftschlags oder Blitz der Wolke. */
+  addBeam(x: number, y: number, z: number, fromY: number, color: number, width: number): void {
+    const length = Math.max(1, fromY - y);
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(width, width * 0.6, length, 8, 1, true),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, fog: false, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    mesh.position.set(x, y + length / 2, z);
+    this.root.add(mesh);
+    this.beams.push({ mesh, left: 0.35, life: 0.35 });
+  }
+
+  /** Wolke blitzt: kurz hell. */
+  flashCloud(x: number, z: number): void {
+    for (const child of this.root.children) {
+      const flash = child.userData.flash as THREE.MeshBasicMaterial | undefined;
+      if (flash && Math.hypot(child.position.x - x, child.position.z - z) < 1.5) flash.opacity = 0.9;
+    }
   }
 
   private drawPreview(player: PlayerSim, preview: ItemPreview): void {
@@ -221,6 +363,33 @@ export class ItemViews {
         this.patch().set(ring(lx, lz, 1.6, 2.0), height, 0xffffff, 0.7);
         break;
       }
+      case 'throw': {
+        // Wurfbahn (gestrichelt) und der Kreis, in dem alles einfriert.
+        const lx = px + sin * preview.range;
+        const lz = pz + cos * preview.range;
+        for (let d = 1; d < preview.range - preview.radius; d += 2.2) this.patch().set(band(d, d + 1.1, 0.3), height, color, 0.5);
+        this.patch().set(ring(lx, lz, 0, preview.radius), height, color, 0.18 + 0.12 * pulse);
+        this.patch().set(ring(lx, lz, preview.radius - 0.35, preview.radius), height, 0xffffff, 0.75);
+        break;
+      }
+      case 'place': {
+        // Wird direkt vor bzw. hinter dem Spieler abgelegt.
+        const back = preview.itemId === 'maulwurfshuegel' ? -0.6 : preview.range;
+        const cx = px + sin * back;
+        const cz = pz + cos * back;
+        this.patch().set(ring(cx, cz, 0.5, 0.8 + 0.2 * pulse), height, color, 0.7);
+        break;
+      }
+      case 'area': {
+        if (!preview.at) break;
+        const { x: ax, z: az } = preview.at;
+        this.patch().set(ring(ax, az, 0, preview.radius), height, color, 0.15 + 0.15 * pulse);
+        this.patch().set(ring(ax, az, preview.radius - 0.4, preview.radius), height, color, 0.85);
+        // Fadenkreuz in der Mitte.
+        this.patch().set((u, v) => [ax + (u - 0.5) * preview.radius * 0.8, az + (v - 0.5) * 0.3], height, 0xffffff, 0.8);
+        this.patch().set((u, v) => [ax + (v - 0.5) * 0.3, az + (u - 0.5) * preview.radius * 0.8], height, 0xffffff, 0.8);
+        break;
+      }
       case 'self':
         this.patch().set(ring(px, pz, 1.0, 1.4 + 0.3 * pulse), height, color, 0.55);
         break;
@@ -233,8 +402,45 @@ export class ItemViews {
     }
   }
 
-  update(dt: number, particles: Particles): void {
+  update(dt: number, particles: Particles, alpha = 1): void {
     this.time += dt;
+    this.alpha = alpha;
+    const sim = this.items.sim;
+    this.carts.sync(sim.carts.carts);
+    this.mines.sync(this.items.mines);
+    this.frost.sync(this.items.frostBombs);
+    this.strikes.sync(this.items.strikes);
+    this.clouds.sync(this.items.clouds);
+    this.ice.sync(sim.ice);
+    for (const bomb of this.items.frostBombs) {
+      particles.burst(bomb.pos.x, bomb.pos.y, bomb.pos.z, { count: 1, colors: [0xffffff, 0xbfeaff], speed: 0.4, up: 0.2, life: 0.4, gravity: 1 });
+    }
+    // Regen unter den Wolken.
+    for (const cloud of this.items.clouds) {
+      if (Math.random() < dt * 30) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 2.5;
+        particles.burst(cloud.pos.x + Math.sin(a) * r, cloud.pos.y - 0.8, cloud.pos.z + Math.cos(a) * r, {
+          count: 1,
+          colors: [0x7fa8d9, 0xa9c8ee],
+          speed: 0.1,
+          up: -6,
+          life: 1.2,
+          gravity: 8,
+        });
+      }
+    }
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const beam = this.beams[i];
+      beam.left -= dt;
+      (beam.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, beam.left / beam.life) * 0.9;
+      beam.mesh.scale.x = beam.mesh.scale.z = 0.5 + beam.left / beam.life;
+      if (beam.left <= 0) {
+        this.root.remove(beam.mesh);
+        disposeObject(beam.mesh);
+        this.beams.splice(i, 1);
+      }
+    }
 
     // Koffer: drehen sich, wippen und wachsen nach dem Wiedererscheinen wieder heran.
     const active = this.items.enabled.length > 0;
@@ -320,5 +526,118 @@ export class ItemViews {
     this.root.clear();
     this.rockets.clear();
     this.tracers.length = 0;
+    this.beams.length = 0;
+    for (const set of [this.carts, this.mines, this.frost, this.strikes, this.clouds, this.ice]) set.clear();
   }
+}
+
+// ───────────────────────── Modelle ─────────────────────────
+
+/** Golfcart: Wanne, Dach auf vier Stangen, Sitzbänke, Räder, Lenkrad. Vorn = +Z. */
+function buildCart(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.MeshLambertMaterial({ color: 0xf4f1e8 });
+  const trim = new THREE.MeshLambertMaterial({ color: 0x2f8f5b });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x2a2d33 });
+  const seat = new THREE.MeshLambertMaterial({ color: 0x7a3df0 });
+  const tub = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.45, 3.0), body);
+  tub.position.y = 0.55;
+  tub.castShadow = true;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.12, 3.02), trim);
+  stripe.position.y = 0.62;
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.7), body);
+  hood.position.set(0, 0.9, 1.15);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 2.4), trim);
+  roof.position.set(0, 2.35, -0.2);
+  roof.castShadow = true;
+  group.add(tub, stripe, hood, roof);
+  for (const [x, z] of [[-0.78, 0.8], [0.78, 0.8], [-0.78, -1.3], [0.78, -1.3]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 5), dark);
+    post.position.set(x, 1.55, z);
+    group.add(post);
+  }
+  for (const z of [0.15, -0.6, -1.3]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.15, 0.5), seat);
+    bench.position.set(0, 0.85, z);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.1), seat);
+    back.position.set(0, 1.1, z - 0.27);
+    group.add(bench, back);
+  }
+  const wheels: THREE.Object3D[] = [];
+  for (const [x, z] of [[-0.85, 1.0], [0.85, 1.0], [-0.85, -1.0], [0.85, -1.0]]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), dark);
+    wheel.rotation.order = 'ZXY';
+    wheel.rotation.z = Math.PI / 2;
+    const holder = new THREE.Group();
+    holder.position.set(x, 0.3, z);
+    holder.add(wheel);
+    group.add(holder);
+    wheels.push(holder);
+  }
+  const steering = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 5, 12), dark);
+  steering.add(ring);
+  steering.position.set(0.42, 1.3, 0.62);
+  steering.rotation.x = -0.9;
+  group.add(steering);
+  // Eis, wenn eingefroren.
+  const ice = new THREE.Mesh(
+    new THREE.BoxGeometry(2.0, 1.6, 3.3),
+    new THREE.MeshLambertMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.5, depthWrite: false, emissive: 0x3f7fa0 }),
+  );
+  ice.position.y = 0.8;
+  ice.visible = false;
+  group.add(ice);
+  group.userData = { wheels, wheel: ring, ice };
+  return group;
+}
+
+/** Maulwurfshügel: Erdhaufen mit Lämpchen (grün = noch nicht scharf, rot blinkend = scharf). */
+function buildMine(): THREE.Group {
+  const group = new THREE.Group();
+  const mound = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x6b4a2b }),
+  );
+  mound.scale.y = 0.55;
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0x3cff6a }));
+  light.position.y = 0.26;
+  group.add(mound, light);
+  group.userData = { light };
+  return group;
+}
+
+/** Frostbeule: eisblaue Kugel mit Zacken. */
+function buildFrostBomb(): THREE.Group {
+  const group = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshLambertMaterial({ color: 0x9fe3ff, emissive: 0x2a6f9a }));
+  const spikes = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
+  group.add(core, spikes);
+  return group;
+}
+
+/** Gewitterwolke: graue Kugeln, dazu eine Fläche, die beim Blitz aufleuchtet. */
+function buildCloud(): THREE.Group {
+  const group = new THREE.Group();
+  const grey = new THREE.MeshLambertMaterial({ color: 0x5d6674 });
+  for (const [x, y, z, r] of [[0, 0, 0, 1.4], [1.3, -0.2, 0.3, 1.0], [-1.2, -0.1, -0.2, 1.1], [0.3, 0.5, -0.9, 0.9], [-0.4, 0.3, 1.0, 0.9]]) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 9, 7), grey);
+    puff.position.set(x, y, z);
+    group.add(puff);
+  }
+  const flash = new THREE.MeshBasicMaterial({ color: 0xfff7a8, transparent: true, opacity: 0, depthWrite: false });
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), flash);
+  group.add(glow);
+  group.userData = { flash };
+  return group;
+}
+
+/** Eisplatte auf dem Wasser. */
+function buildIce(radius: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 0.18, 28),
+    new THREE.MeshLambertMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.8, emissive: 0x29506a }),
+  );
+  mesh.receiveShadow = true;
+  return mesh;
 }

@@ -48,6 +48,17 @@ export interface TileState {
   shield: number;
   espresso: number;
   invulnerable: number;
+  /** Meilenstein 6. */
+  frozen: number;
+  giant: number;
+  invisible: number;
+  blind: number;
+  superShot: boolean;
+  /** Text der Kontext-Taste ('' = keine), z. B. "E · Einsteigen". */
+  interact: string;
+  /** Wind relativ zur Blickrichtung (rad, 0 = Rückenwind) und Stärke 0–3. */
+  windBearing: number;
+  windStrength: number;
 }
 
 /** Ein Item in der Kachel: Icon, was es tut, Farbe der Kategorie, Ladungen. */
@@ -111,6 +122,9 @@ export class TileHud {
   private readonly alert: HTMLDivElement;
   private readonly aimNode: HTMLDivElement;
   private readonly effectChip: HTMLDivElement;
+  private readonly interactChip: HTMLDivElement;
+  private readonly blindNode: HTMLDivElement;
+  private readonly frostNode: HTMLDivElement;
   private lastItems = '';
   private toastTimer = 0;
   private lastStats = '';
@@ -159,6 +173,10 @@ export class TileHud {
     for (let i = 0; i < 3; i++) this.slotNodes.push(el('div', 'slot', slots));
     this.alert = el('div', 'alert', this.root, '⚠ Suchdackel im Anflug – Hechtsprung!');
     this.aimNode = el('div', 'aim-hint', this.root);
+    this.interactChip = el('div', 'interact card', this.root);
+    // Blendung (Paparazzo) und Frost liegen über der ganzen Kachel.
+    this.frostNode = el('div', 'frost-overlay', this.root);
+    this.blindNode = el('div', 'blind-overlay', this.root, '<span>📸 Geblendet!</span>');
   }
 
   /**
@@ -241,7 +259,11 @@ export class TileHud {
         ? ''
         : `<div>${arrow(state.holeBearing)} Loch ${state.holeDistance.toFixed(0)} m</div>` +
           `<div>${arrow(state.ballBearing)} Ball ${state.ballDistance.toFixed(0)} m</div>` +
-          `<div style="opacity:.75">${state.surface ? SURFACE_LABEL[state.surface] : 'in der Luft'}</div>`);
+          `<div style="opacity:.75">${state.surface ? SURFACE_LABEL[state.surface] : 'in der Luft'}</div>` +
+          // Wind: Pfeil zeigt, wohin er weht (nach oben = mit dem Schlag). Auf 10° gerundet, damit das DOM ruhig bleibt.
+          (state.windStrength > 0.05
+            ? `<div class="wind-line">🌬️ ${arrow(Math.round(state.windBearing / 0.1745) * 0.1745)} Wind ${state.windStrength.toFixed(1)}</div>`
+            : ''));
     // Das DOM nur anfassen, wenn sich die Anzeige wirklich ändert.
     if (stats !== this.lastStats) {
       this.stats.innerHTML = stats;
@@ -284,9 +306,18 @@ export class TileHud {
     if (state.shield > 0) effects.push(`🛡️ ${Math.ceil(state.shield)} s`);
     if (state.espresso > 0) effects.push(`☕ ${Math.ceil(state.espresso)} s`);
     if (state.invulnerable > 0) effects.push(`✨ geschützt ${Math.ceil(state.invulnerable)} s`);
+    if (state.frozen > 0) effects.push(`🧊 ${state.frozen.toFixed(1)} s`);
+    if (state.giant > 0) effects.push(`🥨 Riese ${Math.ceil(state.giant)} s`);
+    if (state.invisible > 0) effects.push(`🌫️ unsichtbar ${Math.ceil(state.invisible)} s`);
+    if (state.superShot) effects.push('🚀 Düsen-Schlag bereit');
     const effectText = effects.join(' · ');
     if (this.effectChip.textContent !== effectText) this.effectChip.textContent = effectText;
     this.effectChip.classList.toggle('show', effectText !== '');
+
+    if (this.interactChip.textContent !== state.interact) this.interactChip.textContent = state.interact;
+    this.interactChip.classList.toggle('show', state.interact !== '' && !state.finished);
+    this.blindNode.style.opacity = state.blind > 0 ? String(Math.min(1, state.blind / 1.2)) : '0';
+    this.frostNode.classList.toggle('show', state.frozen > 0);
 
     this.sneakChip.classList.toggle('show', state.sneaking);
     this.diveChip.classList.toggle('show', state.diveCooldown > 0);
@@ -352,6 +383,7 @@ export class Hud {
         ['↑ ↓ / 1–5', 'Schlagwinkel'],
         ['V', 'Schläger (Nahkampf)'],
         ['X · Tab · Z', 'Item: halten = zielen, loslassen = einsetzen · wechseln · wegwerfen'],
+        ['E', 'Cart ein-/aussteigen · schleichend Mine entschärfen'],
         ['R', 'zurück zum Checkpoint'],
         ['⌫ · Esc', 'Runde neu starten · zur Lobby'],
         ['B · N · M', 'Debug · Physik-Linien · Schatten'],

@@ -54,6 +54,7 @@ export class KeyboardInput {
   private useQueued = false;
   private dropQueued = false;
   private cycleQueued = false;
+  private interactQueued = false;
   angleIndex: number;
   onCommand: (command: KeyCommand) => void = () => {};
 
@@ -98,6 +99,10 @@ export class KeyboardInput {
         break;
       case 'KeyZ':
         this.dropQueued = true;
+        break;
+      case 'KeyE':
+        // Kontext: ins Cart ein-/aussteigen, Mine entschärfen (schleichend).
+        this.interactQueued = true;
         break;
       case 'Tab':
         this.cycleQueued = true;
@@ -150,7 +155,7 @@ export class KeyboardInput {
   sample(dt: number, fineAim: boolean): PlayerIntent {
     const k = this.keys;
     const axis = (plus: string, minus: string) => (k.has(plus) ? 1 : 0) - (k.has(minus) ? 1 : 0);
-    const turnKeys = (k.has('ArrowLeft') || k.has('KeyQ') ? 1 : 0) - (k.has('ArrowRight') || k.has('KeyE') ? 1 : 0);
+    const turnKeys = (k.has('ArrowLeft') || k.has('KeyQ') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
     const intent: PlayerIntent = {
       moveX: axis('KeyD', 'KeyA'),
       moveY: axis('KeyW', 'KeyS'),
@@ -166,7 +171,12 @@ export class KeyboardInput {
       itemSlot: -1,
       cycleItem: this.cycleQueued,
       aimItem: k.has('KeyX'),
+      itemTarget: null,
+      interact: this.interactQueued,
+      gas: false,
+      brake: false,
     };
+    this.interactQueued = false;
     this.jumpQueued = false;
     this.diveQueued = false;
     this.meleeQueued = false;

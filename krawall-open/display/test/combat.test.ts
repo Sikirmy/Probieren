@@ -223,9 +223,10 @@ describe('Ball trifft Spieler', () => {
 });
 
 describe('Inventar und Koffer', () => {
-  it('kennt die sechs Items der ersten Ausbaustufe', () => {
-    const implemented = ITEMS.filter((item) => ItemSystem.implemented(item.id)).map((item) => item.id).sort();
-    expect(implemented).toEqual(['espresso', 'flummitreter', 'kaeseglocke', 'korkenknaller', 'suchdackel', 'troeoete']);
+  it('hat für alle 17 Items eine Wirkung', () => {
+    const implemented = ITEMS.filter((item) => ItemSystem.implemented(item.id));
+    expect(implemented).toHaveLength(ITEMS.length);
+    expect(ITEMS.length).toBe(17);
   });
 
   it('sammelt beim Darüberlaufen ein, füllt drei Slots und lässt den Koffer nach 20 s wiederkommen', () => {
@@ -291,7 +292,7 @@ describe('Inventar und Koffer', () => {
       let count = 0;
       for (let i = 0; i < 4000; i++) {
         const id = sim.items.roll(player);
-        if (ITEMS.find((item) => item.id === id)!.tier === 'rare') count++;
+        if (ITEMS.find((item) => item.id === id)!.tier !== 'common') count++;
       }
       return count / 4000;
     };
@@ -299,11 +300,11 @@ describe('Inventar und Koffer', () => {
     expect(sim.items.behindFactor(last)).toBe(1);
     const leaderShare = rare(leader);
     const lastShare = rare(last);
-    // Ohne Epic-Items in dieser Stufe: 30 von 90 beim Ersten, 55 von 115 beim Letzten.
-    expect(leaderShare).toBeGreaterThan(0.29);
-    expect(leaderShare).toBeLessThan(0.38);
-    expect(lastShare).toBeGreaterThan(0.43);
-    expect(lastShare).toBeLessThan(0.53);
+    // Selten + Epic: 40 von 100 beim Ersten, 85 von 145 beim Letzten.
+    expect(leaderShare).toBeGreaterThan(0.36);
+    expect(leaderShare).toBeLessThan(0.44);
+    expect(lastShare).toBeGreaterThan(0.54);
+    expect(lastShare).toBeLessThan(0.63);
   });
 
   it('legt keine Items aus, wenn alle abgeschaltet sind', () => {
