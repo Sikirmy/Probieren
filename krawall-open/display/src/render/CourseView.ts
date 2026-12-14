@@ -2,11 +2,14 @@
 // Terrain, Wasser, Objekte, Bäume/Felsen, Fahne, Abschlag und Checkpoints.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DEG2RAD, SURFACE_TYPES, hash2, teePosition } from '@krawall/shared';
+import { DEG2RAD, SURFACE_TYPES, hash2, teePosition, valueNoise2D } from '@krawall/shared';
 import type { SimWorld } from '../sim/SimWorld';
 import { disposeObject } from './dispose';
-import { CHECKPOINT_ACTIVE, CHECKPOINT_INACTIVE, SURFACE_COLORS, WATER_COLOR } from './palette';
+import { buildSurroundings } from './Surroundings';
+import { buildWaterMaterial } from './water';
+import { buildVegetation } from './vegetation';
+import { treeGeometries, windUniforms } from './trees';
+import { CHECKPOINT_ACTIVE, CHECKPOINT_INACTIVE, SURFACE_COLORS } from './palette';
 
 export class CourseView {
   readonly root = new THREE.Group();
@@ -16,6 +19,19 @@ export class CourseView {
 
   constructor(private readonly sim: SimWorld) {
     this.root.add(this.buildTerrain());
+    this.root.add(buildSurroundings(sim.terrain, sim.hole.waterLevel));
+    const tee = teePosition(sim.hole, sim.terrain, 3, 8);
+    this.root.add(
+      buildVegetation(
+        sim.terrain,
+        [
+          { x: tee.x, z: tee.z, r: 12 },
+          { x: sim.holePos.x, z: sim.holePos.z, r: 7 },
+          ...sim.checkpoints.map((c) => ({ x: c.x, z: c.z, r: 4 })),
+        ],
+        sim.hole.id.length * 31 + 7,
+      ),
+    );
     if (sim.hole.waterLevel !== null) this.root.add(this.buildWater(sim.hole.waterLevel));
     this.root.add(this.buildProps());
     this.root.add(this.buildScatter());
@@ -27,41 +43,49 @@ export class CourseView {
   private buildTerrain(): THREE.Mesh {
     const terrain = this.sim.terrain;
     const { vertices, indices } = terrain.buildMesh();
-    const triCount = indices.length / 3;
-    const positions = new Float32Array(triCount * 9);
-    const colors = new Float32Array(triCount * 9);
+    const vertexCount = vertices.length / 3;
+    // Jede Ecke mischt die Farben der angrenzenden Dreiecke: weiche Übergänge zwischen Fairway, Rough, Sand
+    // und Ufer statt Zickzack-Kanten. Mähstreifen nur dort, wo Fairway bzw. Grün liegt.
+    const sum = new Float32Array(vertexCount * 3);
+    const count = new Float32Array(vertexCount);
+    const mown = new Float32Array(vertexCount);
+    const green = new Float32Array(vertexCount);
     const color = new THREE.Color();
-
-    for (let t = 0; t < triCount; t++) {
+    for (let t = 0; t < indices.length / 3; t++) {
       const surface = SURFACE_TYPES[terrain.triSurface[t]];
-      let cz = 0;
-      let cx = 0;
-      for (let k = 0; k < 3; k++) {
-        const v = indices[t * 3 + k] * 3;
-        positions[t * 9 + k * 3] = vertices[v];
-        positions[t * 9 + k * 3 + 1] = vertices[v + 1];
-        positions[t * 9 + k * 3 + 2] = vertices[v + 2];
-        cx += vertices[v] / 3;
-        cz += vertices[v + 2] / 3;
-      }
-      // Jedes Dreieck leicht anders getönt; Fairway und Grün bekommen Mähstreifen.
       color.setHex(SURFACE_COLORS[surface]);
-      let light = (hash2(t, 7, 3) - 0.5) * 0.05;
-      if (surface === 'fairway') light += Math.floor(cz / 6) % 2 === 0 ? 0.018 : -0.018;
-      if (surface === 'green') light += (Math.floor(cx / 3) + Math.floor(cz / 3)) % 2 === 0 ? 0.015 : -0.015;
-      if (surface === 'rough') light += (hash2(t, 1, 9) - 0.5) * 0.05;
-      color.offsetHSL(0, 0, light);
       for (let k = 0; k < 3; k++) {
-        colors[t * 9 + k * 3] = color.r;
-        colors[t * 9 + k * 3 + 1] = color.g;
-        colors[t * 9 + k * 3 + 2] = color.b;
+        const v = indices[t * 3 + k];
+        sum[v * 3] += color.r;
+        sum[v * 3 + 1] += color.g;
+        sum[v * 3 + 2] += color.b;
+        count[v] += 1;
+        if (surface === 'fairway') mown[v] += 1;
+        if (surface === 'green') green[v] += 1;
       }
+    }
+    const colors = new Float32Array(vertexCount * 3);
+    const normals = new Float32Array(vertexCount * 3);
+    for (let v = 0; v < vertexCount; v++) {
+      const x = vertices[v * 3];
+      const z = vertices[v * 3 + 2];
+      const c = Math.max(1, count[v]);
+      color.setRGB(sum[v * 3] / c, sum[v * 3 + 1] / c, sum[v * 3 + 2] / c);
+      const n = terrain.normalAt(x, z);
+      let light = valueNoise2D(x / 14, z / 14, 5) * 0.03 + valueNoise2D(x / 4, z / 4, 8) * 0.012;
+      light += (mown[v] / c) * (Math.floor(z / 5) % 2 === 0 ? 0.045 : -0.025);
+      light += (green[v] / c) * ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) % 2 === 0 ? 0.035 : -0.02);
+      light -= (1 - n.y) * 0.2;
+      color.offsetHSL(0, 0, light);
+      colors.set([color.r, color.g, color.b], v * 3);
+      normals.set([n.x, n.y, n.z], v * 3);
     }
 
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geometry.computeVertexNormals(); // nicht indiziert -> eine Normale pro Fläche (Low-Poly-Look)
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
     mesh.receiveShadow = true;
     mesh.name = 'terrain';
@@ -70,14 +94,9 @@ export class CourseView {
 
   private buildWater(level: number): THREE.Mesh {
     const t = this.sim.terrain;
-    const geometry = new THREE.PlaneGeometry(t.maxX - t.minX + 400, t.maxZ - t.minZ + 400);
+    const geometry = new THREE.PlaneGeometry(t.maxX - t.minX + 40, t.maxZ - t.minZ + 40);
     geometry.rotateX(-Math.PI / 2);
-    const material = new THREE.MeshLambertMaterial({
-      color: WATER_COLOR,
-      transparent: true,
-      opacity: 0.74,
-      depthWrite: false,
-    });
+    const material = buildWaterMaterial(t, level);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set((t.minX + t.maxX) / 2, level, (t.minZ + t.maxZ) / 2);
     mesh.renderOrder = 1;
@@ -121,31 +140,26 @@ export class CourseView {
     const color = new THREE.Color();
 
     if (trees.length > 0) {
-      const trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 2.6, 6).translate(0, 1.3, 0);
-      const leavesGeo = mergeGeometries([
-        new THREE.ConeGeometry(1.9, 3.2, 7).translate(0, 3.6, 0),
-        new THREE.ConeGeometry(1.45, 2.8, 7).translate(0, 5.3, 0),
-        new THREE.ConeGeometry(0.95, 2.2, 7).translate(0, 6.8, 0),
-      ]);
-      const trunks = new THREE.InstancedMesh(
-        trunkGeo,
-        new THREE.MeshLambertMaterial({ color: 0x7a4a26, flatShading: true }),
-        trees.length,
-      );
-      const leaves = new THREE.InstancedMesh(
-        leavesGeo,
-        new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
-        trees.length,
-      );
-      trees.forEach((s, i) => {
-        quat.setFromAxisAngle(up, s.rot);
-        matrix.compose(new THREE.Vector3(s.x, s.y - 0.15, s.z), quat, new THREE.Vector3(s.scale, s.scale, s.scale));
-        trunks.setMatrixAt(i, matrix);
-        leaves.setMatrixAt(i, matrix);
-        leaves.setColorAt(i, color.setHSL(0.36 + hash2(i, 2, 5) * 0.06, 0.55, 0.26 + hash2(i, 9, 1) * 0.1));
-      });
-      trunks.castShadow = leaves.castShadow = true;
-      group.add(trunks, leaves);
+      // Zwei Baumarten: meist Tannen, dazwischen Laubbäume.
+      const kit = treeGeometries();
+      for (const kind of [0, 1]) {
+        const list = trees.filter((s) => (hash2(Math.round(s.x * 10), Math.round(s.z * 10), 31) < 0.72 ? 0 : 1) === kind);
+        if (list.length === 0) continue;
+        const shape = kind === 0 ? kit.pine : kit.round;
+        const trunks = new THREE.InstancedMesh(shape.trunk, kit.trunkMaterial, list.length);
+        const crowns = new THREE.InstancedMesh(shape.crown, kit.crownMaterial, list.length);
+        list.forEach((s, i) => {
+          quat.setFromAxisAngle(up, s.rot);
+          matrix.compose(new THREE.Vector3(s.x, s.y - 0.15, s.z), quat, new THREE.Vector3(s.scale, s.scale, s.scale));
+          trunks.setMatrixAt(i, matrix);
+          crowns.setMatrixAt(i, matrix);
+          const hue = kind === 0 ? 0.36 + hash2(i, 2, 5) * 0.06 : 0.25 + hash2(i, 2, 5) * 0.07;
+          crowns.setColorAt(i, color.setHSL(hue, 0.55, 0.28 + hash2(i, 9, 1) * 0.1));
+        });
+        trunks.castShadow = crowns.castShadow = true;
+        trunks.userData.shared = crowns.userData.shared = true;
+        group.add(trunks, crowns);
+      }
     }
 
     if (rocks.length > 0) {
@@ -271,6 +285,7 @@ export class CourseView {
 
   update(dt: number): void {
     this.time += dt;
+    windUniforms.uTime.value = this.time;
     for (let i = 0; i < this.checkpointMarkers.length; i++) {
       const m = this.checkpointMarkers[i];
       m.group.position.y = m.baseY + Math.sin(this.time * 2 + i) * 0.25;

@@ -296,6 +296,7 @@ export class Game {
     this.sim = new SimWorld(getHole(this.holeId), BALANCING, (Math.random() * 0x7fffffff) | 0);
     this.course = new CourseView(this.sim);
     this.stage.scene.add(this.course.root);
+    this.stage.sky.setCenter((this.sim.terrain.minX + this.sim.terrain.maxX) / 2, (this.sim.terrain.minZ + this.sim.terrain.maxZ) / 2);
     // Regeln des Modus: Nahkampf, Items, Respawn der Koffer, Teams und Eigenbeschuss.
     const rules = this.rules;
     this.sim.meleeEnabled = rules.melee;
@@ -888,6 +889,7 @@ export class Game {
     if (this.phase === 'lobby') this.updateLobby(dt);
     else this.updateViews(dt, this.accumulator / TICK);
     this.course.update(dt);
+    this.stage.sky.update(dt);
     this.itemViews?.update(dt, this.particles, this.accumulator / TICK);
     if (this.phase !== 'lobby') this.itemViews?.updatePreviews(this.sim.players);
     this.particles.update(dt);

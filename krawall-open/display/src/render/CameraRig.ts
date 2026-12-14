@@ -21,7 +21,7 @@ export interface CameraTarget {
 }
 
 export class CameraRig {
-  readonly camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 700);
+  readonly camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 1400);
   private readonly focus = new THREE.Vector3();
   private distance = 7.5;
   private height = 3.3;

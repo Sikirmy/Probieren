@@ -3,10 +3,10 @@
 import type { SurfaceType } from '@krawall/shared';
 
 export const SURFACE_COLORS: Record<SurfaceType, number> = {
-  fairway: 0x74d64a,
-  green: 0xa8ef5c,
-  rough: 0x3c9a3a,
-  sand: 0xf3d88a,
+  fairway: 0x6cc644,
+  green: 0x95e35c,
+  rough: 0x46963a,
+  sand: 0xf0d48c,
   ice: 0xcdf3ff,
   wood: 0xb67a3d,
   rock: 0x8d94a3,
@@ -14,7 +14,12 @@ export const SURFACE_COLORS: Record<SurfaceType, number> = {
   water: 0x2b7f9c,
 };
 
-export const SKY_COLOR = 0x8fd8ff;
+/** Horizont: auch die Farbe des Nebels, damit die Ferne nahtlos im Himmel verschwindet. */
+export const SKY_HORIZON = 0xcdeefa;
+export const SKY_ZENITH = 0x3d9be8;
+export const SKY_COLOR = SKY_HORIZON;
+/** Richtung zur Sonne (wie das Sonnenlicht in Stage). */
+export const SUN_DIR = { x: 60, y: 110, z: -45 };
 export const WATER_COLOR = 0x35c3f2;
 export const CHECKPOINT_INACTIVE = 0xff4a4a;
 export const CHECKPOINT_ACTIVE = 0x48ff7c;

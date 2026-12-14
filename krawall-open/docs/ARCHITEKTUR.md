@@ -629,6 +629,9 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 5 | Item-System, erste 6 Items, Nahkampf, Stun/Schutz | **fertig** |
 | 6 | Golfcart, restliche Items, Wind, Hazards | **fertig** |
 | 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | **fertig** |
+| 8 | Grafik: Licht, Himmel, Gelände, Wasser, Vegetation, Golfer | in Arbeit |
+| 9 | Neue Kurse und Kurswahl in der Lobby | offen |
+| 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | offen |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.

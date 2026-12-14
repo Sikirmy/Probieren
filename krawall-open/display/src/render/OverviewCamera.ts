@@ -12,7 +12,7 @@ const MIN_DISTANCE = 26;
 const MARGIN = 9;
 
 export class OverviewCamera {
-  readonly camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 1200);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.5, 1600);
   readonly focus = new THREE.Vector3();
   private readonly center = new THREE.Vector3();
   private distance = 60;

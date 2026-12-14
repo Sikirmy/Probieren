@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { viewLayout } from './layout';
 import type { ViewRect } from './layout';
-import { SKY_COLOR } from './palette';
+import { SKY_COLOR, SUN_DIR } from './palette';
+import { Sky } from './Sky';
 
 export interface StageView {
   camera: THREE.PerspectiveCamera;
@@ -23,6 +24,7 @@ export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly sun: THREE.DirectionalLight;
+  readonly sky = new Sky();
   views: StageView[] = [];
   /** Aktuelle Kachel-Aufteilung, für das HUD. */
   rects: ViewRect[] = [];
@@ -37,12 +39,14 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.setScissorTest(true);
 
-    this.scene.background = new THREE.Color(SKY_COLOR);
-    this.renderer.setClearColor(0x14202b);
-    this.scene.fog = new THREE.Fog(SKY_COLOR, 120, 520);
+    this.renderer.setClearColor(SKY_COLOR);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.scene.fog = new THREE.Fog(SKY_COLOR, 170, 950);
+    this.scene.add(this.sky.root);
 
-    this.scene.add(new THREE.HemisphereLight(0xdff4ff, 0x4f8a3c, 1.5));
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
+    this.scene.add(new THREE.HemisphereLight(0xd8f0ff, 0x5a8a3c, 1.35));
+    this.sun = new THREE.DirectionalLight(0xffeccc, 2.7);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -69,7 +73,7 @@ export class Stage {
   /** Die Schattenkarte folgt einem Punkt (dem Spieler der Kachel). */
   focusShadow(x: number, y: number, z: number): void {
     this.sun.target.position.set(x, y, z);
-    this.sun.position.set(x + 60, y + 110, z - 45);
+    this.sun.position.set(x + SUN_DIR.x, y + SUN_DIR.y, z + SUN_DIR.z);
   }
 
   resize(): void {

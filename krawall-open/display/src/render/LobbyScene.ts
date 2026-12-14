@@ -52,7 +52,7 @@ interface Entry {
 }
 
 export class LobbyScene {
-  readonly camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.2, 700);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.2, 1400);
   readonly root = new THREE.Group();
   /** Standpunkte der acht Plätze (Füsse), von links nach rechts im Bild. */
   readonly slots: THREE.Vector3[] = [];
