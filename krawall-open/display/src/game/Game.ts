@@ -8,6 +8,7 @@ import {
   BOT_NAMES,
   CHARACTERS,
   ITEMS_BY_ID,
+  ITEM_CATEGORIES,
   MAX_PLAYERS,
   PERSONAL_STATE_RATE,
   PLAYER_COLORS,
@@ -63,6 +64,9 @@ import type { MatchEvent } from './Match';
 import { formatTime, rankOrder } from './ranking';
 import { Roster } from './Roster';
 import type { Seat } from './Roster';
+
+/** Icon der Käseglocke – steht im Killfeed, wenn ein Treffer abprallt. */
+const SHIELD_ICON = ITEMS_BY_ID.get('kaeseglocke')?.icon ?? '🛡️';
 
 const TICK = 1 / SIM_TICK_RATE;
 const MAX_STEPS_PER_FRAME = 5;
@@ -719,6 +723,7 @@ export class Game {
     else this.updateViews(dt, this.accumulator / TICK);
     this.course.update(dt);
     this.itemViews?.update(dt, this.particles);
+    if (this.phase !== 'lobby') this.itemViews?.updatePreviews(this.sim.players);
     this.particles.update(dt);
     this.wireframe.update(this.sim);
     if (this.hud.debugVisible) this.hud.setDebug(this.debugText());
@@ -830,8 +835,12 @@ export class Game {
         diveCooldown: Math.max(0, p.diveCooldown),
         surface: p.surface,
         finished,
-        items: p.items.map((item) => (item ? (ITEMS_BY_ID.get(item.id)?.icon ?? '?') : '')),
+        items: p.items.map((item) => {
+          const def = item ? ITEMS_BY_ID.get(item.id) : undefined;
+          return def && item ? { icon: def.icon, short: def.short, color: ITEM_CATEGORIES[def.category].hex, charges: item.charges } : null;
+        }),
         slot: p.selected,
+        aim: p.aimingItem && !finished ? this.aimText(p) : '',
         locked: p.locked,
         stun: p.mode === 'stunned' ? p.stunLeft : 0,
         shield: p.shieldLeft,
@@ -981,13 +990,10 @@ export class Game {
           const item = ITEMS_BY_ID.get(e.itemId);
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 24, colors: [0xffc533, 0x7a3df0, 0xffffff], speed: 3, up: 5, life: 0.7 });
           if (!item) break;
-          tile?.toast(`${item.icon} ${item.name}`, 1.8);
+          tile?.toast(`${item.icon} ${item.name}: ${item.short}`, 2.2);
+          tile?.flashSlot(view?.player.items.findIndex((slot) => slot?.id === e.itemId) ?? -1);
+          // Das Handy erkennt das neue Item selbst und erklärt es auf einer Karte.
           this.sendFeedback(e.playerId, 'pickup');
-          // Auf dem Handy steht auch, was das Item tut.
-          const seat = this.roster.get(e.playerId);
-          if (seat && seat.kind === 'phone' && seat.connected) {
-            this.relay.send(e.playerId, { t: 'notice', kind: 'info', text: `${item.icon} ${item.name}: ${item.description}` });
-          }
           break;
         }
         case 'itemUse': {
@@ -1077,8 +1083,8 @@ export class Game {
       }
       case 'blocked':
         this.particles.burst(at.x, at.y, at.z, { count: 18, colors: [0xffe066, 0xffffff], speed: 5, up: 2, life: 0.5 });
-        tile?.toast('🧀 Abgeprallt!', 1.2);
-        this.hud.feed(`🧀 ${victim?.name ?? '?'} lässt ${attacker ? attacker.name : 'den Treffer'} abprallen`);
+        tile?.toast(`${SHIELD_ICON} Abgeprallt!`, 1.2);
+        this.hud.feed(`${SHIELD_ICON} ${victim?.name ?? '?'} lässt ${attacker ? attacker.name : 'den Treffer'} abprallen`);
         break;
       case 'protected':
         tile?.toast('✨ Dritter Treffer – kurz unverwundbar', 1.8);
@@ -1371,7 +1377,9 @@ export class Game {
       charge: p.charge === null ? -1 : round(p.charge, 3),
       angle: p.angleIndex,
       items: p.items.map((item) => (item ? item.id : null)),
+      charges: p.items.map((item) => (item ? item.charges : 0)),
       slot: p.selected,
+      aimTargets: p.aimingItem ? this.aimTargetNames(p) : [],
       interact: null,
       sneak: p.sneaking,
       x: round(p.pos.x, 1),
@@ -1383,6 +1391,22 @@ export class Game {
       blind: 0,
       left: this.phaseLeft(),
     });
+  }
+
+  /** Namen derer, die das gehaltene Item gerade treffen würde. */
+  private aimTargetNames(p: PlayerSim): string[] {
+    const preview = this.sim.items.preview(p);
+    return preview ? preview.targets.map((id) => this.roster.get(id)?.name ?? '?') : [];
+  }
+
+  /** Hinweis in der Kachel, solange die Item-Karte gehalten wird. */
+  private aimText(p: PlayerSim): string {
+    const preview = this.sim.items.preview(p);
+    const def = preview ? ITEMS_BY_ID.get(preview.itemId) : undefined;
+    if (!preview || !def) return '';
+    const names = preview.targets.map((id) => this.roster.get(id)?.name ?? '?');
+    if (preview.shape === 'self' || preview.shape === 'jump') return `${def.icon} ${def.name} – loslassen = einsetzen`;
+    return names.length > 0 ? `${def.icon} 🎯 ${names.join(', ')}` : `${def.icon} kein Ziel in Reichweite (${preview.range} m)`;
   }
 
   /**

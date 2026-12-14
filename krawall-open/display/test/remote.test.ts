@@ -100,4 +100,27 @@ describe('Eingabe vom Handy', () => {
     expect(input.sample().aimDelta).toBe(0);
     expect(input.sample()).toMatchObject({ moveX: 0, moveY: 0, shotHeld: false });
   });
+
+  it('Item-Karte: Halten zielt, Loslassen setzt ein, nach oben gezogen wirft weg', () => {
+    const { input, state } = setup();
+    input.handle(state(0, 0, 0));
+    input.handle({ t: 'item', a: 'aim', slot: 2 });
+    expect(input.sample()).toMatchObject({ aimItem: true, itemSlot: 2, useItem: false });
+    // Das Zielen hält an, bis die Karte losgelassen wird.
+    expect(input.sample()).toMatchObject({ aimItem: true, itemSlot: -1 });
+    input.handle({ t: 'item', a: 'use', slot: 2 });
+    expect(input.sample()).toMatchObject({ aimItem: false, itemSlot: 2, useItem: true });
+    expect(input.sample()).toMatchObject({ aimItem: false, useItem: false });
+
+    input.handle({ t: 'item', a: 'aim', slot: 1 });
+    input.handle({ t: 'item', a: 'drop', slot: 1 });
+    expect(input.sample()).toMatchObject({ aimItem: false, itemSlot: 1, dropItem: true, useItem: false });
+
+    input.handle({ t: 'item', a: 'aim', slot: 0 });
+    input.handle({ t: 'item', a: 'cancel', slot: 0 });
+    expect(input.sample()).toMatchObject({ aimItem: false, useItem: false, dropItem: false });
+
+    input.handle({ t: 'item', a: 'use', slot: 7 }); // gibt es nicht
+    expect(input.sample().useItem).toBe(false);
+  });
 });

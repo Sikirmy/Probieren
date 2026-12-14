@@ -80,6 +80,8 @@ export class PlayerSim {
   readonly items: (ItemSlot | null)[];
   /** Index des gewählten Item-Slots. */
   selected = 0;
+  /** Item-Taste/-Karte gehalten: Display zeigt, wen das gewählte Item treffen würde. */
+  aimingItem = false;
 
   ball!: BallSim;
 
@@ -167,11 +169,13 @@ export class PlayerSim {
     this.updateShot(dt, intent, controllable);
 
     // ── Items und Nahkampf ──
+    this.aimingItem = false;
     if (controllable) {
       if (intent.itemSlot >= 0 && intent.itemSlot < this.items.length) this.selected = Math.floor(intent.itemSlot);
       if (intent.cycleItem) this.cycleItem();
       if (intent.dropItem) this.dropItem();
       if (intent.useItem) sim.items.use(this);
+      this.aimingItem = intent.aimItem && !intent.useItem && this.items[this.selected] !== null;
       if (intent.melee && this.meleeCooldown <= 0 && this.mode === 'normal') sim.melee(this);
     }
 

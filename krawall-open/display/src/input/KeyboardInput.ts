@@ -94,7 +94,7 @@ export class KeyboardInput {
         this.meleeQueued = true;
         break;
       case 'KeyX':
-        this.useQueued = true;
+        // Halten zeigt die Vorschau, Loslassen setzt das Item ein (wie die Item-Karte am Handy).
         break;
       case 'KeyZ':
         this.dropQueued = true;
@@ -118,6 +118,7 @@ export class KeyboardInput {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
+    if (e.code === 'KeyX' && this.keys.has('KeyX')) this.useQueued = true;
     this.keys.delete(e.code);
   };
 
@@ -164,6 +165,7 @@ export class KeyboardInput {
       dropItem: this.dropQueued,
       itemSlot: -1,
       cycleItem: this.cycleQueued,
+      aimItem: k.has('KeyX'),
     };
     this.jumpQueued = false;
     this.diveQueued = false;

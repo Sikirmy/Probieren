@@ -36,9 +36,11 @@ export interface TileState {
   diveCooldown: number;
   surface: SurfaceType | null;
   finished: boolean;
-  /** Icons der Item-Slots ('' = leer) und der gewählte Slot. */
-  items: string[];
+  /** Item-Slots (null = leer) und der gewählte Slot. */
+  items: (TileItem | null)[];
   slot: number;
+  /** Hinweis, solange die Item-Karte gehalten wird ('' = keiner). */
+  aim: string;
   /** Ein Suchdackel hat diesen Spieler erfasst. */
   locked: boolean;
   /** Restzeiten der Effekte in s (0 = aus). */
@@ -46,6 +48,14 @@ export interface TileState {
   shield: number;
   espresso: number;
   invulnerable: number;
+}
+
+/** Ein Item in der Kachel: Icon, was es tut, Farbe der Kategorie, Ladungen. */
+export interface TileItem {
+  icon: string;
+  short: string;
+  color: string;
+  charges: number;
 }
 
 /** Womit die Kachel gesteuert wird – bestimmt Hinweise und die Verbindungsanzeige. */
@@ -99,6 +109,7 @@ export class TileHud {
   private readonly place: HTMLDivElement;
   private readonly slotNodes: HTMLDivElement[] = [];
   private readonly alert: HTMLDivElement;
+  private readonly aimNode: HTMLDivElement;
   private readonly effectChip: HTMLDivElement;
   private lastItems = '';
   private toastTimer = 0;
@@ -147,6 +158,7 @@ export class TileHud {
     const slots = el('div', 'slots', this.root);
     for (let i = 0; i < 3; i++) this.slotNodes.push(el('div', 'slot', slots));
     this.alert = el('div', 'alert', this.root, '⚠ Suchdackel im Anflug – Hechtsprung!');
+    this.aimNode = el('div', 'aim-hint', this.root);
   }
 
   /**
@@ -198,6 +210,15 @@ export class TileHud {
     this.lost.classList.toggle('show', lost !== '');
   }
 
+  /** Neues Item: Der Slot leuchtet kurz auf. */
+  flashSlot(index: number): void {
+    const node = this.slotNodes[index];
+    if (!node) return;
+    node.classList.remove('new');
+    void node.offsetWidth;
+    node.classList.add('new');
+  }
+
   /** Eingelocht: Platz, Schläge und Zeit bleiben in der Kachel stehen. */
   setPlace(text: string): void {
     if (this.place.textContent !== text) this.place.textContent = text;
@@ -235,21 +256,32 @@ export class TileHud {
     if (this.powerLabel.textContent !== label) this.powerLabel.textContent = label;
 
     // Items: nur anfassen, wenn sich etwas geändert hat.
-    const items = `${state.items.join('|')}#${state.slot}`;
+    const aiming = state.aim !== '';
+    const items = `${state.items.map((item) => (item ? `${item.icon}${item.charges}` : '')).join('|')}#${state.slot}#${aiming}`;
     if (items !== this.lastItems) {
       this.lastItems = items;
       this.slotNodes.forEach((node, i) => {
-        node.textContent = state.items[i] ?? '';
-        node.classList.toggle('filled', (state.items[i] ?? '') !== '');
-        node.classList.toggle('active', i === state.slot && (state.items[i] ?? '') !== '');
+        const item = state.items[i] ?? null;
+        node.textContent = '';
+        if (item) {
+          el('span', 'slot-icon', node).textContent = item.icon;
+          el('span', 'slot-label', node).textContent = item.short;
+          if (item.charges > 1) el('span', 'slot-count', node).textContent = `×${item.charges}`;
+          node.style.setProperty('--cat', item.color);
+        }
+        node.classList.toggle('filled', item !== null);
+        node.classList.toggle('active', i === state.slot && item !== null);
+        node.classList.toggle('aiming', i === state.slot && item !== null && aiming);
       });
     }
+    if (this.aimNode.textContent !== state.aim) this.aimNode.textContent = state.aim;
+    this.aimNode.classList.toggle('show', aiming && !state.finished);
     this.alert.classList.toggle('show', state.locked && !state.finished);
     this.root.classList.toggle('locked', state.locked && !state.finished);
 
     const effects: string[] = [];
     if (state.stun > 0) effects.push(`💫 ${state.stun.toFixed(1)} s`);
-    if (state.shield > 0) effects.push(`🧀 ${Math.ceil(state.shield)} s`);
+    if (state.shield > 0) effects.push(`🛡️ ${Math.ceil(state.shield)} s`);
     if (state.espresso > 0) effects.push(`☕ ${Math.ceil(state.espresso)} s`);
     if (state.invulnerable > 0) effects.push(`✨ geschützt ${Math.ceil(state.invulnerable)} s`);
     const effectText = effects.join(' · ');
@@ -318,7 +350,8 @@ export class Hud {
         ['C', 'schleichen an/aus'],
         ['F / Mausklick', 'Schlag: halten & loslassen'],
         ['↑ ↓ / 1–5', 'Schlagwinkel'],
-        ['V · X · Tab', 'Schläger · Item einsetzen · Item wechseln'],
+        ['V', 'Schläger (Nahkampf)'],
+        ['X · Tab · Z', 'Item: halten = zielen, loslassen = einsetzen · wechseln · wegwerfen'],
         ['R', 'zurück zum Checkpoint'],
         ['⌫ · Esc', 'Runde neu starten · zur Lobby'],
         ['B · N · M', 'Debug · Physik-Linien · Schatten'],

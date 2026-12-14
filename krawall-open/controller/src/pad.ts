@@ -2,9 +2,10 @@
 // rechts die Aktions-Buttons bzw. im Schlag-Modus Winkel, Power-Leiste und Schlag-Button.
 // Der Joystick-Zustand geht mit 30 Hz raus, Buttons sofort als Ereignis.
 
-import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS_BY_ID, PLAYER_COLORS } from '@krawall/shared';
+import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS } from '@krawall/shared';
 import type {
   ButtonId,
+  ItemDef,
   ControllerMode,
   DisplayToController,
   LobbyState,
@@ -20,8 +21,17 @@ import { Joystick } from './joystick';
 import { Minimap } from './minimap';
 import { renderRanking } from './ranking';
 
-/** So lange muss ein Item-Slot gedrückt bleiben, damit das Item weggeworfen wird (ms). */
-const DROP_HOLD_MS = 650;
+/** Ab so langem Halten (ms) oder so viel Bewegung (px) wird aus dem Tipp auf eine Item-Karte ein Zielen. */
+const ITEM_HOLD_MS = 180;
+const ITEM_MOVE_PX = 12;
+/** So weit nach oben ziehen wirft das Item weg, so weit nach unten bricht ab (px). */
+const ITEM_DROP_PX = 55;
+const ITEM_CANCEL_PX = 45;
+/** Wie lange die Erklär-Karte nach dem Einsammeln steht (ms): beim ersten Mal länger. */
+const PICKUP_CARD_MS = 3200;
+const PICKUP_CARD_NEW_MS = 5500;
+/** Welche Items dieses Handy schon kennt (localStorage). */
+const KNOWN_ITEMS_KEY = 'krawall.knownItems';
 
 /** Zieldrehung in rad pro Pixel Wischen: zügig beim Laufen, fein im Schlag-Modus. */
 const AIM_SENSITIVITY = 0.008;
@@ -67,12 +77,20 @@ export class Pad {
   private readonly angleNodes: HTMLElement[] = [];
   private readonly sneakButton: HTMLButtonElement;
   private readonly slotButtons: HTMLButtonElement[] = [];
-  private readonly itemName: HTMLElement;
   private readonly lockAlert: HTMLElement;
-  /** Gewählter Item-Slot; gehört dem Display, kurz nach eigenem Tippen gilt die eigene Wahl. */
-  private slot = 0;
-  private slotTouchedAt = 0;
+  /** Beim Halten einer Item-Karte: was das Item tut, wen es trifft, wie man es einsetzt oder wegwirft. */
+  private readonly itemDetail: HTMLElement;
+  private readonly detailHead: HTMLElement;
+  private readonly detailText: HTMLElement;
+  private readonly detailTarget: HTMLElement;
+  private readonly detailGesture: HTMLElement;
+  /** Erklär-Karte nach dem Einsammeln. */
+  private readonly pickupCard: HTMLElement;
+  private pickupTimer = 0;
+  /** Gehaltene Item-Karte: Slot und was beim Loslassen passiert. */
+  private holding: { slot: number; action: 'use' | 'drop' | 'cancel'; aiming: boolean } | null = null;
   private lastItems = '';
+  private readonly knownItems: Set<string>;
 
   private you: MsgYou | null = null;
   private mode: ControllerMode = 'run';
@@ -135,17 +153,21 @@ export class Pad {
     const canvas = el('canvas', 'map', aimZone);
     this.minimap = new Minimap(canvas);
     this.hint = el('div', 'zone-hint', aimZone, '↔ Wischen = umsehen');
-    // Item-Slots: tippen wählt, lange drücken wirft weg; der Item-Knopf setzt das gewählte ein.
-    this.itemName = el('div', 'item-name', aimZone);
+    // Item-Karten: Tippen setzt ein, Halten zielt (Vorschau auf dem Display), nach oben ziehen wirft weg.
     const slots = el('div', 'slots', aimZone);
     for (let i = 0; i < BALANCING.items.slots; i++) this.slotButtons.push(this.bindSlot(el('button', 'slot', slots), i));
+    this.itemDetail = el('div', 'item-detail', aimZone);
+    this.detailHead = el('div', 'detail-head', this.itemDetail);
+    this.detailText = el('div', 'detail-text', this.itemDetail);
+    this.detailTarget = el('div', 'detail-target', this.itemDetail);
+    this.detailGesture = el('div', 'detail-gesture', this.itemDetail);
     this.bindAim(aimZone);
+    this.knownItems = new Set(readKnownItems());
 
     // ── Rechts: Aktionen (Laufen) ──
     const run = el('section', 'zone actions run', this.root);
     this.bindAim(run);
     this.sneakButton = this.button(run, 'btn sneak', 'Schleichen', () => this.toggleSneak());
-    this.button(run, 'btn item', 'Item', () => this.useItem());
     this.button(run, 'btn club', 'Schläger', () => this.press('club'));
     this.button(run, 'btn dive', 'Hecht', () => this.press('dive'));
     this.button(run, 'btn jump', 'Sprung', () => this.press('jump'));
@@ -168,7 +190,6 @@ export class Pad {
     this.powerLabel = el('div', 'label', power);
     const row = el('div', 'shot-row', shot);
     const side = el('div', 'shot-side', row);
-    this.button(side, 'btn mini', 'Item', () => this.useItem());
     this.button(side, 'btn mini', 'Schläger', () => this.press('club'));
     this.button(side, 'btn mini', 'Sprung', () => this.press('jump'));
     this.button(side, 'btn mini', 'Hecht', () => this.press('dive'));
@@ -191,6 +212,7 @@ export class Pad {
     this.lockAlert = el('div', 'lock-alert', this.root, '⚠ Suchdackel im Anflug – Hecht!');
     this.count = el('div', 'count', this.root);
     this.toast = el('div', 'toast', this.root);
+    this.pickupCard = el('div', 'pickup-card', this.root);
 
     // ── Menü: Raum verlassen, als VIP die Runde beenden ──
     this.menu = el('div', 'menu', this.root);
@@ -241,54 +263,155 @@ export class Pad {
     this.conn.send({ t: 'btn', b: 'sneak', d: on ? 1 : 0 });
   }
 
-  /** Gewähltes Item einsetzen. */
-  private useItem(): void {
-    this.conn.send({ t: 'item', a: 'use', slot: this.slot });
-  }
-
-  /** Item-Slot: kurzer Tipp wählt, langes Drücken wirft das Item weg. */
+  /**
+   * Item-Karte: kurz tippen = sofort einsetzen. Halten = zielen: Das Display zeigt Reichweite und Ziel, seitlich
+   * ziehen dreht die Zielrichtung, loslassen setzt ein. Nach oben ziehen und loslassen wirft das Item weg,
+   * nach unten ziehen bricht ab.
+   */
   private bindSlot(button: HTMLButtonElement, index: number): HTMLButtonElement {
+    let pointer: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
     let timer = 0;
-    let dropped = false;
-    const clear = () => {
-      window.clearTimeout(timer);
-      button.classList.remove('holding');
+    const startAiming = () => {
+      const hold = this.holding;
+      if (!hold || hold.aiming) return;
+      hold.aiming = true;
+      this.conn.send({ t: 'item', a: 'aim', slot: index });
+      this.paintHolding();
     };
     button.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      dropped = false;
-      button.classList.add('holding');
-      timer = window.setTimeout(() => {
-        dropped = true;
-        button.classList.remove('holding');
-        this.conn.send({ t: 'item', a: 'drop', slot: index });
-      }, DROP_HOLD_MS);
+      if (pointer !== null || this.holding || !this.you?.items[index]) return;
+      pointer = e.pointerId;
+      button.setPointerCapture(e.pointerId);
+      startX = lastX = e.clientX;
+      startY = e.clientY;
+      this.holding = { slot: index, action: 'use', aiming: false };
+      timer = window.setTimeout(startAiming, ITEM_HOLD_MS);
+      this.paintHolding();
     });
-    button.addEventListener('pointerup', () => {
-      clear();
-      if (dropped) return;
-      this.slot = index;
-      this.slotTouchedAt = performance.now();
-      this.conn.send({ t: 'item', a: 'select', slot: index });
-      this.paintSlots();
+    button.addEventListener('pointermove', (e) => {
+      const hold = this.holding;
+      if (e.pointerId !== pointer || !hold) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!hold.aiming && Math.hypot(dx, dy) > ITEM_MOVE_PX) startAiming();
+      // Seitlich ziehen zielt – wie das Wischen auf der Minikarte.
+      if (hold.aiming) this.aim -= (e.clientX - lastX) * (this.mode === 'shot' ? AIM_SENSITIVITY_SHOT : AIM_SENSITIVITY);
+      lastX = e.clientX;
+      const action = dy < -ITEM_DROP_PX ? 'drop' : dy > ITEM_CANCEL_PX ? 'cancel' : 'use';
+      if (action !== hold.action) {
+        hold.action = action;
+        if (action !== 'use') buzz('pickup');
+        this.paintHolding();
+      }
     });
-    button.addEventListener('pointercancel', clear);
-    button.addEventListener('pointerleave', clear);
+    const finish = (e: PointerEvent, cancelled: boolean) => {
+      if (e.pointerId !== pointer) return;
+      pointer = null;
+      window.clearTimeout(timer);
+      const hold = this.holding;
+      this.holding = null;
+      if (hold) {
+        const action = cancelled ? 'cancel' : hold.action;
+        if (action !== 'cancel' || hold.aiming) this.conn.send({ t: 'item', a: action, slot: index });
+      }
+      this.paintHolding();
+    };
+    button.addEventListener('pointerup', (e) => finish(e, false));
+    button.addEventListener('pointercancel', (e) => finish(e, true));
     return button;
   }
 
-  /** Slots neu zeichnen: Icons, Auswahl und der Name des gewählten Items. */
+  /** Item-Karten neu zeichnen: Icon, Kurzbeschreibung, Ladungen, Farbe der Kategorie. */
   private paintSlots(): void {
     const items = this.you?.items ?? [];
+    const charges = this.you?.charges ?? [];
     this.slotButtons.forEach((button, i) => {
       const item = items[i] ? ITEMS_BY_ID.get(items[i] as string) : undefined;
-      button.textContent = item ? item.icon : '';
+      button.textContent = '';
+      if (item) {
+        el('span', 'slot-icon', button, item.icon);
+        el('span', 'slot-label', button, item.short);
+        if ((charges[i] ?? 1) > 1) el('span', 'slot-count', button, `×${charges[i]}`);
+        button.style.setProperty('--cat', ITEM_CATEGORIES[item.category].hex);
+      } else {
+        el('span', 'slot-label', button, 'leer');
+      }
       button.classList.toggle('filled', item !== undefined);
-      button.classList.toggle('active', i === this.slot && item !== undefined);
     });
-    const selected = items[this.slot] ? ITEMS_BY_ID.get(items[this.slot] as string) : undefined;
-    this.itemName.textContent = selected ? selected.name : '';
+    this.paintHolding();
+  }
+
+  /** Zustand der gehaltenen Karte und das Detail-Panel darüber. */
+  private paintHolding(): void {
+    const hold = this.holding;
+    const id = hold ? this.you?.items[hold.slot] : null;
+    const item = id ? ITEMS_BY_ID.get(id) : undefined;
+    this.slotButtons.forEach((button, i) => {
+      const mine = hold !== null && hold.slot === i;
+      button.classList.toggle('holding', mine);
+      button.classList.toggle('dropping', mine && hold.action === 'drop');
+      button.classList.toggle('cancelling', mine && hold.action === 'cancel');
+    });
+    this.root.classList.toggle('item-held', hold !== null);
+    const show = hold !== null && item !== undefined && hold.aiming;
+    this.itemDetail.classList.toggle('show', show);
+    if (!show || !hold || !item) return;
+    this.itemDetail.style.setProperty('--cat', ITEM_CATEGORIES[item.category].hex);
+    this.detailHead.textContent = '';
+    el('span', 'detail-icon', this.detailHead, item.icon);
+    el('b', '', this.detailHead, item.name);
+    el('span', 'detail-cat', this.detailHead, ITEM_CATEGORIES[item.category].label);
+    this.detailText.textContent = item.description;
+    this.detailTarget.textContent = this.targetLine(item);
+    this.detailTarget.classList.toggle('hit', (this.you?.aimTargets.length ?? 0) > 0);
+    this.detailGesture.textContent =
+      hold.action === 'drop'
+        ? '🗑 Loslassen = wegwerfen'
+        : hold.action === 'cancel'
+          ? '✕ Loslassen = abbrechen'
+          : item.use === 'aim'
+            ? 'Loslassen = einsetzen · ↔ zielen · ⬆ wegwerfen'
+            : 'Loslassen = einsetzen · ⬆ wegwerfen · ⬇ abbrechen';
+    this.itemDetail.dataset.action = hold.action;
+  }
+
+  /** Wen das gehaltene Item treffen würde – kommt vom Display. */
+  private targetLine(item: ItemDef): string {
+    const targets = this.you?.aimTargets ?? [];
+    if (item.use === 'self') return `✨ ${ITEM_USE_HINTS.self}`;
+    if (item.use === 'map' || item.use === 'place' || item.id === 'flummitreter') return `➜ ${ITEM_USE_HINTS[item.use]}`;
+    if (targets.length > 0) return `🎯 Trifft: ${targets.join(', ')}`;
+    return item.use === 'auto' ? '🎯 Kein Gegner in Reichweite' : '🎯 Niemand im Visier – mit ↔ zielen';
+  }
+
+  /** Neues Item eingesammelt: Karte mit Icon, Name, Wirkung und Bedienung. */
+  private showPickup(item: ItemDef): void {
+    const fresh = !this.knownItems.has(item.id);
+    if (fresh) {
+      this.knownItems.add(item.id);
+      saveKnownItems(this.knownItems);
+    }
+    const card = this.pickupCard;
+    card.textContent = '';
+    card.style.setProperty('--cat', ITEM_CATEGORIES[item.category].hex);
+    el('div', 'pickup-icon', card, item.icon);
+    const body = el('div', 'pickup-body', card);
+    const head = el('div', 'pickup-head', body);
+    el('b', '', head, item.name);
+    el('span', 'detail-cat', head, `${ITEM_CATEGORIES[item.category].label} · ${ITEM_TIER_LABELS[item.tier]}`);
+    if (fresh) el('span', 'pickup-new', head, 'Neu!');
+    el('div', 'pickup-text', body, item.description);
+    el('div', 'pickup-how', body, item.use === 'aim' ? 'Karte antippen = einsetzen · halten = zielen' : 'Karte antippen = einsetzen');
+    card.classList.remove('show');
+    void card.offsetWidth;
+    card.classList.add('show');
+    window.clearTimeout(this.pickupTimer);
+    this.pickupTimer = window.setTimeout(() => card.classList.remove('show'), fresh ? PICKUP_CARD_NEW_MS : PICKUP_CARD_MS);
   }
 
   /** Wischen auf freier Fläche dreht Kamera und Zielrichtung. */
@@ -296,7 +419,7 @@ export class Pad {
     let pointer: number | null = null;
     let lastX = 0;
     zone.addEventListener('pointerdown', (e) => {
-      if (pointer !== null || (e.target as HTMLElement).closest('button, .angles')) return;
+      if (pointer !== null || (e.target as HTMLElement).closest('button, .angles, .slots')) return;
       pointer = e.pointerId;
       lastX = e.clientX;
       zone.setPointerCapture(e.pointerId);
@@ -379,7 +502,15 @@ export class Pad {
     switch (msg.t) {
       case 'you': {
         const rankChanged = this.you?.rank !== msg.rank;
+        const before = this.you?.items;
         this.you = msg;
+        // Neu eingesammelt? Dann erklären, was es tut (nur echte Neuzugänge, nicht nach einem Reconnect).
+        if (before) {
+          msg.items.forEach((id, i) => {
+            const item = id && id !== before[i] ? ITEMS_BY_ID.get(id) : undefined;
+            if (item) this.showPickup(item);
+          });
+        }
         if (msg.mode !== this.mode) this.setMode(msg.mode);
         else if (msg.mode === 'spectate' && rankChanged) this.updateVeil();
         // Die Winkelstufe gehört dem Display; kurz nach eigenem Tippen aber nicht zurückspringen.
@@ -387,13 +518,11 @@ export class Pad {
           this.angleIndex = msg.angle;
           this.highlightAngle();
         }
-        // Items: Der gewählte Slot gehört dem Display; kurz nach eigenem Tippen aber nicht zurückspringen.
-        if (performance.now() - this.slotTouchedAt > 400) this.slot = msg.slot;
-        const items = `${msg.items.join('|')}#${this.slot}`;
+        const items = `${msg.items.join('|')}#${msg.charges.join('|')}`;
         if (items !== this.lastItems) {
           this.lastItems = items;
           this.paintSlots();
-        }
+        } else if (this.holding) this.paintHolding();
         this.lockAlert.classList.toggle('show', msg.lock);
         this.root.classList.toggle('locked', msg.lock);
         if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💫 Getroffen! ${msg.stun.toFixed(1)} s`;
@@ -494,6 +623,12 @@ export class Pad {
 
   private setMode(mode: ControllerMode): void {
     this.mode = mode;
+    // Gestunnt, eingelocht, Reset: Eine gehaltene Item-Karte gilt als abgebrochen.
+    if (mode !== 'run' && mode !== 'shot' && this.holding) {
+      if (this.holding.aiming) this.conn.send({ t: 'item', a: 'cancel', slot: this.holding.slot });
+      this.holding = null;
+      this.paintHolding();
+    }
     this.root.dataset.mode = mode;
     // Ansicht wechselt: Ein noch gehaltener Schlag-Button gilt als losgelassen.
     if (mode !== 'shot') this.setShotHeld(false);
@@ -604,5 +739,22 @@ export class Pad {
     }
     this.powerFill.style.setProperty('--p', `${(charge / s.overchargeMax) * 100}%`);
     this.powerLabel.textContent = charge > 0 ? `${Math.round(charge * 100)} %` : '';
+  }
+}
+
+function readKnownItems(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(KNOWN_ITEMS_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveKnownItems(ids: Set<string>): void {
+  try {
+    localStorage.setItem(KNOWN_ITEMS_KEY, JSON.stringify([...ids]));
+  } catch {
+    // privater Modus: dann eben jedes Mal die lange Erklärung
   }
 }

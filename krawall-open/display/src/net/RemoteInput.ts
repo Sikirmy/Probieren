@@ -1,4 +1,4 @@
-// Eingabe eines Handys: sammelt die Nachrichten `in`, `btn` und `angle` und liefert pro
+// Eingabe eines Handys: sammelt die Nachrichten `in`, `btn`, `angle` und `item` und liefert pro
 // Simulationsschritt denselben PlayerIntent wie die Tastatur.
 
 import { HELD, clamp } from '@krawall/shared';
@@ -31,6 +31,8 @@ export class RemoteInput {
   private dropQueued = false;
   /** Zuletzt am Handy gewählter Item-Slot; -1 = noch keiner (das Display wählt selbst). */
   private itemSlot = -1;
+  /** Item-Karte wird gehalten: Vorschau zeigen. */
+  private aimItem = false;
   private lastStateAt = 0;
   angleIndex: number;
 
@@ -73,9 +75,10 @@ export class RemoteInput {
         break;
       }
       case 'item': {
-        // Slot antippen wählt, der Item-Button setzt ein, langes Drücken wirft weg.
+        // Item-Karte: Tippen setzt ein, Halten zeigt die Vorschau, nach oben ziehen wirft weg.
         if (!finite(msg.slot) || msg.slot < 0 || msg.slot >= this.itemSlots) return;
         this.itemSlot = Math.floor(msg.slot);
+        this.aimItem = msg.a === 'aim';
         if (msg.a === 'use') this.useQueued = true;
         else if (msg.a === 'drop') this.dropQueued = true;
         break;
@@ -98,6 +101,7 @@ export class RemoteInput {
     this.jumpQueued = this.diveQueued = false;
     this.meleeQueued = this.useQueued = this.dropQueued = false;
     this.itemSlot = -1;
+    this.aimItem = false;
   }
 
   /** Intent für einen Simulationsschritt. Flanken (Sprung, Hechtsprung) werden dabei verbraucht. */
@@ -128,6 +132,8 @@ export class RemoteInput {
       dropItem: this.dropQueued,
       itemSlot: this.itemSlot,
       cycleItem: false,
+      // Hängt das Handy, verschwindet auch die Vorschau.
+      aimItem: this.aimItem && !stale,
     };
     // Die Slot-Wahl gilt einmal: Danach darf das Display selbst weiterschalten (z. B. wenn ein Slot leer wird).
     this.itemSlot = -1;

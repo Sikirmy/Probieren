@@ -342,62 +342,281 @@ button {
   opacity: 0.75;
 }
 
-/* Item-Slots unten über der Minikarte */
+/* Item-Karten unten über der Minikarte: Icon, was es tut, Ladungen, Farbe der Kategorie.
+   Tippen = einsetzen · halten = zielen · nach oben ziehen = wegwerfen · nach unten = abbrechen. */
 
 .slots {
   position: absolute;
   left: 50%;
-  bottom: 24px;
+  bottom: 22px;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  z-index: 3;
 }
 
 .slot {
-  width: 50px;
-  height: 50px;
+  --cat: #fff;
+  position: relative;
+  width: 76px;
+  height: 72px;
   box-sizing: border-box;
-  border-radius: 12px;
-  border: 3px dashed rgba(255, 255, 255, 0.4);
-  background: rgba(20, 32, 43, 0.45);
+  border-radius: 14px;
+  border: 3px dashed rgba(255, 255, 255, 0.35);
+  background: rgba(20, 32, 43, 0.4);
   color: #fff;
-  font-size: 27px;
-  line-height: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   touch-action: none;
+  transition: transform 0.12s, background-color 0.12s;
+}
+
+.slot .slot-label {
+  max-width: 100%;
+  padding: 0 3px;
+  box-sizing: border-box;
+  font-size: 10px;
+  line-height: 1.1;
+  font-weight: 800;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: break-word;
+}
+
+.slot:not(.filled) .slot-label {
+  opacity: 0.5;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.slot .slot-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.slot .slot-count {
+  position: absolute;
+  right: -6px;
+  top: -7px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
 }
 
 .slot.filled {
   border-style: solid;
-  border-color: rgba(255, 255, 255, 0.9);
-  background: rgba(20, 32, 43, 0.82);
+  border-color: var(--cat);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 40%, var(--ink)), color-mix(in srgb, var(--cat) 12%, var(--ink)));
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
 }
 
-.slot.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 213, 59, 0.5);
+/* Gehalten: Karte hebt sich, nach oben gezogen wird sie zum Mülleimer, nach unten grau. */
+.slot.holding {
+  transform: translateY(-8px) scale(1.1);
+  box-shadow: 0 0 0 3px #fff, 0 0 18px 4px var(--cat);
 }
 
-/* Lange drücken = wegwerfen: Der Slot füllt sich rot. */
-.slot.filled.holding {
-  background: linear-gradient(0deg, #d8303c, #d8303c) no-repeat bottom / 100% 0%, rgba(20, 32, 43, 0.82);
-  animation: slot-hold 0.65s linear forwards;
+.slot.dropping {
+  --cat: #d8303c;
+  transform: translateY(-20px) scale(0.95) rotate(-6deg);
 }
 
-@keyframes slot-hold {
-  to {
-    background-size: 100% 100%, auto;
+.slot.dropping::after,
+.slot.cancelling::after {
+  content: '🗑';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: rgba(216, 48, 60, 0.85);
+  font-size: 30px;
+}
+
+.slot.cancelling {
+  transform: translateY(6px) scale(0.92);
+  opacity: 0.75;
+}
+
+.slot.cancelling::after {
+  content: '✕';
+  background: rgba(60, 60, 60, 0.85);
+}
+
+/* Während eine Karte gehalten wird, treten die anderen zurück. */
+.pad.item-held .slot:not(.holding) {
+  opacity: 0.45;
+}
+
+/* Detail-Panel über den Karten, solange eine gehalten wird. */
+.item-detail {
+  --cat: #fff;
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 104px;
+  display: none;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--cat);
+  background: rgba(20, 32, 43, 0.94);
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.25;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.item-detail.show {
+  display: block;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.detail-icon {
+  font-size: 20px;
+}
+
+.detail-cat {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--cat);
+  color: var(--ink);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.detail-text {
+  margin-top: 4px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.detail-target {
+  margin-top: 5px;
+  font-size: 13px;
+  color: #ffd2d4;
+}
+
+.detail-target.hit {
+  color: #ff5a5f;
+}
+
+.detail-gesture {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.item-detail[data-action='drop'] {
+  border-color: #d8303c;
+}
+
+.item-detail[data-action='drop'] .detail-gesture {
+  color: #ff5a5f;
+  font-size: 14px;
+}
+
+/* Erklär-Karte nach dem Einsammeln, oben in der Mitte. */
+.pickup-card {
+  --cat: #fff;
+  position: absolute;
+  left: 50%;
+  top: 42px;
+  width: min(430px, 70%);
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 3px solid var(--cat);
+  background: rgba(20, 32, 43, 0.95);
+  text-align: left;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transform: translate(-50%, -12px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.pickup-card.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  animation: pickup-pop 0.35s ease-out;
+}
+
+/* Wer gerade eine Karte hält, braucht das Detail-Panel – die Erklär-Karte tritt zurück. */
+.pad.item-held .pickup-card {
+  opacity: 0;
+}
+
+@keyframes pickup-pop {
+  from {
+    transform: translate(-50%, 0) scale(1.15);
   }
 }
 
-.item-name {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 78px;
-  text-align: center;
+.pickup-icon {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  background: color-mix(in srgb, var(--cat) 35%, var(--ink));
+}
+
+.pickup-body {
+  min-width: 0;
+}
+
+.pickup-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+}
+
+.pickup-new {
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.pickup-text {
+  margin-top: 2px;
   font-size: 12px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-  pointer-events: none;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.pickup-how {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--accent);
 }
 
 /* Lock-on: Warnung und blinkender roter Rand */
@@ -493,14 +712,6 @@ button {
   font-size: 13px;
 }
 
-.run .item {
-  right: 30px;
-  bottom: 196px;
-  width: 78px;
-  height: 78px;
-  font-size: 15px;
-  background: var(--accent);
-}
 
 .run .sneak {
   right: 40px;

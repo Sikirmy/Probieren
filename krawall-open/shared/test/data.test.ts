@@ -31,6 +31,12 @@ describe('Items', () => {
     expect(new Set(ITEMS.map((i) => i.id)).size).toBe(17);
     for (const item of ITEMS) {
       expect(['common', 'rare', 'epic']).toContain(item.tier);
+      expect(['angriff', 'schutz', 'bewegung', 'schlag'], item.id).toContain(item.category);
+      expect(['self', 'aim', 'auto', 'map', 'place'], item.id).toContain(item.use);
+      // Die Kurzbeschreibung muss auf eine Item-Karte passen.
+      expect(item.short.length, item.id).toBeGreaterThan(2);
+      expect(item.short.length, item.id).toBeLessThanOrEqual(18);
+      expect(item.targeted, item.id).toBe(item.use === 'map');
       expect(Object.keys(item.params).length, item.id).toBeGreaterThan(0);
       for (const value of Object.values(item.params)) expect(typeof value).toBe('number');
     }

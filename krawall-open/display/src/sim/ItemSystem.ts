@@ -32,6 +32,25 @@ export interface Rocket {
 
 type Handler = (system: ItemSystem, player: PlayerSim, params: Record<string, number>) => boolean;
 
+/**
+ * Was das gewählte Item gerade bewirken würde – für die Vorschau, solange die Item-Taste/-Karte gehalten wird.
+ * line = Schuss bis `reach` · cone = Kegel · lock = sucht das Ziel selbst (Reichweite `range`)
+ * jump = Landepunkt nach `range` m · self = wirkt auf einen selbst.
+ */
+export interface ItemPreview {
+  itemId: string;
+  shape: 'line' | 'cone' | 'lock' | 'jump' | 'self';
+  range: number;
+  /** Öffnungswinkel des Kegels in Grad (nur cone). */
+  coneDeg: number;
+  /** Wie weit Schuss oder Strahl tatsächlich kommen (Deckung), sonst = range. */
+  reach: number;
+  /** Zielrichtung (rad). */
+  yaw: number;
+  /** Wen es treffen würde. */
+  targets: PlayerId[];
+}
+
 /** Höhe über den Füssen, auf der Items wirken (Brust). */
 const CHEST = 1.1;
 const TIERS: ItemTier[] = ['common', 'rare', 'epic'];
@@ -145,6 +164,83 @@ export class ItemSystem {
     }
     this.sim.emit({ type: 'itemUse', playerId: player.id, itemId: item.id, pos: { ...player.pos } });
     return true;
+  }
+
+  // ───────────────────────── Vorschau ─────────────────────────
+
+  /** Vorschau für das gewählte Item des Spielers oder null (Slot leer). */
+  preview(player: PlayerSim): ItemPreview | null {
+    const slot = player.items[player.selected];
+    const def = slot ? ITEMS_BY_ID.get(slot.id) : undefined;
+    if (!def) return null;
+    const params = def.params;
+    const base = { itemId: def.id, range: 0, coneDeg: 0, reach: 0, yaw: player.aimYaw, targets: [] as PlayerId[] };
+    switch (def.id) {
+      case 'korkenknaller': {
+        const shot = this.aimShot(player, params);
+        return { ...base, shape: 'line', range: params.range, reach: shot.reach, targets: shot.target && !shot.blocked ? [shot.target.id] : [] };
+      }
+      case 'troeoete':
+        return { ...base, shape: 'cone', range: params.range, reach: params.range, coneDeg: params.coneDeg, targets: this.inCone(player, params.range, params.coneDeg).map((p) => p.id) };
+      case 'suchdackel': {
+        const target = this.nearestOpponent(player, params.lockRange);
+        return { ...base, shape: 'lock', range: params.lockRange, reach: params.lockRange, targets: target ? [target.id] : [] };
+      }
+      case 'flummitreter':
+        return { ...base, shape: 'jump', range: params.distance, reach: params.distance };
+      default:
+        if (def.use === 'self') return { ...base, shape: 'self' };
+        // Noch nicht umgesetzte Items: Reichweite in Blickrichtung, soweit bekannt.
+        if (params.coneDeg) return { ...base, shape: 'cone', range: params.range ?? 10, reach: params.range ?? 10, coneDeg: params.coneDeg };
+        return { ...base, shape: 'line', range: params.range ?? 10, reach: params.range ?? 10 };
+    }
+  }
+
+  /** Alle treffbaren Gegner im Kegel vor dem Spieler. */
+  inCone(player: PlayerSim, range: number, coneDeg: number): PlayerSim[] {
+    const half = (coneDeg * DEG2RAD) / 2;
+    return this.sim.players.filter((other) => {
+      if (other === player || !other.targetable) return false;
+      const dx = other.pos.x - player.pos.x;
+      const dz = other.pos.z - player.pos.z;
+      if (Math.hypot(dx, dz) > range) return false;
+      return Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz))) <= half;
+    });
+  }
+
+  /**
+   * Schuss in Blickrichtung mit Zielhilfe: der Gegner mit der kleinsten Abweichung im Hilfskegel.
+   * Liefert Richtung, Reichweite bis zur ersten Deckung und ob die Deckung den Treffer verhindert.
+   */
+  aimShot(player: PlayerSim, params: Record<string, number>): { from: Vec3; dir: Vec3; reach: number; target: PlayerSim | null; blocked: boolean } {
+    const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
+    let target: PlayerSim | null = null;
+    let bestAngle = params.assistDeg * DEG2RAD;
+    for (const other of this.sim.players) {
+      if (other === player || !other.targetable) continue;
+      const dx = other.pos.x - player.pos.x;
+      const dz = other.pos.z - player.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > params.range || dist < 0.1) continue;
+      const angle = Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz)));
+      if (angle <= bestAngle) {
+        bestAngle = angle;
+        target = other;
+      }
+    }
+    let dir = { x: Math.sin(player.aimYaw), y: 0, z: Math.cos(player.aimYaw) };
+    let reach = params.range;
+    if (target) {
+      const dx = target.pos.x - from.x;
+      const dy = target.pos.y + CHEST - from.y;
+      const dz = target.pos.z - from.z;
+      reach = Math.hypot(dx, dy, dz);
+      dir = { x: dx / reach, y: dy / reach, z: dz / reach };
+    }
+    // Deckung zählt: Hinter Bäumen, Felsen und Hügeln ist man sicher.
+    const blockedAt = this.sim.rayStatic(from, dir, reach);
+    if (blockedAt !== null) reach = blockedAt;
+    return { from, dir, reach, target, blocked: blockedAt !== null };
   }
 
   // ───────────────────────── Suchdackel ─────────────────────────
@@ -299,38 +395,9 @@ const HANDLERS: Record<string, Handler | undefined> = {
   /** Korkenknaller: ein Schuss, trifft sofort. Zielhilfe: der Gegner mit der kleinsten Abweichung im Kegel. */
   korkenknaller(system, player, params) {
     const sim = system.sim;
-    const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
-    const sin = Math.sin(player.aimYaw);
-    const cos = Math.cos(player.aimYaw);
-    let target: PlayerSim | null = null;
-    let bestAngle = params.assistDeg * DEG2RAD;
-    for (const other of sim.players) {
-      if (other === player || !other.targetable) continue;
-      const dx = other.pos.x - player.pos.x;
-      const dz = other.pos.z - player.pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > params.range || dist < 0.1) continue;
-      const angle = Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz)));
-      if (angle <= bestAngle) {
-        bestAngle = angle;
-        target = other;
-      }
-    }
-    let dir = { x: sin, y: 0, z: cos };
-    let reach = params.range;
-    if (target) {
-      const dx = target.pos.x - from.x;
-      const dy = target.pos.y + CHEST - from.y;
-      const dz = target.pos.z - from.z;
-      reach = Math.hypot(dx, dy, dz);
-      dir = { x: dx / reach, y: dy / reach, z: dz / reach };
-    }
-    // Deckung zählt: Hinter Bäumen, Felsen und Hügeln ist man sicher.
-    const blocked = sim.rayStatic(from, dir, reach);
+    const { from, dir, reach, target, blocked } = system.aimShot(player, params);
     let hit = false;
-    if (blocked !== null) {
-      reach = blocked;
-    } else if (target) {
+    if (target && !blocked) {
       const result = sim.hitPlayer(target, {
         by: player.id,
         cause: 'korkenknaller',
@@ -355,14 +422,8 @@ const HANDLERS: Record<string, Handler | undefined> = {
   /** Tröööte: Wer im Kegel gerade auflädt, verzieht seinen Schlag. */
   troeoete(system, player, params) {
     const sim = system.sim;
-    const half = (params.coneDeg * DEG2RAD) / 2;
     const victims: PlayerId[] = [];
-    for (const other of sim.players) {
-      if (other === player || !other.targetable) continue;
-      const dx = other.pos.x - player.pos.x;
-      const dz = other.pos.z - player.pos.z;
-      if (Math.hypot(dx, dz) > params.range) continue;
-      if (Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz))) > half) continue;
+    for (const other of system.inCone(player, params.range, params.coneDeg)) {
       if (other.shieldLeft > 0) continue; // unter der Käseglocke hört man nichts
       const yawError = (sim.rng() * 2 - 1) * params.errorYawDeg * DEG2RAD;
       const powerMul = 1 + (sim.rng() * 2 - 1) * params.errorPower;

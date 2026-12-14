@@ -21,7 +21,7 @@ folgen in Meilenstein 6.
 
 | Nahkampf | Items am Handy |
 |---|---|
-| ![Zwei Kacheln: links der Angreifer mit „Knockout! +5“, rechts das Opfer mit Sternen über dem Kopf, oben links der Killfeed](docs/bild-kampf.png) | ![Handy in der Lauf-Ansicht: drei Item-Slots über der Minikarte, rechts die Knöpfe Item, Schläger, Schleichen, Hecht und Sprung](docs/bild-handy-items.png) |
+| ![Zwei Kacheln: links der Angreifer mit „Knockout! +5“, rechts das Opfer mit Sternen über dem Kopf, oben links der Killfeed](docs/bild-kampf.png) | ![Handy: eine Item-Karte wird gehalten, darüber erklärt ein Panel den Suchdackel und nennt das Ziel Lena; rechts die Knöpfe Schläger, Schleichen, Hecht und Sprung](docs/bild-handy-items.png) |
 
 Architektur, Datenmodelle und alle Nachrichtentypen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
@@ -119,14 +119,36 @@ An 6 bis 12 festen Stellen pro Loch liegen gelbe **Item-Koffer**. Wer darüberl�
 Item; der Koffer kommt nach 20 Sekunden wieder. Jeder trägt bis zu **drei Items**. Wer weiter vom Loch
 entfernt ist als die anderen, bekommt eher seltene Items.
 
-| Item | Was es tut | Seltenheit |
-|---|---|---|
-| 🌭 Suchdackel | Zielsuchende Rakete auf den nächsten Gegner in 60 m, 2,5 s Stun. Das Ziel wird gewarnt und kann mit einem Hechtsprung ausweichen. Bäume und Felsen geben Deckung. | selten |
-| 🥾 Flummi-Treter | Ein Riesensprung in Zielrichtung: rund 25 m weit und 8 m hoch. | häufig |
-| 🍾 Korkenknaller | Ein Schuss, trifft sofort auf bis zu 40 m, 1,5 s Stun. Mit Zielhilfe; hinter Deckung ist man sicher. | häufig |
-| 🧀 Käseglocke | 6 Sekunden lang prallt jeder Treffer ab. | selten |
-| 📯 Tröööte | Erschreckt alle im Kegel davor (15 m): Wer gerade auflädt, schlägt sofort – mit verzogener Richtung und Kraft. | häufig |
-| ☕ Doppelter Espresso | 10 Sekunden lang 40 % schneller. Ein Treffer beendet den Rausch. | häufig |
+Jedes Item erscheint als **Karte** – am Handy und in der Kachel auf dem grossen Bildschirm – mit Icon, einer
+Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = Angriff**, **blau = Schutz**,
+**grün = Bewegung**, **gelb = Golf**. Hat ein Item mehrere Ladungen, steht die Zahl in der Ecke (×3).
+
+| Item | Karte | Was es tut | Einsatz | Seltenheit |
+|---|---|---|---|---|
+| 🐕 Suchdackel | Zielsuch-Rakete | Fliegt zum nächsten Gegner in 60 m, 2,5 s Stun. Das Ziel wird gewarnt und kann mit einem Hechtsprung ausweichen. Bäume und Felsen geben Deckung. | sucht sich das Ziel selbst | selten |
+| 🥾 Flummi-Treter | Riesensprung 25 m | Ein Riesensprung in Blickrichtung: rund 25 m weit und 8 m hoch. | in Blickrichtung | häufig |
+| 🍾 Korkenknaller | Schuss · 40 m | Ein Schuss, trifft sofort auf bis zu 40 m, 1,5 s Stun. Mit Zielhilfe; hinter Deckung ist man sicher. | in Blickrichtung | häufig |
+| 🛡️ Käseglocke | Schild 6 s | 6 Sekunden lang prallt jeder Treffer ab. | wirkt sofort auf dich | selten |
+| 📯 Tröööte | Schreck-Hupe | Erschreckt alle im Kegel davor (15 m): Wer gerade auflädt, schlägt sofort – mit verzogener Richtung und Kraft. | in Blickrichtung | häufig |
+| ☕ Doppelter Espresso | Tempo +40 % | 10 Sekunden lang 40 % schneller. Ein Treffer beendet den Rausch. | wirkt sofort auf dich | häufig |
+
+**So setzt man Items ein (Handy):**
+
+- **Karte antippen** = Item sofort einsetzen. Es gibt keinen extra Item-Knopf und kein vorheriges Auswählen.
+- **Karte halten** = zielen. Auf dem grossen Bildschirm erscheint die Reichweite in der Farbe des Items (Linie
+  für Schüsse, Kegel für die Tröööte, Landepunkt für den Riesensprung, Ring für den Suchdackel), und unter jedem,
+  den es treffen würde, liegt ein rotes Fadenkreuz. Die Kachel und das Handy nennen das Ziel („🎯 Lena“).
+  **Seitlich ziehen** dreht dabei die Zielrichtung, **Loslassen** setzt ein.
+- **Nach oben ziehen** und loslassen wirft das Item weg (die Karte wird zum Mülleimer),
+  **nach unten ziehen** bricht ab.
+- Beim Halten erklärt ein Panel über den Karten, was das Item tut und welche Geste was bewirkt.
+- **Beim Einsammeln** erscheint oben eine Erklär-Karte mit Name, Kategorie, Seltenheit, Wirkung und Bedienung.
+  Ein Item, das das Handy noch nie gesehen hat, ist mit „Neu!“ markiert und bleibt länger stehen.
+- Wer anvisiert wird, sieht das Fadenkreuz auch in der eigenen Kachel – Zeit für einen Hechtsprung.
+
+| Einsammeln: Erklär-Karte am Handy | Zielen: Vorschau auf dem grossen Bildschirm |
+|---|---|
+| ![Handy nach dem Einsammeln: Karte mit Tröööte, Kategorie Angriff, „Neu!“, Wirkung und „Karte antippen = einsetzen · halten = zielen“; unten die Item-Karte „Schreck-Hupe“](docs/bild-item-einsammeln.png) | ![Zwei Kacheln: Simi hält den Suchdackel – links die Item-Karte leuchtet, unten „🎯 Lena“, eine rote Linie führt zu Lena; rechts sieht Lena den roten Ring um sich selbst](docs/bild-item-zielen.png) |
 
 Die übrigen elf Items (Maulwurfshügel, Himmelspost, Frostbeule und andere) stehen schon als Daten in
 [`shared/data/items.json`](shared/data/items.json) und kommen mit Meilenstein 6 ins Spiel.
@@ -175,8 +197,8 @@ sind, steht in `balancing.json` unter `bots`.
 |---|---|
 | Links: Joystick | laufen, relativ zur Kamera. Der Stick entsteht dort, wo der Daumen aufsetzt. |
 | Mitte: Minikarte | zeigt Golfer, Ball und Loch. **Wischen** dreht Kamera und Zielrichtung. |
-| Unter der Minikarte: drei Item-Slots | **Tippen** wählt ein Item, **lange drücken** wirft es weg. Darüber steht der Name des gewählten Items. |
-| Rechts: Item, Schläger | **Item** setzt das gewählte Item ein, **Schläger** ist der Schwung im Nahkampf. |
+| Unter der Minikarte: drei Item-Karten | **Tippen** setzt ein, **halten** zielt (Vorschau auf dem Display), **nach oben ziehen** wirft weg, **nach unten ziehen** bricht ab. |
+| Rechts: Schläger | Schwung im Nahkampf. |
 | Rechts: Sprung, Hecht, Schleichen | Schleichen ist ein Umschalter. |
 | Oben | Name, Platz, Punkte, Schläge, Distanz Ball–Loch, Uhr, Loch. **☰** öffnet das Menü. |
 
@@ -186,9 +208,10 @@ Liegt der eigene Ball näher als 2 m, wechselt die rechte Seite von selbst in de
 - **SCHLAG** gedrückt halten lädt auf, loslassen schlägt. Die Power-Leiste läuft mit; rechts der Marke beginnt
   die Überladung (bis 110 %, mit zufälligem Seitendrall).
 - Der Pfeil auf der Minikarte zeigt Zielrichtung und ungefähre Flugweite bei 100 %. Wischen zielt hier fein.
-- Item, Schläger, Sprung und Hecht bleiben als kleine Knöpfe erreichbar; Sprung, Hecht und Schläger brechen das Aufladen ab.
+- Schläger, Sprung und Hecht bleiben als kleine Knöpfe erreichbar; Sprung, Hecht und Schläger brechen das Aufladen ab.
+  Die Item-Karten unter der Minikarte funktionieren auch hier.
 
-Beim Einsammeln erklärt das Handy kurz, was das Item tut. Hat ein Suchdackel einen erfasst, blinkt der Rand
+Beim Einsammeln erklärt das Handy auf einer Karte, was das Item tut. Hat ein Suchdackel einen erfasst, blinkt der Rand
 rot und eine Warnung erscheint – jetzt hilft ein Hechtsprung. Wer gestunnt ist, sieht die Restzeit.
 
 Das Handy vibriert beim Countdown, zu Beginn der Schlussphase und in den letzten 5 Sekunden, bei Schlag,
@@ -245,7 +268,7 @@ Der Tastatur-Spieler steuert so:
 | F oder Mausklick | Schlag: halten lädt auf, loslassen schlägt |
 | ↑ ↓ oder 1–5 | Schlagwinkel 0° / 15° / 30° / 45° / 60° |
 | V | Schlägerschwung (Nahkampf) |
-| X | gewähltes Item einsetzen |
+| X | gewähltes Item: halten = zielen (Vorschau), loslassen = einsetzen |
 | Tab | zum nächsten Item wechseln |
 | Z (auf deutscher Tastatur: Y) | gewähltes Item wegwerfen |
 | R | zurück zum letzten Checkpoint |
@@ -310,7 +333,10 @@ Die Empfindlichkeit des Wischens steht oben in [`controller/src/pad.ts`](control
 
 Löcher sind Daten-Dateien unter [`shared/data/courses/`](shared/data/courses/). Die Wirkung jedes Items steht
 unter `params` in [`shared/data/items.json`](shared/data/items.json): Reichweite, Stun, Dauer, Tempo und so
-weiter lassen sich dort ändern, ohne den Code anzufassen.
+weiter lassen sich dort ändern, ohne den Code anzufassen. Dort stehen auch Name, Icon, Kurzbeschreibung
+(`short`, höchstens 18 Zeichen), Kategorie (`category`: angriff, schutz, bewegung, schlag) und Einsatzart
+(`use`: self, aim, auto, map, place). Die Farben der Kategorien stehen in
+[`shared/src/items.ts`](shared/src/items.ts).
 
 ## Tests und Build
 
@@ -337,8 +363,9 @@ Vier End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
   Kacheln, gleichzeitiger Abschlag, Reconnect, Zuschauer, Ergebnis, VIP-Wechsel, Neuladen des Displays.
 - `npm run e2e:match` – zwei Handys und zwei Bots: Match-Einstellungen, Zeitlimit, Schlussphase,
   Verlängerung, Punkte-Erklärung, Nachzügler ab dem nächsten Loch, Endstand, Nochmal, Match beenden.
-- `npm run e2e:kampf` – zwei Handys: Koffer, Item-Slots (wählen, einsetzen, wegwerfen), Käseglocke, Nahkampf
-  mit Stun und Trefferschutz, Suchdackel mit Lock-on-Warnung, Korkenknaller, Tröööte, Killfeed, Knockout-Punkte.
+- `npm run e2e:kampf` – zwei Handys: Koffer, Erklär-Karte beim Einsammeln, Item-Karten (antippen, halten und
+  zielen mit Vorschau, wegwerfen, abbrechen), Käseglocke, Nahkampf mit Stun und Trefferschutz, Suchdackel mit
+  Lock-on-Warnung, Korkenknaller, Tröööte, Killfeed, Knockout-Punkte.
 
 Die Server müssen dafür laufen (`npm run dev`), und [Playwright](https://playwright.dev) mit Chromium muss
 installiert sein; es gehört bewusst nicht zu den Abhängigkeiten des Projekts. Screenshots landen in `e2e/out/`.

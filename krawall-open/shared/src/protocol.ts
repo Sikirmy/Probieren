@@ -267,9 +267,14 @@ export interface MsgAngle {
   i: number;
 }
 
+/**
+ * Item-Karte am Handy: Tippen = `use` · Halten = `aim` (Vorschau auf dem Display, seitlich ziehen zielt) und
+ * Loslassen = `use` · nach oben ziehen und loslassen = `drop` · nach unten ziehen = `cancel`.
+ * `select` wählt nur (Tastatur-Logik, ältere Handys).
+ */
 export interface MsgItem {
   t: 'item';
-  a: 'select' | 'use' | 'drop';
+  a: 'select' | 'use' | 'drop' | 'aim' | 'cancel';
   slot: number;
   /** Zielpunkt in Weltkoordinaten (Tipp auf die Minikarte) für Items mit Ziel. */
   target?: Vec2;
@@ -375,7 +380,11 @@ export interface MsgYou {
   angle: number;
   /** Item-Ids der 3 Slots. */
   items: (string | null)[];
+  /** Verbleibende Ladungen je Slot (0 = leer). */
+  charges: number[];
   slot: number;
+  /** Beim Zielen mit einem Item: wen es gerade treffen würde (Namen), leer = niemand in Reichweite. */
+  aimTargets: string[];
   interact: InteractKind | null;
   sneak: boolean;
   /** Position/Richtung für die Minikarte. */

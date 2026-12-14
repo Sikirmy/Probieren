@@ -99,7 +99,7 @@ krawall-open/
 │   │   ├── render/         Stage (Renderer, Kacheln, Schatten-Regel), Kurs, Golfer, Ball, Kamera, Partikel,
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
 │   │   │                   ItemViews (Koffer, Suchdackel, Schusslinie)
-│   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Slots, Killfeed, Rangliste, Ergebnis
+│   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis
 │   │   └── debug/          Physik-Linien
 │   └── test/               Headless-Tests: Simulation (auch mit acht Spielern), Kampf und Items, Match-Ablauf und
 │                           Punkte, Wegenetz und Bots, Lobby-Logik, Kachel-Aufteilung, Eingabe vom Handy; dazu Mess-Skripte
@@ -110,7 +110,7 @@ krawall-open/
 │       ├── connection.ts   WebSocket, Beitritt, Token, automatischer Reconnect
 │       ├── join.ts         Raum-Code, Name, Farbe
 │       ├── lobby.ts        Farbe, Golfer, Bereit; für den VIP: Start, Lochzahl, Bots, Entfernen, Schatten
-│       ├── pad.ts          Joystick, Wischen, Buttons, Item-Slots, Schlag-Modus, Uhr und Punkte, Menü, Ergebnis
+│       ├── pad.ts          Joystick, Wischen, Buttons, Item-Karten (Gesten), Schlag-Modus, Uhr und Punkte, Menü, Ergebnis
 │       ├── watch.ts        Zuschauer: Rangliste
 │       ├── ranking.ts, joystick.ts, minimap.ts
 │       ├── device.ts       Vollbild, Querformat, Wake Lock, Vibration
@@ -274,7 +274,7 @@ frei. Das ist Verbindungsverwaltung, keine Spiellogik. Weitere Regeln des Server
 | `in` | 30 Hz | `s`, `mx`, `my`, `ay`, `h` | Joystick, aufsummierte Zieldrehung, Bitmaske gehaltener Buttons |
 | `btn` | sofort | `b`, `d` | Button gedrückt/losgelassen: `jump`, `dive`, `club`, `item`, `interact`, `sneak`, `shot`, `gas`, `brake` |
 | `angle` | Ereignis | `i` | Winkelstufe 0–4 |
-| `item` | Ereignis | `a`, `slot`, `target?` | `select`, `use`, `drop`; Zielpunkt von der Minikarte |
+| `item` | Ereignis | `a`, `slot`, `target?` | Item-Karte: `use` (antippen oder loslassen), `aim` (gehalten: Vorschau auf dem Display), `drop` (nach oben gezogen), `cancel` (nach unten gezogen); `select` nur wählen; Zielpunkt von der Minikarte |
 | `emote` | Ereignis | `id` | Emote über dem Golfer |
 | `pong` | Antwort | `ts` | Latenzmessung |
 
@@ -293,7 +293,7 @@ gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausse
 | `lobby` | bei Änderung | `players`, `settings`, `vipId`, `canStart` | Lobby-Zustand |
 | `phase` | bei Wechsel | `phase`, `left` | passenden Bildschirm zeigen |
 | `hole` | je Loch | `index`, `total`, `name`, `par`, `timeLimit`, `bounds`, `minimap`, `hole`, `tee`, `wind` | Loch-Infos, Minikarte als Bild |
-| `you` | 10 Hz + bei Moduswechsel | `mode`, `rank`, `score`, `strokes`, `dist`, `stun`, `charge`, `angle`, `items`, `slot`, `interact`, `sneak`, `x`, `z`, `yaw`, `bx`, `bz`, `lock`, `blind`, `left` | persönlicher Zustand |
+| `you` | 10 Hz + bei Moduswechsel | `mode`, `rank`, `score`, `strokes`, `dist`, `stun`, `charge`, `angle`, `items`, `charges`, `slot`, `aimTargets`, `interact`, `sneak`, `x`, `z`, `yaw`, `bx`, `bz`, `lock`, `blind`, `left` | persönlicher Zustand |
 | `fx` | Ereignis | `k` | Vibration oder Blinken: `hit`, `stun`, `holeIn`, `lockOn`, `pickup`, ... |
 | `ranking` | 2 Hz | `rows` (`id`, `name`, `color`, `score`, `holed`, `strokes`, `dist`, `time`) | Rangliste, auch für Zuschauer; die Reihenfolge der Zeilen ist die Platzierung |
 | `holeResult` | je Loch | `rows`, `you?` | Punkte-Breakdown |
@@ -306,8 +306,8 @@ gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausse
 
 **Umfang in Meilenstein 5:** Verwendet werden `hello`, `profile`, `ready`, `settings` (`holes`, `shadows`), `vip`
 (`start`, `next` = Ergebnis überspringen bzw. nach dem Endstand ein neues Match, `backToLobby`, `addBot`,
-`removeBot`), `kick`, `in`, `btn` (`jump`, `dive`, `shot`, `sneak`, `club`, `item`), `angle`, `item` (`select`,
-`use`, `drop` mit `slot`) und `pong` sowie `welcome`, `lobby`, `phase` (alle Phasen ausser `settings`), `hole`,
+`removeBot`), `kick`, `in`, `btn` (`jump`, `dive`, `shot`, `sneak`, `club`, `item`), `angle`, `item` (`use`,
+`aim`, `drop`, `cancel` mit `slot`) und `pong` sowie `welcome`, `lobby`, `phase` (alle Phasen ausser `settings`), `hole`,
 `you` (mit `score`, `rank`, `left`, `items`, `slot`, `stun`, `lock`), `fx` (`shot`, `lipOut`, `holeIn`,
 `respawn`, `checkpoint`, `countdown`, `pickup`, `hit`, `stun`, `lockOn`), `ranking`, `holeResult` (alle Zeilen,
 dazu `you` = die eigene Punkte-Erklärung), `matchResult`, `notice` (beim Einsammeln: was das Item tut) und
@@ -315,7 +315,7 @@ dazu `you` = die eigene Punkte-Erklärung), `matchResult`, `notice` (beim Einsam
 vom Abschlag. `PROTOCOL_VERSION` ist 2.
 
 Wer führt den gewählten Item-Slot: das Display. Es schaltet von selbst weiter, wenn ein Slot leer wird; das
-Handy schickt `item select` und übernimmt `you.slot`, ausser kurz nach eigenem Tippen.
+Handy schickt pro Karte `item aim`/`use`/`drop`/`cancel` mit dem Slot; einen gewählten Slot gibt es am Handy nicht mehr. Beim Zielen meldet `you.aimTargets`, wen das Item treffen würde.
 
 ### 5.4 Abläufe
 

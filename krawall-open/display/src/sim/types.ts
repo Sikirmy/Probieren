@@ -28,6 +28,8 @@ export interface PlayerIntent {
   itemSlot: number;
   /** Flanke: zum nächsten belegten Slot weiterschalten (Tastatur). */
   cycleItem: boolean;
+  /** Item-Taste/-Karte gehalten: Vorschau zeigen, wen das gewählte Item treffen würde. */
+  aimItem: boolean;
 }
 
 export function idleIntent(angleIndex = 0): PlayerIntent {
@@ -45,6 +47,7 @@ export function idleIntent(angleIndex = 0): PlayerIntent {
     dropItem: false,
     itemSlot: -1,
     cycleItem: false,
+    aimItem: false,
   };
 }
 

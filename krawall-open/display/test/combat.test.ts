@@ -470,6 +470,50 @@ describe('Items', () => {
     expect(w.hits()).toHaveLength(0);
   });
 
+  it('Vorschau: zeigt beim Zielen, wen Korkenknaller, Tröööte und Suchdackel treffen würden', () => {
+    const w = world(3, { props: [{ type: 'box', x: -10, z: 110, size: [6, 4, 1], surface: 'rock' }] });
+    const [aimer, front, behindCover] = w.players;
+    w.put(aimer, 0, 100, 0);
+    w.put(front, 1, 125);
+    w.put(behindCover, -20, 120);
+    w.run(0.2);
+    w.sim.items.give(aimer, 'korkenknaller');
+    // Halten zeigt die Vorschau, setzt aber nichts ein.
+    w.intents.get('p0')!.aimItem = true;
+    w.tick();
+    expect(aimer.aimingItem).toBe(true);
+    expect(aimer.items[0]?.id).toBe('korkenknaller');
+    let preview = w.sim.items.preview(aimer)!;
+    expect(preview).toMatchObject({ shape: 'line', range: 40, targets: ['p1'] });
+    // Wer hinter Deckung steht, steht nicht im Visier – die Linie endet an der Deckung.
+    aimer.aimYaw = Math.atan2(-20, 20);
+    preview = w.sim.items.preview(aimer)!;
+    expect(preview.targets).toEqual([]);
+    expect(preview.reach).toBeLessThan(15);
+
+    aimer.items[0] = null;
+    aimer.aimYaw = 0;
+    w.sim.items.give(aimer, 'troeoete');
+    preview = w.sim.items.preview(aimer)!;
+    expect(preview).toMatchObject({ shape: 'cone', range: 15, coneDeg: 70, targets: [] }); // 25 m ist zu weit
+    w.put(front, 1, 110);
+    preview = w.sim.items.preview(aimer)!;
+    expect(preview.targets).toEqual(['p1']);
+
+    aimer.items[0] = null;
+    w.sim.items.give(aimer, 'suchdackel');
+    expect(w.sim.items.preview(aimer)).toMatchObject({ shape: 'lock', range: 60, targets: ['p1'] });
+    aimer.items[0] = null;
+    w.sim.items.give(aimer, 'espresso');
+    expect(w.sim.items.preview(aimer)).toMatchObject({ shape: 'self', targets: [] });
+
+    // Loslassen: Zielen endet, nichts ist passiert, solange nicht eingesetzt wurde.
+    w.intents.get('p0')!.aimItem = false;
+    w.tick();
+    expect(aimer.aimingItem).toBe(false);
+    expect(aimer.items.map((item) => item?.id)).toEqual(['espresso', undefined, undefined]);
+  });
+
   it('Tröööte: Wer im Kegel auflädt, schlägt sofort – mit verzogenem Schlag', () => {
     const w = world(3);
     const [horn, charging, idle] = w.players;

@@ -26,6 +26,16 @@ export type Biome = 'wald' | 'strand' | 'wueste' | 'schnee' | 'stadt';
 
 export type ItemTier = 'common' | 'rare' | 'epic';
 
+/** Wofür ein Item gut ist – bestimmt Farbe und Gruppe auf Handy und Kachel. */
+export type ItemCategory = 'angriff' | 'schutz' | 'bewegung' | 'schlag';
+
+/**
+ * Wie ein Item eingesetzt wird:
+ * self = wirkt sofort auf dich · aim = in Blickrichtung (halten zeigt die Vorschau) · auto = sucht sich das Ziel
+ * selbst · map = Zielpunkt auf der Minikarte · place = wird vor dir abgelegt.
+ */
+export type ItemUse = 'self' | 'aim' | 'auto' | 'map' | 'place';
+
 // ───────────────────────── Spieler ─────────────────────────
 
 /** Reine Kosmetik, keine Stat-Upgrades. */
@@ -163,9 +173,13 @@ export interface ItemDef {
   id: string;
   /** Eigener Name im Spiel. */
   name: string;
+  /** Was es tut, in zwei, drei Worten (steht auf der Item-Karte unter dem Icon). */
+  short: string;
   /** Platzhalter-Icon (Emoji) für Handy und Kachel-HUD. */
   icon: string;
   tier: ItemTier;
+  category: ItemCategory;
+  use: ItemUse;
   /** Kurzbeschreibung fürs Handy. */
   description: string;
   /** Kampf-Item: wird im Modus "Pure Golf" deaktiviert. */
