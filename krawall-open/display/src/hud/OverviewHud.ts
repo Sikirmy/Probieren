@@ -68,6 +68,7 @@ export class OverviewHud {
 
   update(players: readonly OverviewPlayer[]): void {
     const seen = new Set<string>();
+    const lift = stackLabels(players);
     for (const p of players) {
       seen.add(p.id);
       let n = this.nodes.get(p.id);
@@ -76,7 +77,7 @@ export class OverviewHud {
       n.label.style.display = visible ? '' : 'none';
       if (visible && p.screen) {
         n.label.style.left = `${p.screen.x * 100}%`;
-        n.label.style.top = `${p.screen.y * 100}%`;
+        n.label.style.top = `${(p.screen.y - (lift.get(p.id) ?? 0)) * 100}%`;
       }
       n.label.classList.toggle('alert', p.alert);
       if (n.labelStatus.textContent !== p.status) n.labelStatus.textContent = p.status;
@@ -123,4 +124,21 @@ export class OverviewHud {
     this.nodes.set(p.id, nodes);
     return nodes;
   }
+}
+
+/** Schilder, die sich überdecken würden (alle am Abschlag), übereinander stapeln: Anteil der Bildhöhe nach oben. */
+function stackLabels(players: readonly OverviewPlayer[]): Map<string, number> {
+  const ROW = 0.042;
+  const WIDTH = 0.09;
+  const placed: { x: number; y: number }[] = [];
+  const lift = new Map<string, number>();
+  const visible = players.filter((p) => p.screen && !p.hidden).sort((a, b) => b.screen!.y - a.screen!.y);
+  for (const p of visible) {
+    const x = p.screen!.x;
+    let y = p.screen!.y;
+    while (placed.some((q) => Math.abs(q.x - x) < WIDTH && Math.abs(q.y - y) < ROW)) y -= ROW;
+    placed.push({ x, y });
+    lift.set(p.id, p.screen!.y - y);
+  }
+  return lift;
 }
