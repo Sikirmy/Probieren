@@ -94,7 +94,7 @@ const TRAILS: Record<string, { rate: number; colors: number[] | 'player'; spread
 const SHIELD_ICON = ITEMS_BY_ID.get('kaeseglocke')?.icon ?? '🛡️';
 
 const TICK = 1 / SIM_TICK_RATE;
-const MAX_STEPS_PER_FRAME = 5;
+const MAX_STEPS_PER_FRAME = 8;
 /** Simulationsschritte zwischen zwei `you`-Nachrichten bzw. zwei Ranglisten. */
 const YOU_EVERY = Math.round(SIM_TICK_RATE / PERSONAL_STATE_RATE);
 const RANKING_EVERY = SIM_TICK_RATE / 2;
@@ -895,7 +895,8 @@ export class Game {
     this.particles.update(dt);
     this.wireframe.update(this.sim);
     if (this.hud.debugVisible) this.hud.setDebug(this.debugText());
-    this.course.setDetail(this.stage.views.length <= 4);
+    this.stage.governQuality(dt, this.fps);
+    this.course.setDetail(this.stage.views.length <= 4 && this.stage.quality >= 2);
     this.stage.render();
     requestAnimationFrame(this.frame);
   };
@@ -2004,7 +2005,7 @@ export class Game {
     const match = this.match;
     const lines = [
       `FPS ${this.fps.toFixed(0)} · Sim ${this.simMs.toFixed(2)} ms/Frame · ${info.calls} Draws · ${(info.triangles / 1000).toFixed(0)}k Dreiecke`,
-      `${this.stage.views.length} Kachel(n) · Schatten ${this.stage.realShadows ? 'echt' : this.stage.shadows ? 'Kleckse (mehr als 2 Kacheln)' : 'aus'}`,
+      `${this.stage.views.length} Kachel(n) · Qualität ${['niedrig', 'mittel', 'hoch'][this.stage.quality]} · Schatten ${this.stage.realShadows ? 'echt' : this.stage.shadows ? 'Kleckse (mehr als 2 Kacheln)' : 'aus'}`,
       match
         ? `Match: Loch ${match.holeIndex + 1}/${match.holeOrder.length} (${this.holeId}) · Phase ${match.phase} · noch ${match.phaseLeft.toFixed(0)} s · ${this.bots.size} Bots`
         : 'Lobby',

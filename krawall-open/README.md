@@ -403,7 +403,9 @@ VIP kann Schatten in der Lobby ganz ausschalten (am Display: Taste M).
 Ab fünf Kacheln schaltet das Display auf eine sparsamere Detailstufe: Grasbüschel und Blumen fehlen, und vom
 Wald um den Platz wird nur die vordere Hälfte gezeichnet. Mit acht Kacheln sind das rund 120 000 Dreiecke
 pro Kachel. Alles Grüne ist instanziert (ein Zeichenaufruf pro Sorte); Wasser, Himmel und Wind laufen im
-Shader und kosten die CPU nichts.
+Shader und kosten die CPU nichts. Läuft das Bild einige Sekunden unter 40 Bildern pro Sekunde, schaltet das
+Display von selbst eine Stufe herunter (erst sparsame Details, dann etwas geringere Auflösung); die aktuelle
+Stufe zeigt das Debug-Overlay (Taste B).
 
 ## Werte tunen
 

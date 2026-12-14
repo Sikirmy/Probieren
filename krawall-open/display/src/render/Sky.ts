@@ -58,7 +58,9 @@ export class Sky {
       }),
     );
     dome.name = 'sky';
-    dome.renderOrder = -10;
+    // Zuletzt zeichnen: Der Tiefentest lässt den Himmel nur dort durch, wo noch nichts ist (spart einen
+    // ganzen Bildschirm voll Pixel pro Kachel).
+    dome.renderOrder = 100;
     dome.frustumCulled = false;
     // Die Kuppel sitzt immer um die gerade zeichnende Kamera.
     dome.onBeforeRender = (_r, _s, camera) => {
@@ -73,7 +75,7 @@ export class Sky {
       const r = 1 - Math.abs(i - 2) * 0.22;
       puffs.push(new THREE.IcosahedronGeometry(r, 1).translate((i - 2) * 1.05, (r - 1) * 0.35, (hash2(i, 3, 1) - 0.5) * 0.6));
     }
-    const geo = mergeGeometries(puffs.map((g) => g.toNonIndexed()));
+    const geo = mergeGeometries(puffs); // Ikosaeder sind schon unindiziert
     geo.scale(1, 0.55, 0.75);
     geo.computeVertexNormals();
     // Schattierung fest eingebacken: oben weiss, unten leicht bläulich – wirkt weich und kostet kein Licht.

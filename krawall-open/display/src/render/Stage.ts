@@ -33,7 +33,7 @@ export class Stage {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.shadowMap.enabled = true;
     // Die Schattenkarte wird einmal pro Frame berechnet, nicht einmal pro Kachel.
     this.renderer.shadowMap.autoUpdate = false;
@@ -60,6 +60,28 @@ export class Stage {
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /**
+   * Qualitätsstufe, automatisch: 2 = alles, 1 = sparsame Details (ohne Gras und Blumen, halber Wald),
+   * 0 = dazu geringere Auflösung. Fällt die Bildrate einige Sekunden unter 40, geht es eine Stufe runter –
+   * nie wieder hoch, damit das Bild nicht hin und her springt.
+   */
+  quality = 2;
+  private slowFor = 0;
+  private readonly basePixelRatio = Math.min(window.devicePixelRatio, 2);
+
+  /** Pro Bild mit der geglätteten Bildrate aufrufen. */
+  governQuality(dt: number, fps: number): void {
+    if (this.quality === 0 || dt <= 0 || dt > 0.5) return;
+    this.slowFor = fps < 40 ? this.slowFor + dt : Math.max(0, this.slowFor - dt);
+    if (this.slowFor < 3) return;
+    this.slowFor = 0;
+    this.quality--;
+    if (this.quality === 0) {
+      this.renderer.setPixelRatio(this.basePixelRatio * 0.7);
+      this.resize();
+    }
   }
 
   /** Einstellung "Schatten" (Lobby-Option bzw. Taste M). Ob sie wirklich gezeichnet werden, sagt `realShadows`. */
