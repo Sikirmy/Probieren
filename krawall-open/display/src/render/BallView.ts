@@ -18,16 +18,18 @@ export class BallView {
   ) {
     const color = new THREE.Color(colorHex);
     this.mesh = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(radius, 1),
-      new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: color, emissiveIntensity: 0.25 }),
+      new THREE.IcosahedronGeometry(radius, 3),
+      new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.25 }),
     );
     this.mesh.castShadow = true;
     // Weisser Streifen macht das Rollen sichtbar.
     const stripe = new THREE.Mesh(
-      new THREE.TorusGeometry(radius * 0.96, radius * 0.16, 5, 14),
+      new THREE.TorusGeometry(radius * 0.97, radius * 0.15, 6, 20),
       new THREE.MeshLambertMaterial({ color: 0xffffff }),
     );
     this.mesh.add(stripe);
+    // Dunkler Umriss: hebt den Ball vom Gras ab.
+    this.mesh.add(new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 1.12, 2), new THREE.MeshBasicMaterial({ color: 0x1b1f2a, side: THREE.BackSide })));
 
     this.marker = new THREE.Mesh(
       new THREE.ConeGeometry(0.3, 0.7, 4).rotateX(Math.PI),

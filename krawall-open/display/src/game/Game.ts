@@ -895,6 +895,7 @@ export class Game {
     this.particles.update(dt);
     this.wireframe.update(this.sim);
     if (this.hud.debugVisible) this.hud.setDebug(this.debugText());
+    this.course.setDetail(this.stage.views.length <= 4);
     this.stage.render();
     requestAnimationFrame(this.frame);
   };

@@ -16,6 +16,7 @@ export class CourseView {
   private readonly checkpointMarkers: { group: THREE.Group; material: THREE.MeshBasicMaterial; baseY: number }[] = [];
   private readonly flag: THREE.Mesh;
   private time = 0;
+  private detail = true;
 
   constructor(private readonly sim: SimWorld) {
     this.root.add(this.buildTerrain());
@@ -232,11 +233,39 @@ export class CourseView {
     );
     pole.castShadow = true;
 
-    const flagGeo = new THREE.BufferGeometry();
-    flagGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0, -0.9, 0, 1.5, -0.45, 0]), 3));
-    flagGeo.computeVertexNormals();
-    const flag = new THREE.Mesh(flagGeo, new THREE.MeshBasicMaterial({ color: 0xff3355, side: THREE.DoubleSide }));
+    // Fahne als Stoff: ein unterteiltes Dreieck, das im Shader weht (Welle nimmt zur Spitze hin zu).
+    const flagGeo = new THREE.PlaneGeometry(1.5, 0.9, 10, 4).translate(0.75, -0.45, 0);
+    const fp = flagGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) {
+      // Rechteck zum Wimpel formen: rechts spitz zulaufen lassen.
+      const u = fp.getX(i) / 1.5;
+      fp.setY(i, -0.45 + (fp.getY(i) + 0.45) * (1 - u) + u * 0);
+    }
+    const flagMat = new THREE.MeshLambertMaterial({ color: 0xff3355, side: THREE.DoubleSide, emissive: 0x4a0010 });
+    flagMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = windUniforms.uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float u = position.x / 1.5;
+          transformed.z += sin(uTime * 6.0 - position.x * 4.0) * 0.16 * u;
+          transformed.y += sin(uTime * 4.0 - position.x * 3.0) * 0.04 * u;`,
+        );
+    };
+    const flag = new THREE.Mesh(flagGeo, flagMat);
     flag.position.y = 4.15;
+    flag.castShadow = true;
+    // Kleine goldene Kugel auf der Stange.
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x553300 }));
+    knob.position.y = 4.26;
+    // Becher: dunkle Röhre ins Loch, damit es Tiefe hat.
+    const tube = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r, 0.5, 20, 1, true).translate(0, -0.22, 0),
+      new THREE.MeshBasicMaterial({ color: 0x0c0c0c, side: THREE.BackSide }),
+    );
+    tube.quaternion.copy(tilt);
 
     // Lichtsäule: macht das Loch aus der Ferne und im Splitscreen auffindbar.
     const beacon = new THREE.Mesh(
@@ -253,7 +282,7 @@ export class CourseView {
     );
     beacon.renderOrder = 2;
 
-    group.add(cup, rim, pole, flag, beacon);
+    group.add(cup, rim, tube, pole, flag, knob, beacon);
     this.root.add(group);
     return flag;
   }
@@ -278,6 +307,22 @@ export class CourseView {
     }
   }
 
+  /**
+   * Detailstufe: Bei vielen Kacheln (ab 5) fehlen Gras und Blumen, und vom Wald um den Platz wird nur die
+   * vordere Hälfte gezeichnet. Spart rund die Hälfte der Dreiecke.
+   */
+  setDetail(high: boolean): void {
+    if (high === this.detail) return;
+    this.detail = high;
+    this.root.traverse((o) => {
+      if (o.name === 'fine') o.visible = high;
+      if (o.name === 'forest' && o instanceof THREE.InstancedMesh) {
+        o.userData.fullCount ??= o.count;
+        o.count = high ? o.userData.fullCount : Math.ceil(o.userData.fullCount / 2);
+      }
+    });
+  }
+
   /** Checkpoints zeigen den Zustand des betrachtenden Spielers (rot inaktiv, grün aktiv). */
   setActiveCheckpoint(index: number): void {
     this.checkpointMarkers.forEach((m, i) => m.material.color.setHex(i === index ? CHECKPOINT_ACTIVE : CHECKPOINT_INACTIVE));
@@ -292,7 +337,7 @@ export class CourseView {
       m.group.rotation.y = this.time * 1.5;
     }
     // Fahne flattert leicht
-    this.flag.rotation.y = Math.sin(this.time * 3) * 0.25;
+    this.flag.rotation.y = Math.sin(this.time * 0.8) * 0.15;
   }
 
   dispose(): void {

@@ -18,12 +18,12 @@ let tuftGeo: THREE.BufferGeometry | null = null;
 let flowerGeo: THREE.BufferGeometry | null = null;
 let bushGeo: THREE.BufferGeometry | null = null;
 
-/** Grasbüschel: fünf schmale, schräg gestellte Halme, unten dunkel, oben hell. */
+/** Grasbüschel: drei schmale, schräg gestellte Halme, unten dunkel, oben hell. */
 function tuft(): THREE.BufferGeometry {
   if (tuftGeo) return tuftGeo;
   const blades: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.4;
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.4;
     const h = 0.3 + (i % 3) * 0.08;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, 0.02 * Math.cos(a), h, 0.12], 3));
@@ -43,7 +43,7 @@ function tuft(): THREE.BufferGeometry {
 /** Blume: Stiel und ein kleiner Kranz aus Blütenblättern. */
 function flower(): THREE.BufferGeometry {
   if (flowerGeo) return flowerGeo;
-  const stem = new THREE.CylinderGeometry(0.015, 0.015, 0.32, 3).translate(0, 0.16, 0).toNonIndexed();
+  const stem = new THREE.CylinderGeometry(0.015, 0.015, 0.32, 3, 1, true).translate(0, 0.16, 0).toNonIndexed();
   const head = new THREE.CircleGeometry(0.16, 6).rotateX(-Math.PI / 2).translate(0, 0.33, 0).toNonIndexed();
   const heart = new THREE.CircleGeometry(0.06, 5).rotateX(-Math.PI / 2).translate(0, 0.335, 0).toNonIndexed();
   const paint = (g: THREE.BufferGeometry, r: number, gg: number, b: number) => {
@@ -106,7 +106,8 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
   };
 
   // Gras: viel im Rough, ein wenig am Rand des Fairways.
-  const tufts = scatter(Math.min(9000, Math.round(area / 2.2)), 10, (_x, _z, s) => s === 'rough');
+  // Feines (Gras, Blumen) heisst "fine": bei vielen Kacheln blendet CourseView es aus.
+  const tufts = scatter(Math.min(6000, Math.round(area / 3)), 10, (_x, _z, s) => s === 'rough');
   if (tufts.length > 0) {
     const mesh = new THREE.InstancedMesh(
       tuft(),
@@ -120,11 +121,12 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
       mesh.setColorAt(i, color.setHSL(0.27 + hash2(i, 1, seed) * 0.05, 0.55, 0.42 + hash2(i, 2, seed) * 0.1));
     });
     mesh.receiveShadow = true;
+    mesh.name = 'fine';
     group.add(mesh);
   }
 
   // Blumen in Gruppen: nur dort, wo ein Rauschen "Wiese" sagt.
-  const flowers = scatter(Math.min(1600, Math.round(area / 14)), 20, (x, z, s) => s === 'rough' && hash2(Math.floor(x / 9), Math.floor(z / 9), seed + 4) < 0.35);
+  const flowers = scatter(Math.min(1000, Math.round(area / 20)), 20, (x, z, s) => s === 'rough' && hash2(Math.floor(x / 9), Math.floor(z / 9), seed + 4) < 0.35);
   if (flowers.length > 0) {
     const mesh = new THREE.InstancedMesh(flower(), mats().flower, flowers.length);
     flowers.forEach((p, i) => {
@@ -134,6 +136,7 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
       const patch = Math.floor(hash2(Math.floor(p.x / 9), Math.floor(p.z / 9), seed + 9) * FLOWER_COLORS.length);
       mesh.setColorAt(i, color.setHex(FLOWER_COLORS[(patch + (i % 7 === 0 ? 1 : 0)) % FLOWER_COLORS.length]));
     });
+    mesh.name = 'fine';
     group.add(mesh);
   }
 

@@ -4,7 +4,8 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 7 – Modi, Teams, Übersichtskamera, Kosmetik, Emotes, Sound.** Bis zu 8 Spieler treten per
+**Stand: Meilenstein 8 – überarbeitete Grafik.** Dazu aus Meilenstein 7: Modi, Teams, Übersichtskamera,
+Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per
 QR-Code bei. Ein Match geht über drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer
 zuerst einlocht, bekommt die meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs liegen Item-Koffer:
 Alle 17 Items sind spielbar – vom Golfcart über Luftschlag und Frost-Bombe bis zum Fernrohr-Schuss –, dazu der
@@ -13,7 +14,10 @@ Dauer-Stuns. Wind lenkt Bälle in der Luft ab. Bots füllen freie Plätze und se
 Gespielt wird **Jeder gegen jeden**, in **Teams** (2–4), als **Pure Golf** ohne Kampf oder mit **eigenen Regeln**.
 Statt Splitscreen gibt es auf Wunsch eine **Übersichtskamera** für alle. Golfer tragen Hüte, Gesichter, Outfits,
 alberne Schläger und Ball-Spuren, die man durch Spielen freischaltet, und schicken **Emotes** vom Handy. Das
-Display spielt Musik und Geräusche. Die Grafik wird in einem späteren Schritt überarbeitet.
+Display spielt Musik und Geräusche. Die Welt hat einen Himmel mit Wolken, Hügel und Wald rund um den Platz,
+Wasser mit Schaum am Ufer, Gras und Blumen; die Golfer sind runde Cartoon-Figuren mit Umriss.
+
+Geplant: **Meilenstein 9** neue Kurse und Kurswahl, **Meilenstein 10** Gyro-Zielen, Gamepad und WebRTC.
 
 | Lobby | Im Loch: acht Spieler, acht Kacheln |
 |---|---|
@@ -395,6 +399,11 @@ Der Tastatur-Spieler steuert so:
 Echte Schatten kosten pro Kachel einen zusätzlichen Durchgang über die ganze Szene. Deshalb gibt es sie nur
 bei einer oder zwei Kacheln; ab drei Kacheln liegen stattdessen dunkle Kleckse unter Golfern und Bällen. Der
 VIP kann Schatten in der Lobby ganz ausschalten (am Display: Taste M).
+
+Ab fünf Kacheln schaltet das Display auf eine sparsamere Detailstufe: Grasbüschel und Blumen fehlen, und vom
+Wald um den Platz wird nur die vordere Hälfte gezeichnet. Mit acht Kacheln sind das rund 120 000 Dreiecke
+pro Kachel. Alles Grüne ist instanziert (ein Zeichenaufruf pro Sorte); Wasser, Himmel und Wind laufen im
+Shader und kosten die CPU nichts.
 
 ## Werte tunen
 

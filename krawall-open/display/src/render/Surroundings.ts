@@ -88,7 +88,7 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null): THREE.
 
   // Wald: dichter nahe am Platz, lichter in der Ferne. Keine Bäume direkt am Rand (Sicht aufs Loch).
   const spots: { x: number; y: number; z: number; s: number; r: number; kind: number }[] = [];
-  for (let k = 0; spots.length < 900 && k < 6000; k++) {
+  for (let k = 0; spots.length < 600 && k < 6000; k++) {
     const x = minX + hash2(k, 1, 77) * (nx * CELL);
     const z = minZ + hash2(k, 2, 77) * (nz * CELL);
     const d = outside(t, x, z);
@@ -97,6 +97,8 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null): THREE.
     if (valueNoise2D(x / 40, z / 40, 9) * 0.5 + 0.5 > density + 0.25) continue;
     spots.push({ x, y: height(x, z), z, s: 1.1 + hash2(k, 3, 77) * 0.9, r: hash2(k, 4, 77) * Math.PI * 2, kind: hash2(k, 5, 77) < 0.7 ? 0 : 1 });
   }
+  // Nahe Bäume zuerst: Bei vielen Kacheln zeichnet CourseView nur die vordere Hälfte (InstancedMesh.count).
+  spots.sort((a, b) => outside(t, a.x, a.z) - outside(t, b.x, b.z));
   const trees = treeGeometries();
   const matrix = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
@@ -114,6 +116,7 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null): THREE.
       crowns.setColorAt(i, c.setHSL(kind === 0 ? 0.37 + hash2(i, 2, 5) * 0.05 : 0.27 + hash2(i, 2, 5) * 0.06, 0.5, 0.27 + hash2(i, 9, 1) * 0.1));
     });
     trunks.userData.shared = crowns.userData.shared = true;
+    trunks.name = crowns.name = 'forest';
     group.add(trunks, crowns);
   }
 

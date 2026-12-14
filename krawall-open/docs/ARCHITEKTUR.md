@@ -102,6 +102,8 @@ krawall-open/
 │   │   ├── audio/Sound.ts  WebAudio: Geräusche und Musik, alles erzeugt, keine Dateien
 │   │   ├── render/         Stage (Renderer, Kacheln, Schatten-Regel), Kurs, Golfer, Ball, Kamera, Partikel,
 │   │   │                   OverviewCamera (eine Kamera für alle), cosmetics (Hüte, Gesichter, Muster, Schläger),
+│   │   │                   Sky (Himmel, Wolken), Surroundings (Landschaft, Wald, Berge), water (Wasser-Shader),
+│   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
 │   │   │                   ItemViews (Koffer, Suchdackel, Schusslinie)
 │   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis,
@@ -613,6 +615,8 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Lobby-Optionen für Items | jedes Item einzeln im Modus „Eigene Regeln“; „Pure Golf“ lässt nur Items ohne `combat` zu | ein Schalter pro Item ist eindeutig; Pure Golf braucht keine Liste |
 | Teams | Neue ins kleinste Team, freie Wahl in der Lobby, VIP kann mischen; Team-Summe aller Punkte; Eigenbeschuss standardmässig aus | jeder Einlocher punktet fürs Team (Vorgabe); Mitspieler abschiessen soll nicht nebenbei passieren |
 | Kosmetik | alles im Browser gezeichnet; Freischalten über eine Bilanz im `localStorage` des Handys, kein Konto | kein Server-Speicher nötig; das Display prüft nur, ob die Ids gültig sind |
+| Grafik-Stil | Low-Poly-Cartoon: weiche Übergänge im Gelände, Cel-Shading und Umriss nur bei Golfern und Ball, Neutral Tone Mapping | Figuren heben sich vom Platz ab; Umriss per umgedrehter Hülle kostet keinen Nachbearbeitungs-Durchgang pro Kachel |
+| Detailstufe | ab 5 Kacheln ohne Gras und Blumen, halber Wald | hält 8 Kacheln bei rund 1 Mio. Dreiecken pro Bild |
 | Musik | prozedural mit WebAudio, eigene Stimmung je Phase | keine fremden Dateien, kein Download, keine Lizenzfragen |
 | Übersichtskamera | rahmt alle aktiven Spieler, Bälle und das Loch; Blick vom Abschlag zum Loch | ein Bild ohne Splitscreen für viele Spieler auf kleinen Bildschirmen |
 | Bots im Kampf | setzen Items ein, wenn es passt, und schlagen bei jeder Begegnung mit 35 % Wahrscheinlichkeit zu | sie sollen mitmischen, aber das Golfspielen nicht vergessen |
@@ -629,13 +633,13 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 5 | Item-System, erste 6 Items, Nahkampf, Stun/Schutz | **fertig** |
 | 6 | Golfcart, restliche Items, Wind, Hazards | **fertig** |
 | 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | **fertig** |
-| 8 | Grafik: Licht, Himmel, Gelände, Wasser, Vegetation, Golfer | in Arbeit |
+| 8 | Grafik: Licht, Himmel, Gelände, Wasser, Vegetation, Golfer | **fertig** |
 | 9 | Neue Kurse und Kurswahl in der Lobby | offen |
 | 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | offen |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Noch nicht enthalten: Kurswahl (es gibt einen Kurs), Gyro-Zielen, WebRTC-Upgrade, Gamepad, die überarbeitete Grafik.
+Noch nicht enthalten: Kurswahl (es gibt einen Kurs; Meilenstein 9), Gyro-Zielen, WebRTC-Upgrade, Gamepad (Meilenstein 10).
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und
