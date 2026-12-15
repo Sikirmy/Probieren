@@ -4,8 +4,8 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 9 – drei Kurse und Kurswahl.** Dazu aus Meilenstein 8 die überarbeitete Grafik und aus
-Meilenstein 7 Modi, Teams, Übersichtskamera, Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per
+**Stand: Meilenstein 10 – Gyro-Zielen, Gamepads und WebRTC.** Dazu aus Meilenstein 9 drei Kurse mit Kurswahl,
+aus Meilenstein 8 die überarbeitete Grafik und aus Meilenstein 7 Modi, Teams, Übersichtskamera, Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per
 QR-Code bei. Ein Match geht über drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer
 zuerst einlocht, bekommt die meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs liegen Item-Koffer:
 Alle 17 Items sind spielbar – vom Golfcart über Luftschlag und Frost-Bombe bis zum Fernrohr-Schuss –, dazu der
@@ -19,8 +19,8 @@ Wasser mit Schaum am Ufer, Gras und Blumen; die Golfer sind runde Cartoon-Figure
 Drei Kurse mit eigener Landschaft stehen zur Wahl – **Moosgrund** (Wald), **Sonnenkessel** (Wüste mit Oase,
 Canyon und Dünen) und **Frostspitz** (Schnee mit Eissee, Gletscherspalten und Gipfel) – oder die **Grosse Tour**
 durch alle drei.
-
-Geplant: **Meilenstein 10** Gyro-Zielen, Gamepad und WebRTC.
+Gezielt wird auf Wunsch per **Gyro** (Handy drehen), am Bildschirm können **Gamepads** mitspielen, und die
+Eingabe läuft, wo das WLAN es zulässt, **direkt per WebRTC** vom Handy zum Display.
 
 | Lobby | Im Loch: acht Spieler, acht Kacheln |
 |---|---|
@@ -351,6 +351,43 @@ jedem Loch zeigt es die eigenen Punkte mit Erklärung und den Stand.
 Hinweis zu HTTP im Heimnetz: „Bildschirm wach halten“ und der Gyrosensor gibt der Browser nur über HTTPS
 frei. Solange man spielt (den Bildschirm berührt), bleibt das Handy trotzdem wach.
 
+### Gyro-Zielen
+
+Eine Einstellung jedes Handys (Reiter **Match** → „Gyro-Zielen“, im Spiel auch im Menü ☰): **aus**, **an** oder
+**umgekehrt**. Ist es an, dreht man in Schlaghaltung und beim Zielen mit einer Item-Karte das Handy nach links
+oder rechts, und die Zielrichtung dreht mit – beim Schlag mit 60 % der Handy-Drehung (fein), beim Item 1:1.
+Wischen geht weiter zusätzlich. Gemessen wird die Drehung um die senkrechte Achse, egal ob das Handy flach,
+schräg oder aufrecht gehalten wird; leichtes Zittern der Hand bewirkt nichts. Auf dem iPhone fragt Safari beim
+Einschalten nach der Erlaubnis für die Bewegungssensoren. Dreht das Ziel falsch herum: „umgekehrt“ wählen.
+
+### Gamepads am Display
+
+Jeder an den PC angeschlossene Controller (Xbox, PlayStation u. a.) kann mitspielen: In der Lobby **Start**
+drücken, schon steht ein Golfer „Gamepad 1“ in der Reihe. Mit dem Steuerkreuz ◀ ▶ wählt man den Golfer, mit ▲ ▼ die
+Farbe; **Back** verlässt die Lobby. Gamepad-Spieler sind sofort bereit; **Start** startet auch das Match und
+überspringt später das Loch-Ergebnis.
+
+| Taste | Aktion |
+|---|---|
+| linker Stick | laufen |
+| rechter Stick | Zielrichtung drehen (am Ball feiner) |
+| RT | Schlag: halten lädt auf, loslassen schlägt · im Golfcart: Gas |
+| LT | im Golfcart: Bremse |
+| A · B · X · Y | Sprung · Hechtsprung · Schlägerschwung · Kontext (Cart, Mine) |
+| LB | schleichen an/aus |
+| RB | gewähltes Item: halten = zielen, loslassen = einsetzen |
+| Steuerkreuz ▲ ▼ | Schlagwinkel |
+| Steuerkreuz ▶ · ◀ | nächstes Item · Item wegwerfen |
+
+### WebRTC
+
+Nach dem Beitritt versucht jedes Handy, eine direkte Verbindung zum Display aufzubauen (WebRTC-DataChannel; der
+Server vermittelt nur). Klappt das, laufen Eingabe und Spieler-Zustand direkt durchs WLAN – am Handy steht dann
+⚡ neben dem Namen, im Debug-Overlay (Taste B) „⚡ direkt (WebRTC)“. Klappt es nicht (manche Router oder Browser
+lassen keine direkten Verbindungen zu), läuft alles wie bisher über den Server; bricht die direkte Verbindung
+ab, wechselt das Spiel unbemerkt zurück. Zum Vergleichen lässt sich WebRTC am Handy abschalten:
+`localStorage.setItem('krawall.rtc', 'off')` in der Browser-Konsole.
+
 ## Tasten am Display
 
 | Wo | Taste | Aktion |
@@ -358,6 +395,7 @@ frei. Solange man spielt (den Bildschirm berührt), bleibt das Handy trotzdem wa
 | Lobby | G | Bot dazuholen |
 | Lobby | Backspace | letzten Bot wegschicken |
 | Lobby | T | Tastatur-Spieler hinzufügen oder entfernen (zum Testen ohne Handy) |
+| Lobby | Start (Gamepad) | Gamepad-Spieler hinzufügen (siehe „Gamepads am Display“) |
 | Lobby | Enter | Match starten, wenn alle bereit sind |
 | Match | Enter | Ergebnis überspringen; nach dem Endstand: nochmal spielen |
 | Match | Esc | Match beenden, zurück zur Lobby |
@@ -501,6 +539,9 @@ Sechs End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
 - `npm run e2e:modi` – zwei Handys und ein Bot: Modus Teams einstellen, Team wählen, Outfit mit freigeschalteter
   und gesperrter Kosmetik, Emotes in Lobby und Match, Übersichtskamera mit Namensschildern, kein Eigenbeschuss,
   Team-Ergebnis am Display und am Handy, Musik je Phase, Umschalten auf Splitscreen mit O.
+- `npm run e2e:geraete` – ein Handy und ein (nachgestelltes) Gamepad: WebRTC-Kanal, Rückfall auf den Server,
+  Gyro-Zielen mit nachgestelltem Bewegungssensor (Richtung, Totzone), Gamepad beitreten, Golfer wählen, Match
+  starten, laufen und schlagen.
 
 Die Server müssen dafür laufen (`npm run dev`), und [Playwright](https://playwright.dev) mit Chromium muss
 installiert sein; es gehört bewusst nicht zu den Abhängigkeiten des Projekts. Screenshots landen in `e2e/out/`.

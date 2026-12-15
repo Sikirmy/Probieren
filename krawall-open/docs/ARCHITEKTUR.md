@@ -50,8 +50,18 @@ wird. Die Latenz ist allein der Weg Handy → Display; Client-Prediction und Rec
 
 Buttons gehen als eigenes Ereignis sofort raus und warten nicht auf den 30-Hz-Takt. Das Display misst pro Handy
 die Umlaufzeit (`ping`/`pong`, einmal pro Sekunde) und zeigt sie am Namen und im Debug-Overlay. Im Test auf einem
-Rechner lag sie bei 5–15 ms. Reicht das im echten WLAN nicht, kommt das WebRTC-Upgrade (der Server leitet
-`relay.signal` bereits weiter; die Clients nutzen es noch nicht).
+Rechner lag sie bei 5–15 ms.
+
+**WebRTC-Upgrade.** Nach dem Beitritt bietet das Handy einen DataChannel an (`controller/src/rtc.ts`), das
+Display nimmt an (`RelayClient`); der Server leitet nur `relay.signal` weiter. Keine STUN/TURN-Server – es geht
+nur um das lokale Netz. Über den Kanal laufen ausschliesslich die häufigen Zustands-Nachrichten (`RTC_UP`: `in`,
+`pong`; `RTC_DOWN`: `you`, `ping`), **ungeordnet und ohne Neuübertragung**: Ein verlorenes Paket ersetzt das
+nächste, und keins kann die folgenden aufhalten. Alles andere bleibt auf dem WebSocket, damit Lobby, Phasen und
+Ergebnisse zuverlässig und in Reihenfolge ankommen. Beide Seiten senden alle 0,5 s einen Herzschlag, der mitmeldet,
+ob sie die Gegenseite hören; benutzt wird der Kanal nur, solange in den letzten 1,5 s beide Richtungen getragen
+haben. Sonst geht alles über den WebSocket, und das Handy baut den Kanal neu auf. Weil Eingaben so auf zwei
+Wegen kommen können, verwirft `RemoteInput` überholte (`s` kleiner als die letzte; ein grosser Rücksprung heisst
+"Handy neu geladen").
 
 ## 2. Ordnerstruktur
 
@@ -96,7 +106,7 @@ krawall-open/
 │   │   │   ├── Bot.ts        Bot: läuft zum Ball, wählt und führt Schläge aus – liefert PlayerIntent
 │   │   │   ├── physics.ts    Rapier-Init, Kollisionsgruppen
 │   │   │   └── types.ts      PlayerIntent, SimEvent
-│   │   ├── input/          Tastatur + Maus
+│   │   ├── input/          KeyboardInput (Tastatur + Maus), GamepadInput (Gamepads, Standard-Belegung)
 │   │   ├── net/            RelayClient (Raum, Nachrichten), RemoteInput (Handy -> PlayerIntent),
 │   │   │                   Minikarte als Bild, QR-Code als SVG
 │   │   ├── audio/Sound.ts  WebAudio: Geräusche und Musik, alles erzeugt, keine Dateien
@@ -136,6 +146,7 @@ krawall-open/
 ├── e2e/kampf.e2e.cjs       End-to-End-Test: Display + zwei Handys (Items, Nahkampf, Stun, Trefferschutz)
 ├── e2e/chaos.e2e.cjs       End-to-End-Test: Golfcart, Wind, Zielwahl, restliche Items
 ├── e2e/modi.e2e.cjs        End-to-End-Test: Teams, Outfit, Emotes, Übersichtskamera, Team-Ergebnis
+├── e2e/geraete.e2e.cjs     End-to-End-Test: WebRTC samt Rückfall, Gyro-Zielen, Gamepad
 └── Dockerfile
 ```
 
@@ -149,7 +160,12 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
   Bildfrequenz des Monitors.
 - **Eine Eingabe-Schnittstelle für alle Quellen.** Tastatur, Gamepad, Handy und Bots liefern pro Schritt einen
   `PlayerIntent` (Bewegung, Zieldrehung, Sprung, Hechtsprung, Schlag gehalten, Schleichen, Winkelstufe). Die
-  Simulation kennt die Quelle nicht. `KeyboardInput` und `RemoteInput` (Handy) sind die zwei Quellen bisher.
+  Simulation kennt die Quelle nicht. Quellen: `KeyboardInput`, `PadState` (Gamepad), `RemoteInput` (Handy) und `BotBrain`.
+- **Gyro-Zielen (`controller/src/gyro.ts`):** Drehrate aus `devicemotion` (`rotationRate`), projiziert auf die
+  Richtung der Schwerkraft (`accelerationIncludingGravity`) – so zählt nur die Drehung um die senkrechte Achse,
+  gleich wie das Handy gehalten wird. Totzone 2 °/s. Das Handy addiert sie zum aufsummierten Zielwinkel `ay`;
+  das Display merkt keinen Unterschied zum Wischen. Persönliche Einstellung (localStorage), nicht Teil der
+  Match-Einstellungen.
 - **Eingabe vom Handy (`RemoteInput`):** Der Zustand kommt mit 30 Hz, die Simulation läuft mit 60 Hz. Die
   Zieldrehung wird deshalb über wenige Schritte verteilt (ruhige Kamera, rund 16 ms Verzögerung). Kommt 400 ms
   lang kein Zustand, bleibt der Golfer stehen. Ein sehr kurzer Tipp auf den Schlag-Button geht nicht verloren,
@@ -229,7 +245,7 @@ Wasser ist alles unter `waterLevel`. `CourseDef` fasst Löcher zu einem Kurs zus
 
 | Typ | Zweck |
 |---|---|
-| `MatchSettings` | Lobby-Einstellungen: Modus, Kurs, Lochzahl, Kamera, Wind, Nahkampf, Items an/aus, Teams, Gyro, Bots, Zeit-Überschreibungen |
+| `MatchSettings` | Lobby-Einstellungen: Modus, Kurs, Lochzahl, Kamera, Wind, Nahkampf, Items an/aus, Teams, Bots, Zeit-Überschreibungen |
 | `MatchState` | `phase`, `settings`, `holeIndex`, `holeOrder`, `phaseLeft`, `holeTime`, `wind`, `players`, `finishOrder`, `lastResults` |
 | `MatchPlayerState` | Punkte je Spieler: `totalPoints`, `holePoints[]`, `knockouts`, `team` |
 | `ScoreLine`, `HoleResultRow` | Punkte-Breakdown: jede Zeile hat `reason`, `points`, `detail` |
@@ -641,11 +657,11 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | **fertig** |
 | 8 | Grafik: Licht, Himmel, Gelände, Wasser, Vegetation, Golfer | **fertig** |
 | 9 | Neue Kurse (Wüste, Schnee), Biom-Look und Kurswahl in der Lobby | **fertig** |
-| 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | offen |
+| 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Noch nicht enthalten: Gyro-Zielen, WebRTC-Upgrade, Gamepad (Meilenstein 10).
+Alle geplanten Meilensteine sind umgesetzt.
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und
