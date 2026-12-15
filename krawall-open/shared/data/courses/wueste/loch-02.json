@@ -1,0 +1,54 @@
+{
+  "id": "wueste-02",
+  "name": "Canyonsprung",
+  "biome": "wueste",
+  "par": 3,
+  "bounds": { "minX": -58, "maxX": 58, "minZ": -24, "maxZ": 136 },
+  "cell": 2,
+  "waterLevel": null,
+  "killY": -12,
+  "base": { "height": 1.6, "surface": "rough" },
+  "border": { "width": 14, "height": 9 },
+  "shore": { "surface": "sand", "height": 0.4 },
+  "terrain": [
+    { "op": "noise", "amp": 0.8, "scale": 18, "seed": 61 },
+    { "op": "noise", "amp": 0.25, "scale": 6, "seed": 62 },
+
+    { "op": "ellipse", "x": 0, "z": -4, "rx": 10, "rz": 7, "h": 3.2, "blend": 6, "surface": "fairway" },
+    { "op": "path", "pts": [[0, 2, 3.0], [-8, 26, 2.2], [-16, 44, 1.8]], "w": 15, "blend": 5, "surface": "fairway" },
+    { "op": "path", "pts": [[-16, 70, 1.8], [-6, 88, 2.4], [6, 98, 2.8]], "w": 14, "blend": 5, "surface": "fairway" },
+
+    { "op": "ellipse", "x": 10, "z": 104, "rx": 14, "rz": 10, "h": 3.0, "blend": 5, "slope": [-0.012, 0.014], "surface": "green" },
+
+    { "op": "rect", "x": 0, "z": 57, "w": 220, "d": 16, "rot": 0.12, "h": -22, "blend": 2, "surface": "rock" },
+
+    { "op": "ellipse", "x": 26, "z": 96, "rx": 5, "rz": 4, "rot": 30, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -4, "z": 116, "rx": 6, "rz": 3.5, "rot": -10, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": 18, "z": 30, "rx": 7, "rz": 5, "rot": 20, "dh": -0.6, "blend": 3, "surface": "sand" }
+  ],
+  "props": [
+    { "type": "box", "x": -16, "z": 57, "y": 1.6, "size": [3.2, 0.4, 26], "rot": 0.12, "surface": "wood" },
+    { "type": "cylinder", "x": 34, "z": 82, "size": [2.2, 3.6], "surface": "rock" },
+    { "type": "cylinder", "x": -36, "z": 28, "size": [2.0, 3.0], "surface": "rock" }
+  ],
+  "scatter": [
+    { "kind": "tree", "count": 40, "seed": 63, "surfaces": ["rough"], "clearance": 5, "minSpacing": 7, "scale": [0.8, 1.4] },
+    { "kind": "rock", "count": 30, "seed": 64, "surfaces": ["rough", "sand"], "clearance": 3, "minSpacing": 8, "scale": [0.7, 1.6] }
+  ],
+  "tee": { "x": 0, "z": -4, "yaw": 0, "spacing": 2.1 },
+  "hole": { "x": 10, "z": 106 },
+  "checkpoints": [
+    { "x": -14, "z": 38 },
+    { "x": -12, "z": 76 }
+  ],
+  "itemSpawns": [
+    { "x": -4, "z": 16 },
+    { "x": 12, "z": 22 },
+    { "x": -18, "z": 34 },
+    { "x": -22, "z": 74 },
+    { "x": -2, "z": 86 },
+    { "x": 24, "z": 108 }
+  ],
+  "hazards": [],
+  "wind": { "min": 1, "max": 3 }
+}

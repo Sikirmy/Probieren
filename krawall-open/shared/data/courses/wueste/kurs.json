@@ -1,0 +1,10 @@
+{
+  "id": "wueste",
+  "name": "Sonnenkessel",
+  "biome": "wueste",
+  "holes": [
+    "wueste-01",
+    "wueste-02",
+    "wueste-03"
+  ]
+}

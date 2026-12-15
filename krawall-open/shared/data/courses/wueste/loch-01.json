@@ -1,0 +1,60 @@
+{
+  "id": "wueste-01",
+  "name": "Kaktusallee",
+  "biome": "wueste",
+  "par": 4,
+  "bounds": { "minX": -66, "maxX": 66, "minZ": -24, "maxZ": 182 },
+  "cell": 2,
+  "waterLevel": 0,
+  "killY": -12,
+  "base": { "height": 1.6, "surface": "rough" },
+  "border": { "width": 14, "height": 9 },
+  "shore": { "surface": "sand", "height": 0.4 },
+  "terrain": [
+    { "op": "noise", "amp": 1.4, "scale": 24, "seed": 51 },
+    { "op": "noise", "amp": 0.3, "scale": 7, "seed": 52 },
+
+    { "op": "ellipse", "x": -22, "z": 74, "rx": 15, "rz": 18, "rot": 15, "h": -2.4, "blend": 6 },
+
+    { "op": "ellipse", "x": 36, "z": 102, "rx": 12, "rz": 16, "rot": -20, "dh": 3.2, "blend": 11 },
+    { "op": "ellipse", "x": -40, "z": 128, "rx": 10, "rz": 14, "rot": 25, "dh": 2.6, "blend": 10 },
+
+    { "op": "ellipse", "x": 0, "z": -4, "rx": 10, "rz": 7, "h": 3.2, "blend": 6, "surface": "fairway" },
+    { "op": "path", "pts": [[0, 2, 3.0], [14, 30, 2.4], [16, 60, 2.2], [6, 92, 2.2], [-12, 122, 2.4], [-8, 148, 2.8]], "w": 16, "blend": 6, "surface": "fairway" },
+
+    { "op": "ellipse", "x": -4, "z": 156, "rx": 14, "rz": 11, "h": 3.0, "blend": 5, "slope": [-0.014, 0.012], "surface": "green" },
+
+    { "op": "ellipse", "x": 28, "z": 48, "rx": 7, "rz": 10, "rot": 10, "dh": -0.8, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -4, "z": 76, "rx": 6, "rz": 4.5, "rot": -30, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": 12, "z": 160, "rx": 5, "rz": 4, "rot": 30, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -20, "z": 166, "rx": 5.5, "rz": 3.5, "rot": -15, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -28, "z": 112, "rx": 6, "rz": 8, "rot": 20, "dh": -0.6, "blend": 3, "surface": "sand" }
+  ],
+  "props": [
+    { "type": "cylinder", "x": 30, "z": 76, "size": [2.4, 3.8], "surface": "rock" },
+    { "type": "cylinder", "x": -12, "z": 40, "size": [2.0, 3.0], "surface": "rock" },
+    { "type": "cylinder", "x": 24, "z": 132, "size": [2.2, 3.4], "surface": "rock" }
+  ],
+  "scatter": [
+    { "kind": "tree", "count": 70, "seed": 53, "surfaces": ["rough"], "clearance": 5, "minSpacing": 6, "scale": [0.8, 1.4] },
+    { "kind": "rock", "count": 40, "seed": 54, "surfaces": ["rough", "sand"], "clearance": 3, "minSpacing": 8, "scale": [0.7, 1.7] }
+  ],
+  "tee": { "x": 0, "z": -4, "yaw": 0, "spacing": 2.1 },
+  "hole": { "x": -6, "z": 158 },
+  "checkpoints": [
+    { "x": 16, "z": 58 },
+    { "x": 6, "z": 92 },
+    { "x": -12, "z": 124 }
+  ],
+  "itemSpawns": [
+    { "x": 10, "z": 24 },
+    { "x": 20, "z": 44 },
+    { "x": 10, "z": 66 },
+    { "x": 12, "z": 98 },
+    { "x": 0, "z": 108 },
+    { "x": -18, "z": 132 },
+    { "x": -2, "z": 140 }
+  ],
+  "hazards": [],
+  "wind": { "min": 1, "max": 3 }
+}

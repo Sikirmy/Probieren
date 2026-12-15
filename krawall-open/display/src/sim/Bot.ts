@@ -465,6 +465,8 @@ export class BotBrain {
     const radius = bal.ball.radius;
     const hole = sim.holePos;
     const water = sim.hole.waterLevel;
+    // Abgrund (Schlucht, Gletscherspalte): Unter dieser Höhe ist der Ball verloren.
+    const abyss = sim.hole.killY + 2;
     const v = shotVelocity(bal, angleIndex, power, yaw);
     let x = start.x;
     let y = start.y;
@@ -486,6 +488,7 @@ export class BotBrain {
         const ground = nav.heightAt(x, z);
         // Taucht der Ball über dem See unter die Wasseroberfläche, ist er weg – nicht erst am Seegrund.
         if (water !== null && ground < water && y < water) return FAIL;
+        if (ground < abyss && y < abyss) return FAIL;
         if (y <= ground + radius && vy < 0) {
           y = ground + radius;
           landed = true;
@@ -544,6 +547,7 @@ export class BotBrain {
       const nzp = z + vz * step;
       if (!terrain.inBounds(nxp, nzp, 1.5)) return FAIL;
       if (nav.heightAt(nxp, nzp) - nav.heightAt(x, z) > 0.6) break; // Wand oder Fels: Ball bleibt davor liegen
+      if (nav.heightAt(nxp, nzp) < abyss) return FAIL; // rollt in die Schlucht
       x = nxp;
       z = nzp;
       surface = this.surfaceAt(x, z);

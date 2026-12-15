@@ -4,10 +4,14 @@ import waldKurs from '../data/courses/wald/kurs.json';
 import wald01 from '../data/courses/wald/loch-01.json';
 import wald02 from '../data/courses/wald/loch-02.json';
 import wald03 from '../data/courses/wald/loch-03.json';
+import wuesteKurs from '../data/courses/wueste/kurs.json';
+import wueste01 from '../data/courses/wueste/loch-01.json';
+import wueste02 from '../data/courses/wueste/loch-02.json';
+import wueste03 from '../data/courses/wueste/loch-03.json';
 import type { CourseDef, HoleDef } from './models';
 
-const holeList = [wald01, wald02, wald03] as unknown as HoleDef[];
-const courseList = [waldKurs] as unknown as CourseDef[];
+const holeList = [wald01, wald02, wald03, wueste01, wueste02, wueste03] as unknown as HoleDef[];
+const courseList = [waldKurs, wuesteKurs] as unknown as CourseDef[];
 
 export const HOLES: ReadonlyMap<string, HoleDef> = new Map(holeList.map((hole) => [hole.id, hole]));
 export const COURSES: ReadonlyMap<string, CourseDef> = new Map(courseList.map((course) => [course.id, course]));

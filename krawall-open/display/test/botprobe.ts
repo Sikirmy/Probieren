@@ -1,4 +1,4 @@
-// Misst, wie Bots die Löcher spielen:  npx tsx display/test/botprobe.ts [Anzahl Bots] [Seed]
+// Misst, wie Bots die Löcher spielen:  npx tsx display/test/botprobe.ts [Anzahl Bots] [Seed] [Loch-Präfix]
 import { HOLES, cloneBalancing, mulberry32 } from '@krawall/shared';
 import { BotBrain } from '../src/sim/Bot';
 import { NavGrid } from '../src/sim/NavGrid';
@@ -11,7 +11,9 @@ const count = Number(process.argv[2] ?? 4);
 const seed = Number(process.argv[3] ?? 1);
 
 await initPhysics();
+const only = process.argv[4];
 for (const hole of HOLES.values()) {
+  if (only && !hole.id.startsWith(only)) continue;
   const bal = cloneBalancing();
   const sim = new SimWorld(hole, bal, seed);
   sim.slotCount = count;
