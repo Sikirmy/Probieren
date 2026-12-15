@@ -67,7 +67,7 @@ krawall-open/
 │   │   ├── protocol.ts     alle Nachrichten Handy ↔ Server ↔ Display
 │   │   ├── balancing.ts    Typ der Balancing-Datei
 │   │   ├── items.ts        Item-Register
-│   │   ├── courses.ts      Kurs- und Loch-Register
+│   │   ├── courses.ts      Kurs- und Loch-Register, Kurswahl (COURSE_CHOICES, Tour: courseHoleIds)
 │   │   ├── terrain.ts      Terrain-Generator (Loch-Datei → Höhenraster + Untergrund)
 │   │   ├── scoring.ts      Punkte eines Lochs als erklärte Zeilen (reine Funktion)
 │   │   ├── rules.ts        Modi und Teams; rulesFor(): was im gewählten Modus gilt (Items, Nahkampf, Zeiten, Teams)
@@ -76,7 +76,7 @@ krawall-open/
 │   ├── data/
 │   │   ├── balancing.json  alle Spielwerte
 │   │   ├── items.json      17 Items mit eigenen Namen und Parametern
-│   │   └── courses/wald/   kurs.json, loch-01.json bis loch-03.json
+│   │   └── courses/        wald/, wueste/, schnee/: je kurs.json und loch-01.json bis loch-03.json
 │   └── test/
 ├── display/                @krawall/display – Vite + Three.js + Rapier
 │   ├── src/
@@ -103,7 +103,7 @@ krawall-open/
 │   │   ├── render/         Stage (Renderer, Kacheln, Schatten-Regel), Kurs, Golfer, Ball, Kamera, Partikel,
 │   │   │                   OverviewCamera (eine Kamera für alle), cosmetics (Hüte, Gesichter, Muster, Schläger),
 │   │   │                   Sky (Himmel, Wolken), Surroundings (Landschaft, Wald, Berge), water (Wasser-Shader),
-│   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen),
+│   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen), biome (Look pro Landschaft),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
 │   │   │                   ItemViews (Koffer, Suchdackel, Schusslinie)
 │   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis,
@@ -530,7 +530,13 @@ elf stehen als Daten bereit; `ItemSystem.implemented(id)` sagt, welche schon ein
   Nahkampf, Trefferschutz, Items, Cart, Wind, Match, Scoring. Der Typ `Balancing` stellt beim Kompilieren sicher,
   dass kein Feld fehlt.
 - **`shared/data/items.json`** – die 17 Items. Jede Wirkung liest ihre Zahlen aus `params`.
-- **`shared/data/courses/<kurs>/`** – `kurs.json` und eine Datei pro Loch.
+- **`shared/data/courses/<kurs>/`** – `kurs.json` und eine Datei pro Loch. Ein neues Loch wird in
+  `shared/src/courses.ts` eingetragen; die Tests prüfen es dann automatisch (Daten, Wegenetz, vier Bots müssen
+  einlochen). Schluchten sind Gelände unter `killY` (`rect` mit `h: -22`), Brücken sind `box`-Objekte aus Holz.
+  Messen: `npx tsx display/test/botprobe.ts 4 1 <Loch-Präfix>`.
+- **Biom-Look** (`display/src/render/biome.ts`) – pro Landschaft Bodenfarben, Himmel/Nebel/Licht, Wasserfarbe,
+  Baumarten (Tanne/Laubbaum, Kaktus/Palme, verschneite Tanne), Felsen, Landschaft (Hügel, Wald, Berge oder
+  Tafelberge) und Kleinzeug (Gras, Blumen, Büsche). Unbekannte Biome sehen aus wie der Wald.
 
 ### Items (eigene Namen)
 
@@ -634,12 +640,12 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 6 | Golfcart, restliche Items, Wind, Hazards | **fertig** |
 | 7 | Modi, Übersichtskamera, Kosmetik, Emotes, UI-Polish, Sound | **fertig** |
 | 8 | Grafik: Licht, Himmel, Gelände, Wasser, Vegetation, Golfer | **fertig** |
-| 9 | Neue Kurse und Kurswahl in der Lobby | offen |
+| 9 | Neue Kurse (Wüste, Schnee), Biom-Look und Kurswahl in der Lobby | **fertig** |
 | 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | offen |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Noch nicht enthalten: Kurswahl (es gibt einen Kurs; Meilenstein 9), Gyro-Zielen, WebRTC-Upgrade, Gamepad (Meilenstein 10).
+Noch nicht enthalten: Gyro-Zielen, WebRTC-Upgrade, Gamepad (Meilenstein 10).
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und

@@ -166,6 +166,11 @@ describe('Roster: VIP', () => {
     expect(roster.patchSettings('a', { holes: 9 })).toBe(true);
     expect(roster.settings.holes).toBe(9);
     expect(roster.patchSettings('a', { holes: 9 })).toBe(false);
+    // Kurs: nur bekannte Kurse und die Tour.
+    expect(roster.patchSettings('a', { courseId: 'mond' })).toBe(false);
+    expect(roster.patchSettings('a', { courseId: 'wueste' })).toBe(true);
+    expect(roster.patchSettings('a', { courseId: 'tour' })).toBe(true);
+    expect(roster.settings.courseId).toBe('tour');
   });
 
   it('zählt die Bots in den Einstellungen mit', () => {

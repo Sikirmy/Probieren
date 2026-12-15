@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Terrain } from '@krawall/shared';
 import { windUniforms } from './trees';
 
-export function buildWaterMaterial(t: Terrain, level: number): THREE.ShaderMaterial {
+export function buildWaterMaterial(t: Terrain, level: number, colors: { shallow: number; deep: number }): THREE.ShaderMaterial {
   const w = t.nx + 1;
   const h = t.nz + 1;
   // Halbe Genauigkeit: lässt sich überall linear filtern (Float32 nicht auf jedem Gerät).
@@ -29,8 +29,8 @@ export function buildWaterMaterial(t: Terrain, level: number): THREE.ShaderMater
         // Weltkoordinate -> Texturkoordinate (Mitte der Texel).
         uOrigin: { value: new THREE.Vector2(t.minX - t.cell / 2, t.minZ - t.cell / 2) },
         uSize: { value: new THREE.Vector2(w * t.cell, h * t.cell) },
-        uShallow: { value: new THREE.Color(0x5fe0e8) },
-        uDeep: { value: new THREE.Color(0x1f86c9) },
+        uShallow: { value: new THREE.Color(colors.shallow) },
+        uDeep: { value: new THREE.Color(colors.deep) },
         uFoam: { value: new THREE.Color(0xffffff) },
       },
     ]),

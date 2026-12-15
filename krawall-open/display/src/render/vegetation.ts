@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { hash2 } from '@krawall/shared';
 import type { Terrain } from '@krawall/shared';
 import { swayMaterial } from './trees';
+import type { BiomeTheme, HslRange } from './biome';
 
 /** Mindestabstand zu Abschlag, Loch und Spielfläche, damit nichts Wichtiges verdeckt wird. */
 export interface KeepClear {
@@ -82,7 +83,7 @@ function mats() {
 
 const FLOWER_COLORS = [0xffffff, 0xffe14d, 0xff7eb6, 0xb58cff, 0xff6a4d];
 
-export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], seed: number): THREE.Group {
+export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], seed: number, theme: BiomeTheme): THREE.Group {
   const group = new THREE.Group();
   group.name = 'vegetation';
   const free = (x: number, z: number) => keepClear.every((k) => Math.hypot(x - k.x, z - k.z) > k.r);
@@ -92,6 +93,8 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
   const pos = new THREE.Vector3();
   const scale = new THREE.Vector3();
   const color = new THREE.Color();
+  const tint = (range: HslRange, i: number, salt: number) =>
+    color.setHSL(range[0] + (range[1] - range[0]) * hash2(i, salt, seed), range[2], range[3] + (range[4] - range[3]) * hash2(i, salt + 1, seed));
 
   const scatter = (count: number, salt: number, accept: (x: number, z: number, surface: string) => boolean) => {
     const out: { x: number; y: number; z: number; r: number; s: number }[] = [];
@@ -107,7 +110,7 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
 
   // Gras: viel im Rough, ein wenig am Rand des Fairways.
   // Feines (Gras, Blumen) heisst "fine": bei vielen Kacheln blendet CourseView es aus.
-  const tufts = scatter(Math.min(6000, Math.round(area / 3)), 10, (_x, _z, s) => s === 'rough');
+  const tufts = scatter(Math.round(Math.min(6000, area / 3) * theme.grass.amount), 10, (_x, _z, s) => s === 'rough');
   if (tufts.length > 0) {
     const mesh = new THREE.InstancedMesh(
       tuft(),
@@ -118,7 +121,7 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
       quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.r);
       matrix.compose(pos.set(p.x, p.y - 0.03, p.z), quat, scale.set(p.s, p.s * (0.8 + (i % 5) * 0.12), p.s));
       mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color.setHSL(0.27 + hash2(i, 1, seed) * 0.05, 0.55, 0.42 + hash2(i, 2, seed) * 0.1));
+      mesh.setColorAt(i, tint(theme.grass.hsl, i, 1));
     });
     mesh.receiveShadow = true;
     mesh.name = 'fine';
@@ -126,7 +129,7 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
   }
 
   // Blumen in Gruppen: nur dort, wo ein Rauschen "Wiese" sagt.
-  const flowers = scatter(Math.min(1000, Math.round(area / 20)), 20, (x, z, s) => s === 'rough' && hash2(Math.floor(x / 9), Math.floor(z / 9), seed + 4) < 0.35);
+  const flowers = scatter(theme.flowers ? Math.min(1000, Math.round(area / 20)) : 0, 20, (x, z, s) => s === 'rough' && hash2(Math.floor(x / 9), Math.floor(z / 9), seed + 4) < 0.35);
   if (flowers.length > 0) {
     const mesh = new THREE.InstancedMesh(flower(), mats().flower, flowers.length);
     flowers.forEach((p, i) => {
@@ -141,14 +144,14 @@ export function buildVegetation(t: Terrain, keepClear: readonly KeepClear[], see
   }
 
   // Büsche am Rand des Platzes und im Rough.
-  const bushes = scatter(Math.min(140, Math.round(area / 260)), 30, (x, z, s) => s === 'rough' && t.edgeDistance(x, z) < 12);
+  const bushes = scatter(Math.round(Math.min(140, area / 260) * theme.bushes.amount), 30, (x, z, s) => s === 'rough' && t.edgeDistance(x, z) < 12);
   if (bushes.length > 0) {
     const mesh = new THREE.InstancedMesh(bush(), mats().bush, bushes.length);
     bushes.forEach((p, i) => {
       quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, p.r);
       matrix.compose(pos.set(p.x, p.y - 0.1, p.z), quat, scale.set(p.s, p.s * 0.85, p.s));
       mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color.setHSL(0.29 + hash2(i, 5, seed) * 0.06, 0.5, 0.3 + hash2(i, 6, seed) * 0.08));
+      mesh.setColorAt(i, tint(theme.bushes.hsl, i, 5));
     });
     mesh.castShadow = true;
     mesh.receiveShadow = true;

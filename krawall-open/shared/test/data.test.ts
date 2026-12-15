@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BALANCING,
   COURSES,
+  COURSE_CHOICES,
+  TOUR_ID,
+  courseHoleIds,
+  courseOfHole,
   HOLES,
   ITEMS,
   MAX_PLAYERS,
@@ -117,5 +121,25 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     expect(a).toEqual(b);
     expect(a.length).toBeGreaterThan(0);
     for (const s of a) expect(terrain.surfaceAt(s.x, s.z)).not.toBe('fairway');
+  });
+});
+
+describe('Kurswahl', () => {
+  it('bietet jeden Kurs und die Tour an', () => {
+    expect(COURSE_CHOICES.map((c) => c.id)).toEqual([...COURSES.keys(), TOUR_ID]);
+    for (const course of COURSES.values()) expect(courseHoleIds(course.id)).toEqual(course.holes);
+  });
+
+  it('Tour: jedes Loch genau einmal, die Kurse im Wechsel', () => {
+    const tour = courseHoleIds(TOUR_ID);
+    expect(new Set(tour).size).toBe(HOLES.size);
+    expect(tour).toHaveLength(HOLES.size);
+    // Die ersten Löcher stammen aus lauter verschiedenen Kursen.
+    const first = tour.slice(0, COURSES.size).map((id) => courseOfHole(id)?.id);
+    expect(new Set(first).size).toBe(COURSES.size);
+  });
+
+  it('jedes Loch hat das Biom seines Kurses', () => {
+    for (const hole of HOLES.values()) expect(hole.biome).toBe(courseOfHole(hole.id)?.biome);
   });
 });

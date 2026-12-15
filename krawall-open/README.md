@@ -4,8 +4,8 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 8 – überarbeitete Grafik.** Dazu aus Meilenstein 7: Modi, Teams, Übersichtskamera,
-Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per
+**Stand: Meilenstein 9 – drei Kurse und Kurswahl.** Dazu aus Meilenstein 8 die überarbeitete Grafik und aus
+Meilenstein 7 Modi, Teams, Übersichtskamera, Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per
 QR-Code bei. Ein Match geht über drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer
 zuerst einlocht, bekommt die meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs liegen Item-Koffer:
 Alle 17 Items sind spielbar – vom Golfcart über Luftschlag und Frost-Bombe bis zum Fernrohr-Schuss –, dazu der
@@ -16,8 +16,11 @@ Statt Splitscreen gibt es auf Wunsch eine **Übersichtskamera** für alle. Golfe
 alberne Schläger und Ball-Spuren, die man durch Spielen freischaltet, und schicken **Emotes** vom Handy. Das
 Display spielt Musik und Geräusche. Die Welt hat einen Himmel mit Wolken, Hügel und Wald rund um den Platz,
 Wasser mit Schaum am Ufer, Gras und Blumen; die Golfer sind runde Cartoon-Figuren mit Umriss.
+Drei Kurse mit eigener Landschaft stehen zur Wahl – **Moosgrund** (Wald), **Sonnenkessel** (Wüste mit Oase,
+Canyon und Dünen) und **Frostspitz** (Schnee mit Eissee, Gletscherspalten und Gipfel) – oder die **Grosse Tour**
+durch alle drei.
 
-Geplant: **Meilenstein 9** neue Kurse und Kurswahl, **Meilenstein 10** Gyro-Zielen, Gamepad und WebRTC.
+Geplant: **Meilenstein 10** Gyro-Zielen, Gamepad und WebRTC.
 
 | Lobby | Im Loch: acht Spieler, acht Kacheln |
 |---|---|
@@ -42,6 +45,12 @@ Geplant: **Meilenstein 9** neue Kurse und Kurswahl, **Meilenstein 10** Gyro-Ziel
 | Golfcart | Zielwahl für die Himmelspost am Handy |
 |---|---|
 | ![Kachel: Simi sitzt im Golfcart, darunter der Hinweis „Aussteigen“; im Info-Feld der Wind](docs/bild-cart.png) | ![Handy: Die Minikarte ist gross aufgeklappt, oben „Tippe auf die Karte: Ziel wählen“ und „Abbrechen“](docs/bild-handy-zielwahl.png) |
+
+| Sonnenkessel (Wüste) | Frostspitz (Schnee) |
+|---|---|
+| ![Wüstenloch Kaktusallee: grünes Fairway im orangen Sand, Kakteen und Palmen, eine türkise Oase, Tafelberge am Horizont](docs/bild-wueste.png) | ![Schneeloch Gletscherspalte: grünes Fairway im Schnee, verschneite Tannen, eine Holzbrücke über die erste Spalte](docs/bild-schnee.png) |
+
+![Handy, Reiter Match: unter den Modi vier Kurs-Karten – Moosgrund, Sonnenkessel (gewählt), Frostspitz und Grosse Tour](docs/bild-handy-kurswahl.png)
 
 Architektur, Datenmodelle und alle Nachrichtentypen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
@@ -96,7 +105,18 @@ ersten Start „Zugriff zulassen“ wählen).
   oder ist sein Handy länger als 10 s weg, wird der nächste Spieler VIP.
 - „Match starten“ ist erst frei, wenn alle verbundenen Spieler bereit sind. Ein getrenntes Handy hält die
   anderen nicht auf. Bots sind immer bereit.
-- Der Kurs „Moosgrund“ hat drei Löcher. Bei 6, 9 oder 18 Löchern wird er mehrmals hintereinander gespielt.
+- Der VIP wählt im Reiter **Match** den **Kurs**; die Lobby am Display wechselt sofort in dessen Landschaft.
+  Jeder Kurs hat drei Löcher und wird bei 6, 9 oder 18 Löchern mehrmals hintereinander gespielt. Die
+  **Grosse Tour** nimmt reihum je ein Loch aus jedem Kurs: Schon bei 3 Löchern kommt jede Landschaft dran, bei 9
+  jedes Loch einmal.
+
+  | Kurs | Landschaft | Löcher |
+  |---|---|---|
+  | Moosgrund | Wald | Mooslichtung (Par 4), Bachsprung (Par 3), Holzweg (Par 5) |
+  | Sonnenkessel | Wüste | Kaktusallee (Par 4, Oase), Canyonsprung (Par 3, Schlucht mit Brücke), Dünenmeer (Par 5) |
+  | Frostspitz | Schnee | Eisbahn (Par 4, glatter Eissee als Abkürzung), Gletscherspalte (Par 3, zwei Spalten), Gipfelsturm (Par 5, bergauf) |
+
+  Wer in eine Schlucht oder Spalte fällt, landet wie im Wasser am letzten sicheren Punkt.
 - Die Lobby am Handy hat drei Reiter: **Golfer** (Name, Farbe, Figur), **Outfit** (Kosmetik) und **Match**
   (Einstellungen; ändern darf nur der VIP, alle anderen sehen sie). Rechts steht immer „Bereit“ und eine
   Zusammenfassung der Regeln; die Lobby am Display zeigt dieselbe Zusammenfassung.

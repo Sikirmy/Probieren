@@ -8,8 +8,9 @@ import { disposeObject } from './dispose';
 import { buildSurroundings } from './Surroundings';
 import { buildWaterMaterial } from './water';
 import { buildVegetation } from './vegetation';
-import { treeGeometries, windUniforms } from './trees';
-import { CHECKPOINT_ACTIVE, CHECKPOINT_INACTIVE, SURFACE_COLORS } from './palette';
+import { plantTrees, windUniforms } from './trees';
+import { CHECKPOINT_ACTIVE, CHECKPOINT_INACTIVE } from './palette';
+import { biomeTheme, type BiomeTheme } from './biome';
 
 export class CourseView {
   readonly root = new THREE.Group();
@@ -17,10 +18,12 @@ export class CourseView {
   private readonly flag: THREE.Mesh;
   private time = 0;
   private detail = true;
+  readonly theme: BiomeTheme;
 
   constructor(private readonly sim: SimWorld) {
+    this.theme = biomeTheme(sim.hole.biome);
     this.root.add(this.buildTerrain());
-    this.root.add(buildSurroundings(sim.terrain, sim.hole.waterLevel));
+    this.root.add(buildSurroundings(sim.terrain, sim.hole.waterLevel, this.theme));
     const tee = teePosition(sim.hole, sim.terrain, 3, 8);
     this.root.add(
       buildVegetation(
@@ -31,6 +34,7 @@ export class CourseView {
           ...sim.checkpoints.map((c) => ({ x: c.x, z: c.z, r: 4 })),
         ],
         sim.hole.id.length * 31 + 7,
+        this.theme,
       ),
     );
     if (sim.hole.waterLevel !== null) this.root.add(this.buildWater(sim.hole.waterLevel));
@@ -54,7 +58,7 @@ export class CourseView {
     const color = new THREE.Color();
     for (let t = 0; t < indices.length / 3; t++) {
       const surface = SURFACE_TYPES[terrain.triSurface[t]];
-      color.setHex(SURFACE_COLORS[surface]);
+      color.setHex(this.theme.surfaces[surface]);
       for (let k = 0; k < 3; k++) {
         const v = indices[t * 3 + k];
         sum[v * 3] += color.r;
@@ -97,7 +101,7 @@ export class CourseView {
     const t = this.sim.terrain;
     const geometry = new THREE.PlaneGeometry(t.maxX - t.minX + 40, t.maxZ - t.minZ + 40);
     geometry.rotateX(-Math.PI / 2);
-    const material = buildWaterMaterial(t, level);
+    const material = buildWaterMaterial(t, level, this.theme.water);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set((t.minX + t.maxX) / 2, level, (t.minZ + t.maxZ) / 2);
     mesh.renderOrder = 1;
@@ -109,7 +113,7 @@ export class CourseView {
     const group = new THREE.Group();
     group.name = 'props';
     for (const prop of this.sim.hole.props) {
-      const color = new THREE.Color(prop.color ?? SURFACE_COLORS[prop.surface]);
+      const color = new THREE.Color(prop.color ?? this.theme.surfaces[prop.surface]);
       const material = new THREE.MeshLambertMaterial({ color, flatShading: true });
       let mesh: THREE.Mesh;
       if (prop.type === 'box') {
@@ -140,27 +144,9 @@ export class CourseView {
     const up = new THREE.Vector3(0, 1, 0);
     const color = new THREE.Color();
 
-    if (trees.length > 0) {
-      // Zwei Baumarten: meist Tannen, dazwischen Laubbäume.
-      const kit = treeGeometries();
-      for (const kind of [0, 1]) {
-        const list = trees.filter((s) => (hash2(Math.round(s.x * 10), Math.round(s.z * 10), 31) < 0.72 ? 0 : 1) === kind);
-        if (list.length === 0) continue;
-        const shape = kind === 0 ? kit.pine : kit.round;
-        const trunks = new THREE.InstancedMesh(shape.trunk, kit.trunkMaterial, list.length);
-        const crowns = new THREE.InstancedMesh(shape.crown, kit.crownMaterial, list.length);
-        list.forEach((s, i) => {
-          quat.setFromAxisAngle(up, s.rot);
-          matrix.compose(new THREE.Vector3(s.x, s.y - 0.15, s.z), quat, new THREE.Vector3(s.scale, s.scale, s.scale));
-          trunks.setMatrixAt(i, matrix);
-          crowns.setMatrixAt(i, matrix);
-          const hue = kind === 0 ? 0.36 + hash2(i, 2, 5) * 0.06 : 0.25 + hash2(i, 2, 5) * 0.07;
-          crowns.setColorAt(i, color.setHSL(hue, 0.55, 0.28 + hash2(i, 9, 1) * 0.1));
-        });
-        trunks.castShadow = crowns.castShadow = true;
-        trunks.userData.shared = crowns.userData.shared = true;
-        group.add(trunks, crowns);
-      }
+    // Zwei Baumarten je nach Biom (Tanne/Laubbaum, Kaktus/Palme, verschneite Tanne …).
+    for (const mesh of plantTrees(trees.map((s) => ({ x: s.x, y: s.y, z: s.z, s: s.scale, r: s.rot })), this.theme, 0.15)) {
+      group.add(mesh);
     }
 
     if (rocks.length > 0) {
@@ -177,7 +163,8 @@ export class CourseView {
           new THREE.Vector3(0.95 * s.scale, 0.72 * s.scale, 0.95 * s.scale),
         );
         mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, color.setHSL(0.6, 0.06, 0.5 + hash2(i, 4, 8) * 0.12));
+        const [h0, h1, sat, l0, l1] = this.theme.rocks;
+        mesh.setColorAt(i, color.setHSL(h0 + (h1 - h0) * hash2(i, 3, 8), sat, l0 + (l1 - l0) * hash2(i, 4, 8)));
       });
       mesh.castShadow = true;
       mesh.receiveShadow = true;

@@ -87,6 +87,14 @@ let diag = async () => {};
   check('VIP stellt 9 Löcher ein – das Display zeigt es', true);
   await holesRow.locator('.seg-item', { hasText: /^3$/ }).tap();
   await display.waitForFunction(() => /3 Löcher/.test(document.querySelector('.lobby-info')?.textContent ?? ''), null, { timeout: 10000 });
+  // Kurswahl: Die Lobby zeigt sofort die neue Landschaft, dann zurück zum Wald.
+  const courseCard = (name) => simi.locator('.course-grid .mode-card', { hasText: name });
+  check('Handy bietet vier Kurse an (mit Tour)', (await simi.locator('.course-grid .mode-card').count()) === 4 && (await courseCard('Moosgrund').getAttribute('class')).includes('active'));
+  await courseCard('Frostspitz').tap();
+  await display.waitForFunction(() => /^Kurs Frostspitz/.test(document.querySelector('.lobby-info')?.textContent ?? ''), null, { timeout: 10000 });
+  check('VIP wählt Frostspitz – Display zeigt Kurs und Schnee-Loch', (await display.evaluate(() => window.game.sim.hole.biome)) === 'schnee');
+  await courseCard('Moosgrund').tap();
+  await display.waitForFunction(() => /^Kurs Moosgrund/.test(document.querySelector('.lobby-info')?.textContent ?? ''), null, { timeout: 10000 });
   const plus = simi.locator('.set-row', { hasText: 'Bots' }).locator('.seg-item', { hasText: '+' });
   const minus = simi.locator('.set-row', { hasText: 'Bots' }).locator('.seg-item', { hasText: '−' });
   await plus.tap(); await plus.tap(); await plus.tap();

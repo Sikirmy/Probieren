@@ -16,7 +16,9 @@ import {
   RECONNECT_GRACE_MS,
   SIM_TICK_RATE,
   angleDiff,
-  getCourse,
+  courseChoiceName,
+  courseHoleIds,
+  courseOfHole,
   getHole,
   COSMETICS,
   COSMETIC_SLOTS,
@@ -64,7 +66,6 @@ import { ItemViews } from '../render/ItemViews';
 import { spareRect, viewLayout } from '../render/layout';
 import { LobbyScene } from '../render/LobbyScene';
 import { OverviewCamera } from '../render/OverviewCamera';
-import { SURFACE_COLORS } from '../render/palette';
 import { Particles } from '../render/Particles';
 import { ShotPreview } from '../render/ShotPreview';
 import { Stage } from '../render/Stage';
@@ -284,7 +285,9 @@ export class Game {
 
   /** Löcher des gewählten Kurses in Spielreihenfolge (mit ?hole=<id> beginnt er dort). */
   private courseHoles(): string[] {
-    const holes = [...getCourse(this.roster.settings.courseId).holes];
+    let holes = courseHoleIds(this.roster.settings.courseId);
+    // Ein Loch aus einem anderen Kurs: dann eben dieser Kurs.
+    if (this.firstHole && !holes.includes(this.firstHole)) holes = [...(courseOfHole(this.firstHole)?.holes ?? holes)];
     const start = this.firstHole ? holes.indexOf(this.firstHole) : -1;
     return start > 0 ? [...holes.slice(start), ...holes.slice(0, start)] : holes;
   }
@@ -296,6 +299,7 @@ export class Game {
     this.sim = new SimWorld(getHole(this.holeId), BALANCING, (Math.random() * 0x7fffffff) | 0);
     this.course = new CourseView(this.sim);
     this.stage.scene.add(this.course.root);
+    this.stage.setTheme(this.course.theme);
     this.stage.sky.setCenter((this.sim.terrain.minX + this.sim.terrain.maxX) / 2, (this.sim.terrain.minZ + this.sim.terrain.maxZ) / 2);
     // Regeln des Modus: Nahkampf, Items, Respawn der Koffer, Teams und Eigenbeschuss.
     const rules = this.rules;
@@ -373,12 +377,7 @@ export class Game {
     this.matchRules = null;
     this.overviewCam = null;
     this.hud.overview.clear();
-    this.holeId = this.courseHoles()[0];
-    this.buildWorld();
-    const scene = (this.lobbyScene = new LobbyScene(this.sim));
-    this.stage.scene.add(scene.root);
-    this.stage.views = [{ camera: scene.camera, focus: () => scene.focus }];
-    this.layoutKey = '';
+    this.showLobbyCourse();
     this.bannerLeft = 0;
     this.relay.lock(false);
     if (resetReady) this.roster.resetReady();
@@ -462,6 +461,16 @@ export class Game {
     this.rosterChanged();
   }
 
+  /** Lobby-Bild am ersten Loch der Kurswahl – wechselt der VIP den Kurs, wechselt die Landschaft mit. */
+  private showLobbyCourse(): void {
+    this.holeId = this.courseHoles()[0];
+    this.buildWorld();
+    const scene = (this.lobbyScene = new LobbyScene(this.sim));
+    this.stage.scene.add(scene.root);
+    this.stage.views = [{ camera: scene.camera, focus: () => scene.focus }];
+    this.layoutKey = '';
+  }
+
   private updateLobby(dt: number): void {
     const scene = this.lobbyScene;
     if (!scene) return;
@@ -513,7 +522,7 @@ export class Game {
     lobby.join.update(this.relay.status, this.relay.room, this.relay.lanAddresses);
     lobby.setSpectators(this.roster.spectators.length);
     lobby.setInfo(
-      [`Kurs ${getCourse(settings.courseId).name}`, ...describeSettings(settings, BALANCING)].join(' · ') +
+      [`Kurs ${courseChoiceName(settings.courseId)}`, ...describeSettings(settings, BALANCING)].join(' · ') +
         (settings.bots > 0 ? ` · ${settings.bots} ${settings.bots === 1 ? 'Bot' : 'Bots'}` : ''),
     );
 
@@ -1211,7 +1220,7 @@ export class Game {
           this.sound.bounce(e.speed);
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, {
             count: Math.min(14, 3 + Math.round(e.speed)),
-            colors: [SURFACE_COLORS[e.surface], 0xffffff],
+            colors: [this.course.theme.surfaces[e.surface], 0xffffff],
             speed: 2.5,
             up: Math.min(5, e.speed * 0.3),
             life: 0.6,
@@ -1664,8 +1673,10 @@ export class Game {
         break;
       case 'settings':
         // Regeln lassen sich nur in der Lobby ändern; Schatten und Musik jederzeit.
+        const course = this.roster.settings.courseId;
         if (this.roster.patchSettings(from, this.phase === 'lobby' ? message.patch : { shadows: message.patch?.shadows, music: message.patch?.music })) {
           this.applySettings();
+          if (this.phase === 'lobby' && this.roster.settings.courseId !== course) this.showLobbyCourse();
           this.broadcastLobby();
         }
         break;

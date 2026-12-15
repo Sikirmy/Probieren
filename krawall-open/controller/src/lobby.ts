@@ -7,6 +7,8 @@ import {
   CHARACTERS,
   COSMETICS,
   COSMETIC_SLOTS,
+  COURSE_CHOICES,
+  courseChoiceName,
   GAME_MODES,
   HOLE_COUNTS,
   ITEMS,
@@ -296,7 +298,7 @@ export class LobbyView {
 
     // Match-Einstellungen
     this.renderMatch(state.settings, isVip, players.length);
-    this.summary.textContent = describeSettings(state.settings, BALANCING).join(' · ');
+    this.summary.textContent = [courseChoiceName(state.settings.courseId), ...describeSettings(state.settings, BALANCING)].join(' · ');
 
     // Bereit / Start
     this.readyButton.hidden = !isPlayer;
@@ -353,6 +355,17 @@ export class LobbyView {
       el('b', '', b, m.name);
       el('small', '', b, m.short);
       b.dataset.patch = JSON.stringify({ mode: m.id });
+      b.disabled = !isVip;
+    }
+
+    el('h2', '', page, 'Kurs');
+    const courses = el('div', 'mode-grid course-grid', page);
+    for (const c of COURSE_CHOICES) {
+      const b = el('button', `mode-card${settings.courseId === c.id ? ' active' : ''}`, courses);
+      el('span', 'mode-icon', b, c.icon);
+      el('b', '', b, c.name);
+      el('small', '', b, c.short);
+      b.dataset.patch = JSON.stringify({ courseId: c.id });
       b.disabled = !isVip;
     }
 

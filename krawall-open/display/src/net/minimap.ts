@@ -4,7 +4,8 @@
 //   Bild-x = (maxX - x) / (maxX - minX),  Bild-y = (maxZ - z) / (maxZ - minZ)
 
 import { DEG2RAD, SURFACE_TYPES } from '@krawall/shared';
-import { SURFACE_COLORS, WATER_COLOR } from '../render/palette';
+import { WATER_COLOR } from '../render/palette';
+import { biomeTheme } from '../render/biome';
 import type { SimWorld } from '../sim/SimWorld';
 
 /** Bildpunkte pro Meter. */
@@ -14,6 +15,7 @@ const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 export function renderMinimap(sim: SimWorld): string {
   const t = sim.terrain;
+  const colors = biomeTheme(sim.hole.biome).surfaces;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round((t.maxX - t.minX) * SCALE);
   canvas.height = Math.round((t.maxZ - t.minZ) * SCALE);
@@ -27,7 +29,7 @@ export function renderMinimap(sim: SimWorld): string {
   const paths = new Map<string, Path2D>();
   for (let tri = 0; tri < indices.length / 3; tri++) {
     const surface = SURFACE_TYPES[t.triSurface[tri]];
-    const color = hex(surface === 'water' ? WATER_COLOR : SURFACE_COLORS[surface]);
+    const color = hex(surface === 'water' ? WATER_COLOR : colors[surface]);
     let path = paths.get(color);
     if (!path) paths.set(color, (path = new Path2D()));
     for (let k = 0; k < 3; k++) {
@@ -47,13 +49,13 @@ export function renderMinimap(sim: SimWorld): string {
 
   // Bäume und Felsen als Punkte, Brücken und Felsbrocken als Flächen.
   for (const s of sim.scatter) {
-    ctx.fillStyle = s.kind === 'tree' ? '#256b2c' : '#7d8492';
+    ctx.fillStyle = s.kind === 'tree' ? (sim.hole.biome === 'wueste' ? '#3f7a34' : '#256b2c') : '#7d8492';
     ctx.beginPath();
     ctx.arc(px(s.x), py(s.z), (s.kind === 'tree' ? 1.5 : 1) * s.scale * SCALE, 0, Math.PI * 2);
     ctx.fill();
   }
   for (const prop of sim.hole.props) {
-    ctx.fillStyle = prop.color ?? hex(SURFACE_COLORS[prop.surface]);
+    ctx.fillStyle = prop.color ?? hex(colors[prop.surface]);
     ctx.save();
     ctx.translate(px(prop.x), py(prop.z));
     if (prop.type === 'box') {

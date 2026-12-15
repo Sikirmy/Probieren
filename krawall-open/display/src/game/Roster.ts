@@ -1,7 +1,7 @@
 // Wer im Raum ist: Spieler und Zuschauer, ihre Profile, Bereit-Status, Verbindung und der VIP.
 // Reine Logik ohne Grafik und Netz – das Display ist die Quelle, die Handys bekommen Kopien (LobbyState).
 
-import { CHARACTERS, DEFAULT_SETTINGS, GAME_MODES, HOLE_COUNTS, ITEMS_BY_ID, ITEM_RESPAWNS, MAX_PLAYERS, PLAYER_COLORS, TIME_SCALES, cleanCosmetics } from '@krawall/shared';
+import { CHARACTERS, DEFAULT_SETTINGS, GAME_MODES, HOLE_COUNTS, ITEMS_BY_ID, ITEM_RESPAWNS, MAX_PLAYERS, PLAYER_COLORS, TIME_SCALES, cleanCosmetics, isCourseChoice } from '@krawall/shared';
 import type { Cosmetics, LobbyState, MatchSettings, PlayerId, PlayerProfile } from '@krawall/shared';
 
 /** phone = Handy · keyboard = Tastatur am Display (Dev-Hilfe) · bot = vom Display gesteuerter Mitspieler. */
@@ -296,6 +296,7 @@ export class Roster {
     if ((HOLE_COUNTS as readonly unknown[]).includes(p.holes)) next.holes = p.holes as MatchSettings['holes'];
     if (GAME_MODES.some((m) => m.id === p.mode)) next.mode = p.mode as MatchSettings['mode'];
     if (p.camera === 'split' || p.camera === 'overview') next.camera = p.camera;
+    if (isCourseChoice(p.courseId)) next.courseId = p.courseId;
     if (p.teamCount === 2 || p.teamCount === 3 || p.teamCount === 4) next.teamCount = p.teamCount;
     if ((ITEM_RESPAWNS as readonly unknown[]).includes(p.itemRespawn)) next.itemRespawn = p.itemRespawn as number;
     if ((TIME_SCALES as readonly unknown[]).includes(p.timeScale)) next.timeScale = p.timeScale as number;

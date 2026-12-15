@@ -12,6 +12,7 @@ const CLOUDS = 26;
 export class Sky {
   readonly root = new THREE.Group();
   private readonly clouds: THREE.InstancedMesh;
+  private readonly domeMaterial: THREE.ShaderMaterial;
   private readonly cloudData: { angle: number; radius: number; y: number; scale: number; speed: number }[] = [];
   private readonly matrix = new THREE.Matrix4();
   private readonly quat = new THREE.Quaternion();
@@ -20,9 +21,7 @@ export class Sky {
   private readonly center = new THREE.Vector3();
 
   constructor() {
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(SKY_RADIUS, 32, 16),
-      new THREE.ShaderMaterial({
+    this.domeMaterial = new THREE.ShaderMaterial({
         uniforms: {
           zenith: { value: new THREE.Color(SKY_ZENITH) },
           horizon: { value: new THREE.Color(SKY_HORIZON) },
@@ -55,8 +54,8 @@ export class Sky {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-      }),
-    );
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 32, 16), this.domeMaterial);
     dome.name = 'sky';
     // Zuletzt zeichnen: Der Tiefentest lässt den Himmel nur dort durch, wo noch nichts ist (spart einen
     // ganzen Bildschirm voll Pixel pro Kachel).
@@ -107,6 +106,13 @@ export class Sky {
     }
     this.root.add(this.clouds);
     this.update(0);
+  }
+
+  setColors(zenith: number, horizon: number, ground: number): void {
+    const u = this.domeMaterial.uniforms;
+    (u.zenith.value as THREE.Color).setHex(zenith);
+    (u.horizon.value as THREE.Color).setHex(horizon);
+    (u.ground.value as THREE.Color).setHex(ground);
   }
 
   /** Wolken kreisen um diesen Punkt (Mitte des Lochs). */
