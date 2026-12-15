@@ -89,9 +89,9 @@ export interface Balancing {
     spinKeepOnBounce: number;
     /** Zusätzlicher Tempoverlust bei steilem Aufschlag (0 = keiner, 1 = senkrecht bleibt der Ball stehen). */
     steepImpactLoss: number;
+    /** Schnellere fremde Bälle hauen Spieler um (Knockout-Stufe `ko`). */
     stunSpeed: number;
-    stunDuration: number;
-    stunKnockback: number;
+    ko: number;
   };
   hole: {
     radius: number;
@@ -115,16 +115,33 @@ export interface Balancing {
   melee: {
     range: number;
     cooldown: number;
-    stun: number;
-    knockback: number;
+    /** Knockout-Stufe (1 = leicht, 2 = mittel, 3 = stark). */
+    ko: number;
     speedBoost: number;
     speedBoostDuration: number;
     /** Öffnungswinkel des Schwungs in Grad, um die Blickrichtung des Golfers. */
     arcDeg: number;
-    /** Senkrechter Anteil des Rückstosses (m/s) – der Getroffene hebt kurz ab. */
-    hop: number;
   };
-  protection: { window: number; secondHitStunMul: number; invulnerableDuration: number };
+  /**
+   * Knockout: Wer getroffen wird, fliegt als Ragdoll davon. Stufe 1–3 = leicht, mittel, stark
+   * (Flugweite auf ebenem Boden in m und Abflugwinkel).
+   */
+  knockout: {
+    levels: { name: string; distance: number; angleDeg: number }[];
+    /** Schwerkraft im Flug (etwas weniger als beim Springen: man fliegt schön lange). */
+    gravity: number;
+    /** Anteil des Tempos, der an Wänden bzw. beim ersten Aufschlag zurückprallt. */
+    wallBounce: number;
+    groundBounce: number;
+    /** Ab diesem Aufschlag-Tempo (m/s) hüpft man noch einmal. */
+    bounceMinSpeed: number;
+    /** Wie schnell man am Boden ausrutscht (1/s). */
+    slideFriction: number;
+    /** Liegen und Aufstehen in s, danach so lange nicht treffbar. */
+    lie: number;
+    getUp: number;
+    immuneAfter: number;
+  };
   items: {
     slots: number;
     respawnTime: number;

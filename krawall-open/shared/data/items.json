@@ -14,11 +14,10 @@
       "lockRange": 60,
       "speed": 22,
       "turnRate": 2.6,
-      "stun": 2.5,
       "lifetime": 8,
       "hitRadius": 1.2,
-      "knockback": 6,
-      "armTime": 0.6
+      "armTime": 0.6,
+      "ko": 2
     }
   },
   {
@@ -52,9 +51,8 @@
     "params": {
       "shots": 1,
       "range": 40,
-      "stun": 1.5,
-      "knockback": 5,
-      "assistDeg": 8
+      "assistDeg": 8,
+      "ko": 2
     }
   },
   {
@@ -89,10 +87,10 @@
       "reverseSpeed": 5,
       "turnRate": 1.9,
       "seats": 8,
-      "ramStun": 2,
       "ramMinSpeed": 4,
       "lifetime": 45,
-      "spawnDistance": 3
+      "spawnDistance": 3,
+      "ramKo": 2
     }
   },
   {
@@ -126,8 +124,7 @@
       "range": 150,
       "warning": 2.5,
       "radius": 8,
-      "stun": 3,
-      "knockback": 10
+      "ko": 3
     }
   },
   {
@@ -229,11 +226,9 @@
     "targeted": false,
     "params": {
       "range": 150,
-      "stun": 2.5,
-      "knockback": 16,
-      "lift": 9,
       "assistDeg": 2.5,
-      "zoom": 3.2
+      "zoom": 3.2,
+      "ko": 3
     }
   },
   {
@@ -252,9 +247,8 @@
       "duration": 10,
       "interval": 1.5,
       "radius": 3.5,
-      "stun": 1.5,
-      "knockback": 5,
-      "drift": 3
+      "drift": 3,
+      "ko": 2
     }
   }
 ]

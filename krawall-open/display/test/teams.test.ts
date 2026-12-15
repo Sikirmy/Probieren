@@ -87,7 +87,7 @@ describe('Match: Teamwertung', () => {
 
 describe('Sim: Eigenbeschuss', () => {
   const hit = (sim: SimWorld, by: string, target: string) =>
-    sim.hitPlayer(sim.players.find((p) => p.id === target)!, { by, cause: 'melee', kind: 'melee', stun: 1, knockback: 5, dirX: 0, dirZ: 1 });
+    sim.hitPlayer(sim.players.find((p) => p.id === target)!, { by, cause: 'melee', kind: 'melee', ko: 1, dirX: 0, dirZ: 1 });
 
   it('lässt Mitspieler ohne Eigenbeschuss abprallen, Gegner nicht', () => {
     const sim = new SimWorld(flatHole('fairway'), cloneBalancing(), 3);
@@ -99,6 +99,6 @@ describe('Sim: Eigenbeschuss', () => {
     expect(hit(sim, 'p0', 'p2')).not.toBe('immune');
     sim.friendlyFire = true;
     expect(hit(sim, 'p2', 'p0')).not.toBe('immune');
-    expect(hit(sim, 'p1', 'p0')).not.toBe('immune');
+    expect(hit(sim, 'p0', 'p1')).not.toBe('immune'); // p0 fliegt schon und wäre gerade nicht treffbar
   });
 });

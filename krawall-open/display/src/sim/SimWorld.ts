@@ -9,17 +9,21 @@ import { ItemSystem } from './ItemSystem';
 import { GROUND_QUERY, RAPIER, STATIC_GROUPS } from './physics';
 import { PlayerSim } from './PlayerSim';
 import { idleIntent } from './types';
-import type { GroundHit, HazardReason, HitCause, HitKind, HitResult, PlayerIntent, SimEvent } from './types';
+import type { GroundHit, HazardReason, HitCause, HitKind, HitResult, KoLevel, PlayerIntent, SimEvent } from './types';
 
-/** Ein Treffer auf einen Spieler: wer, womit, wie stark, in welche Richtung. */
+/** Ein Treffer auf einen Spieler: wer, womit, wie stark (Knockout-Stufe), in welche Richtung er fliegt. */
 export interface HitSpec {
   by: PlayerId | null;
   cause: HitCause;
   kind: HitKind;
-  stun: number;
-  knockback: number;
+  ko: KoLevel;
   dirX: number;
   dirZ: number;
+}
+
+/** Knockout-Stufe aus einem Zahlenwert der Daten (1–3). */
+export function koLevel(value: number | undefined): KoLevel {
+  return Math.max(1, Math.min(3, Math.round(value ?? 1))) as KoLevel;
 }
 
 /** Abstand Spieler -> Ball beim Abschlag und nach einem Reset. */
@@ -207,14 +211,14 @@ export class SimWorld {
   /** Treffer auf einen Spieler auswerten und melden. Alle Trefferquellen laufen hier durch. */
   hitPlayer(target: PlayerSim, spec: HitSpec): HitResult {
     if (this.allies(spec.by, target.id)) return 'immune';
-    const result = target.hit(spec.stun, spec.dirX, spec.dirZ, spec.knockback, spec.kind);
+    const result = target.hit(spec.ko, spec.dirX, spec.dirZ, spec.kind);
     this.emit({
       type: 'hit',
       playerId: target.id,
       by: spec.by,
       cause: spec.cause,
       result,
-      stun: result === 'stunned' ? target.stunLeft : 0,
+      ko: result === 'knocked' ? spec.ko : 0,
       pos: { ...target.pos },
     });
     return result;
@@ -227,7 +231,7 @@ export class SimWorld {
     return team !== undefined && team === this.teamOf.get(id);
   }
 
-  /** Schlägerschwung: trifft alle Gegner in Reichweite vor dem Golfer. Ein Treffer gibt dem Angreifer kurz Tempo. */
+  /** Schlägerschwung: trifft alle Gegner in Reichweite vor dem Golfer (leichter Knockout). Ein Treffer gibt dem Angreifer kurz Tempo. */
   melee(attacker: PlayerSim): void {
     if (!this.meleeEnabled) return;
     const m = this.bal.melee;
@@ -245,8 +249,8 @@ export class SimWorld {
       const bearing = Math.atan2(dx, dz);
       if (dist > 0.3 && Math.abs(angleOf(attacker.yaw, bearing)) > half && Math.abs(angleOf(attacker.aimYaw, bearing)) > half) continue;
       first ??= target;
-      const result = this.hitPlayer(target, { by: attacker.id, cause: 'melee', kind: 'melee', stun: m.stun, knockback: m.knockback, dirX: dx, dirZ: dz });
-      if (result === 'stunned') hits++;
+      const result = this.hitPlayer(target, { by: attacker.id, cause: 'melee', kind: 'melee', ko: koLevel(m.ko), dirX: dx, dirZ: dz });
+      if (result === 'knocked') hits++;
     }
     if (first) attacker.yaw = Math.atan2(first.pos.x - attacker.pos.x, first.pos.z - attacker.pos.z);
     if (hits > 0) attacker.meleeBoostLeft = m.speedBoostDuration;
@@ -254,7 +258,7 @@ export class SimWorld {
   }
 
   /**
-   * Schnelle Bälle stunnen fremde Spieler. Bälle und Spieler stossen sich in der Physik nicht,
+   * Schnelle Bälle hauen fremde Spieler um (leichter Knockout). Bälle und Spieler stossen sich in der Physik nicht,
    * deshalb wird hier die Strecke des Balls in diesem Schritt gegen jeden Spieler geprüft.
    */
   private checkBallHits(): void {
@@ -281,8 +285,7 @@ export class SimWorld {
           by: ball.lastHitBy ?? ball.ownerId,
           cause: 'ball',
           kind: 'ball',
-          stun: b.stunDuration,
-          knockback: b.stunKnockback,
+          ko: koLevel(b.ko),
           dirX: dx,
           dirZ: dz,
         });
@@ -398,7 +401,9 @@ export class SimWorld {
     }
     this.emit({ type: 'hazard', playerId, reason, who, pos: who === 'ball' ? { ...ball.pos } : { ...player.pos } });
     if (who === 'ball') player.strokes += r.penaltyStrokes;
-    if (who === 'ball' || r.ballResetsWithPlayer) ball.beginRespawn();
+    // Wer ausgeknockt ins Wasser oder in den Abgrund fliegt, findet seinen Ball dort, wo er lag.
+    const knocked = who === 'player' && player.mode === 'stunned';
+    if (who === 'ball' || (r.ballResetsWithPlayer && !knocked)) ball.beginRespawn();
     player.beginRespawn(r.delay);
   }
 

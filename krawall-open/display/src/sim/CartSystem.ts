@@ -5,7 +5,7 @@ import { ITEMS_BY_ID, angleDiff, clamp, wrapAngle } from '@krawall/shared';
 import type { PlayerId, Vec3 } from '@krawall/shared';
 import { GROUP, RAPIER, groups } from './physics';
 import type { PlayerSim } from './PlayerSim';
-import type { SimWorld } from './SimWorld';
+import { koLevel, type SimWorld } from './SimWorld';
 import type { PlayerIntent } from './types';
 
 /** Halbe Masse des Carts: Länge (z), Breite (x), Höhe. */
@@ -256,13 +256,11 @@ export class CartSystem {
       if (Math.abs(along) > HALF_LENGTH + 0.45 || Math.abs(across) > HALF_WIDTH + 0.45) continue;
       if (Math.abs(player.pos.y - cart.pos.y) > 1.8) continue;
       cart.rammed.set(player.id, 1);
-      const push = Math.abs(cart.speed);
       const result = sim.hitPlayer(player, {
         by: cart.seats[0] ?? cart.ownerId,
         cause: 'caddykarre',
         kind: 'cart',
-        stun: p.ramStun,
-        knockback: push * 0.8,
+        ko: koLevel(p.ramKo),
         dirX: sin * Math.sign(cart.speed) + across * 0.3,
         dirZ: cos * Math.sign(cart.speed) - across * 0.3,
       });

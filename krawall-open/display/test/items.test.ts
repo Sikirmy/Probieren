@@ -100,7 +100,7 @@ describe('Caddy-Karre', () => {
     w.intents.get('p0')!.gas = true;
     w.run(4);
     const hit = w.of('hit').find((e) => e.playerId === 'p1');
-    expect(hit).toMatchObject({ cause: 'caddykarre', by: 'p0', result: 'stunned' });
+    expect(hit).toMatchObject({ cause: 'caddykarre', by: 'p0', result: 'knocked' });
     expect(Math.abs(friend.pos.z - driver.pos.z)).toBeLessThan(3);
     w.intents.get('p0')!.gas = false;
     w.run(2);

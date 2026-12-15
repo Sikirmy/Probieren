@@ -28,7 +28,7 @@ const ROW_SHARE = 0.9;
 
 const IDLE: GolferPose = {
   mode: 'normal',
-  vel: { x: 0, z: 0 },
+  vel: { x: 0, y: 0, z: 0 },
   grounded: true,
   sinceShot: Infinity,
   charge: null,
@@ -41,6 +41,10 @@ const IDLE: GolferPose = {
   lastItem: '',
   superShot: null,
   invisibleLeft: 0,
+  koPhase: null,
+  koTime: 0,
+  koLevel: 1,
+  koImpact: 0,
 };
 const CHEER: GolferPose = { ...IDLE, mode: 'finished' };
 

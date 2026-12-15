@@ -138,6 +138,8 @@ interface PlayerView {
 }
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
+/** Ausruf in der Kachel je Knockout-Stufe. */
+const KO_WORDS: Record<number, string> = { 1: 'Plopp!', 2: 'Wumms!', 3: 'KAWUMM!' };
 /** Punkte mit Vorzeichen: +100, 0, −20. */
 const signed = (points: number) => (points > 0 ? `+${points}` : points < 0 ? `−${-points}` : '0');
 /** Punktestand mit echtem Minuszeichen. */
@@ -1004,6 +1006,11 @@ export class Game {
       const finished = p.mode === 'finished';
 
       view.golfer.update(dt, p, x, y, z, yaw);
+      // Ausgeknockt im Flug: Farbschweif in der Spielerfarbe, dazu Sternchen.
+      if (p.koPhase === 'fly') {
+        const color = new THREE.Color(PLAYER_COLORS[view.seat.color].hex).getHex();
+        this.particles.burst(x, y + 0.9, z, { count: Math.max(1, Math.round(dt * 70)), colors: [color, color, 0xffffff, 0xffe14a], speed: 0.6, up: 0.3, life: 0.55, gravity: 0 });
+      }
       // Wer mit Tempo-Schub rennt (Espresso, Nahkampf-Treffer), zieht eine Staubfahne hinter sich her.
       if (p.speedMul > 1 && p.grounded && Math.hypot(p.vel.x, p.vel.z) > 4 && Math.random() < dt * 20) {
         this.particles.burst(x, y + 0.15, z, { count: 2, colors: [0xffffff, 0xe9dcc0], speed: 1.2, up: 1.6, life: 0.4 });
@@ -1035,6 +1042,7 @@ export class Game {
           ballZ: bz,
           scale: p.giantScale,
           cart: p.riding,
+          flying: p.koPhase === 'fly',
           zoom: sniper ? (ITEMS_BY_ID.get('adlerauge')?.params.zoom ?? 3) : 1,
         });
       }
@@ -1295,6 +1303,15 @@ export class Game {
         case 'hit':
           this.onHit(e, tile ?? null);
           break;
+        case 'koWall':
+          this.sound.koBonk(e.speed);
+          this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 16, colors: [0xffffff, 0xffe14a], speed: 3, up: 2, life: 0.45 });
+          break;
+        case 'koLand':
+          this.sound.koLand(e.speed, e.bounce);
+          // Staubwolke beim Aufschlag.
+          this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: Math.round(10 + e.speed * 2), colors: [0xe9dcc0, 0xffffff, 0xc9b28a], speed: 2 + e.speed * 0.25, up: 2.5, life: 0.7, gravity: 3 });
+          break;
         case 'jump':
           this.sound.jump();
           break;
@@ -1458,14 +1475,16 @@ export class Game {
     const icon = e.cause === 'melee' ? '🏌️' : e.cause === 'ball' ? '⚪' : (ITEMS_BY_ID.get(e.cause)?.icon ?? '💥');
     const at = { x: e.pos.x, y: e.pos.y + 1.4, z: e.pos.z };
     switch (e.result) {
-      case 'stunned': {
+      case 'knocked': {
         this.sound.hit(true);
+        this.sound.koFly(e.ko);
         if (attacker) {
           this.botEmote(attacker.id, 'lachen', 0.35);
           this.botEmote(e.playerId, 'wut', 0.3);
         }
-        this.particles.burst(at.x, at.y, at.z, { count: 26, colors: [0xffe14a, 0xffffff, 0xff8a1f], speed: 4, up: 5, life: 0.7 });
-        tile?.toast(attacker ? `💫 ${attacker.name} hat dich erwischt!` : '💫 Getroffen!', Math.max(1, e.stun));
+        this.particles.burst(at.x, at.y, at.z, { count: 16 + e.ko * 12, colors: [0xffe14a, 0xffffff, 0xff8a1f], speed: 3 + e.ko * 1.5, up: 5, life: 0.7 });
+        const word = KO_WORDS[e.ko] ?? 'Bumm!';
+        tile?.toast(attacker ? `💥 ${word} ${attacker.name} hat dich erwischt!` : `💥 ${word}`, 1.6);
         this.sendFeedback(e.playerId, 'stun');
         this.hud.feed(attacker ? `${icon} ${attacker.name} → ${victim?.name ?? '?'}` : `${icon} ${victim?.name ?? '?'} erwischt sich selbst`);
         // Knockout: Punkte für den, der den Stun ausgelöst hat – sie zählen sofort.
@@ -1484,9 +1503,6 @@ export class Game {
         this.particles.burst(at.x, at.y, at.z, { count: 18, colors: [0xffe066, 0xffffff], speed: 5, up: 2, life: 0.5 });
         tile?.toast(`${SHIELD_ICON} Abgeprallt!`, 1.2);
         this.hud.feed(`${SHIELD_ICON} ${victim?.name ?? '?'} lässt ${attacker ? attacker.name : 'den Treffer'} abprallen`);
-        break;
-      case 'protected':
-        tile?.toast('✨ Dritter Treffer – kurz unverwundbar', 1.8);
         break;
       case 'dodged':
         tile?.toast('💨 Ausgewichen!', 1.2);

@@ -18,6 +18,8 @@ export interface CameraTarget {
   scale?: number;
   cart?: boolean;
   zoom?: number;
+  /** Ausgeknockt im Flug: Kamera zieht zurück, damit man den Flug sieht. */
+  flying?: boolean;
 }
 
 export class CameraRig {
@@ -70,17 +72,17 @@ export class CameraRig {
       this.focus.set(tx, ty, tz);
       this.initialized = true;
     }
-    // Waagrecht straff folgen, senkrecht weicher (Sprünge reissen die Kamera nicht mit).
+    // Waagrecht straff folgen, senkrecht weicher (Sprünge reissen die Kamera nicht mit) – ausser im Knockout-Flug.
     const kh = damp(14, dt);
     this.focus.x = lerp(this.focus.x, tx, kh);
     this.focus.z = lerp(this.focus.z, tz, kh);
-    this.focus.y = lerp(this.focus.y, ty, damp(6, dt));
+    this.focus.y = lerp(this.focus.y, ty, damp(target.flying ? 10 : 6, dt));
     const kz = damp(4, dt);
     // Riese: Kamera weiter weg und höher. Cart: etwas weiter zurück. Fernrohr: über die Schulter, enges Bild.
     const scale = target.scale ?? 1;
     const zoom = target.zoom ?? 1;
-    const back = (target.shotMode ? 9 : target.cart ? 10 : 7.5) * (0.6 + 0.4 * scale);
-    const up = (target.shotMode ? 4.3 : target.cart ? 4 : 3.3) * (0.5 + 0.5 * scale);
+    const back = (target.flying ? 12 : target.shotMode ? 9 : target.cart ? 10 : 7.5) * (0.6 + 0.4 * scale);
+    const up = (target.flying ? 5.5 : target.shotMode ? 4.3 : target.cart ? 4 : 3.3) * (0.5 + 0.5 * scale);
     this.distance = lerp(this.distance, zoom > 1 ? 2.2 : back, kz);
     this.height = lerp(this.height, zoom > 1 ? 2.3 * scale : up, kz);
     const fov = 58 / zoom;

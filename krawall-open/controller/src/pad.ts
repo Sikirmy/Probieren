@@ -675,7 +675,7 @@ export class Pad {
         } else if (this.holding) this.paintHolding();
         this.lockAlert.classList.toggle('show', msg.lock);
         this.root.classList.toggle('locked', msg.lock);
-        if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💫 Getroffen! ${msg.stun.toFixed(1)} s`;
+        if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💥 Weggeflogen! ${msg.stun.toFixed(1)} s`;
         this.paintInteract(msg.interact);
         this.paintEffects(msg);
         this.blindNode.style.opacity = msg.blind > 0 ? String(Math.min(1, msg.blind / 1.2)) : '0';
@@ -860,7 +860,7 @@ export class Pad {
         wait = this.waitText();
         if (this.isVip) again = 'Weiter';
       } else if (this.mode === 'respawn') text = '💦 Zurück zum Checkpoint …';
-      else if (this.mode === 'stunned') text = '💫 Getroffen!';
+      else if (this.mode === 'stunned') text = '💥 Weggeflogen!';
       else if (this.mode === 'spectate' && this.you) {
         const strokes = `${this.you.strokes} ${this.you.strokes === 1 ? 'Schlag' : 'Schlägen'}`;
         text = `⛳ Eingelocht mit ${strokes}!`;

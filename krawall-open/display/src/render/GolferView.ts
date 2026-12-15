@@ -10,7 +10,7 @@ import { buildClub, buildCosmeticHat, buildFace, outfitMaterial } from './cosmet
 /** Was die Animation vom Spieler wissen muss. PlayerSim erfüllt das; die Lobby liefert eine feste Pose. */
 export interface GolferPose {
   mode: PlayerMode;
-  vel: { x: number; z: number };
+  vel: { x: number; y: number; z: number };
   grounded: boolean;
   sinceShot: number;
   charge: number | null;
@@ -26,7 +26,17 @@ export interface GolferPose {
   lastItem: string;
   superShot: { powerMul: number; spreadDeg: number } | null;
   invisibleLeft: number;
+  /** Knockout: Phase, Zeit darin, Stufe und Aufschlag-Tempo (Squash beim Landen). */
+  koPhase: 'fly' | 'lie' | 'getup' | null;
+  koTime: number;
+  koLevel: number;
+  koImpact: number;
 }
+
+/** Höhe des Körperschwerpunkts, um den sich der Golfer im Flug überschlägt (m). */
+const TUMBLE_PIVOT = 0.9;
+/** Dauer des Aufstehens (wie balancing.knockout.getUp). */
+const GET_UP_TIME = 0.45;
 
 /** Wie der Golfer ein Item benutzt: werfen, zielen/schiessen, trinken/essen, hochhalten, abstellen. */
 const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'raise' | 'plant'> = {
@@ -146,6 +156,8 @@ export class GolferView {
   private lean = 0;
   private crouch = 0;
   private dive = 0;
+  /** Überschlag im Knockout (rad um die Querachse). */
+  private tumble = 0;
 
   constructor(colorHex: string, character: CharacterDef, cosmetics: Cosmetics = DEFAULT_COSMETICS) {
     const color = new THREE.Color(colorHex);
@@ -373,7 +385,7 @@ export class GolferView {
     const blink = player.invulnerableLeft > 0 && Math.floor(this.time * 12) % 2 === 0;
     this.root.visible = player.mode !== 'respawning' && !blink;
     this.shield.visible = player.shieldLeft > 0 && (player.shieldLeft > 1 || Math.floor(this.time * 10) % 2 === 0);
-    this.stars.visible = player.mode === 'stunned';
+    this.stars.visible = player.koPhase === 'lie' || player.koPhase === 'getup';
     this.stars.rotation.y = this.time * 7;
     if (this.spinner) this.spinner.rotation.y += dt * (8 + Math.hypot(player.vel.x, player.vel.z) * 3);
     this.updateEmote(dt, player.invisibleLeft > 0);
@@ -408,13 +420,31 @@ export class GolferView {
       armLz = 0.5;
       armRz = -0.5;
     } else if (player.mode === 'stunned') {
-      // Taumeln: nach hinten kippen, Arme und Beine schlenkern.
-      lean = -0.55 + Math.sin(this.time * 9) * 0.12;
-      armLx = armRx = 2.2 + Math.sin(this.time * 11) * 0.5;
-      armLz = 0.9;
-      armRz = -0.9;
-      legL = Math.sin(this.time * 10) * 0.5;
-      legR = -Math.sin(this.time * 10) * 0.5;
+      if (player.koPhase === 'fly') {
+        // Im Flug: Arme rudern über dem Kopf, Beine strampeln.
+        armLx = 2.6 + Math.sin(this.time * 21) * 0.6;
+        armRx = 2.6 - Math.sin(this.time * 19) * 0.6;
+        armLz = 1.25;
+        armRz = -1.25;
+        legL = Math.sin(this.time * 17) * 0.9;
+        legR = -Math.sin(this.time * 17) * 0.9;
+      } else if (player.koPhase === 'getup') {
+        // Aufrappeln: mit den Armen abstützen, dann Arme kurz hochreissen.
+        const t = Math.min(1, player.koTime / GET_UP_TIME);
+        armLx = armRx = t < 0.6 ? 0.9 : lerp(0.9, Math.PI - 0.4, (t - 0.6) / 0.4);
+        armLz = 0.4;
+        armRz = -0.4;
+        legL = lerp(-0.6, 0, t);
+        legR = lerp(-0.3, 0, t);
+      } else {
+        // Liegen: alle viere von sich gestreckt, Beine zucken noch.
+        armLx = armRx = 0.25;
+        armLz = 1.45;
+        armRz = -1.45;
+        legL = 0.2 + Math.sin(this.time * 14) * 0.08 * Math.max(0, 1 - player.koTime);
+        legR = -0.2;
+      }
+      snapArms = player.koPhase === 'fly';
     } else if (player.mode === 'driving' || player.mode === 'passenger') {
       // Sitzen: Beine nach vorn, der Fahrer hält das Lenkrad, Mitfahrer winken ab und zu.
       legL = legR = -1.45;
@@ -526,7 +556,65 @@ export class GolferView {
     this.body.position.y = -this.crouch + Math.sin(this.time * 2.2) * 0.008;
     this.body.position.z = this.lean * 0.25;
     this.dive = lerp(this.dive, dive, damp(26, dt));
+    if (player.mode === 'stunned' && player.koPhase) {
+      this.ragdoll(dt, player, yaw);
+      return;
+    }
+    this.tumble = 0;
     this.root.rotation.x = this.dive;
     this.root.position.y += hop + this.dive * 0.25;
+  }
+
+  /**
+   * Knockout: Im Flug überschlägt sich der Golfer rückwärts (gestreckt), schlägt plattgedrückt auf dem
+   * Rücken auf, liegt kurz und federt beim Aufstehen nach.
+   */
+  private ragdoll(dt: number, player: GolferPose, yaw: number): void {
+    const root = this.root;
+    let pivot = 0;
+    let lift = 0;
+    let sx = 1;
+    let sy = 1;
+    let sz = 1;
+    if (player.koPhase === 'fly') {
+      // Rückwärtssalto, je stärker der Treffer, desto schneller.
+      this.tumble -= dt * (6 + player.koLevel * 2.5);
+      pivot = TUMBLE_PIVOT;
+      // Gestreckt in Flugrichtung, etwas dünner.
+      const stretch = Math.min(1, Math.hypot(player.vel.x, player.vel.y, player.vel.z) / 25);
+      sy = 1 + 0.18 * stretch;
+      sx = sz = 1 - 0.1 * stretch;
+    } else {
+      // Auf den Rücken drehen (auf den nächstgelegenen Vollkreis bezogen) bzw. wieder hoch.
+      const turns = Math.round((this.tumble + Math.PI / 2) / (Math.PI * 2));
+      const flat = -Math.PI / 2 + turns * Math.PI * 2;
+      if (player.koPhase === 'lie') {
+        this.tumble = lerp(this.tumble, flat, damp(22, dt));
+      } else {
+        const t = Math.min(1, player.koTime / GET_UP_TIME);
+        // Mit leichtem Überschwingen nach vorn hoch.
+        const ease = 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.12;
+        this.tumble = lerp(flat, flat + Math.PI / 2, ease);
+        sy = 1 + Math.sin(t * Math.PI) * 0.12;
+      }
+      lift = 0.3 * Math.abs(Math.sin(this.tumble));
+      // Plattgedrückt beim Aufschlag, federt in einer Viertelsekunde zurück.
+      if (player.koPhase === 'lie' && player.koTime < 0.3) {
+        const squash = Math.min(1, player.koImpact / 18) * (1 - player.koTime / 0.3);
+        sz = 1 - 0.45 * squash;
+        sx = 1 + 0.3 * squash;
+        sy = 1 + 0.12 * squash;
+      }
+    }
+    root.rotation.x = this.tumble;
+    root.scale.x *= sx;
+    root.scale.y *= sy;
+    root.scale.z *= sz;
+    // Um den Schwerpunkt drehen statt um die Füsse: Ursprung entsprechend verschieben (in Blickrichtung).
+    const h = pivot * root.scale.y;
+    const forward = -h * Math.sin(this.tumble);
+    root.position.x += Math.sin(yaw) * forward;
+    root.position.z += Math.cos(yaw) * forward;
+    root.position.y += h - h * Math.cos(this.tumble) + lift;
   }
 }

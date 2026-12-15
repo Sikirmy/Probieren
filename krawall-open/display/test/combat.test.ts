@@ -1,4 +1,4 @@
-// Stun, Trefferschutz, Nahkampf, Ball-Treffer und Items (Meilenstein 5).
+// Knockout, Nahkampf, Ball-Treffer und Items.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ITEMS, cloneBalancing } from '@krawall/shared';
 import type { HoleDef } from '@krawall/shared';
@@ -42,26 +42,85 @@ function world(count: number, overrides: Partial<HoleDef> = {}, seed = 9) {
   return { sim, bal, intents, players, events, tick, run, put, hits };
 }
 
-const melee = (target: PlayerSim, sim: SimWorld, stun = 1.5) =>
-  sim.hitPlayer(target, { by: 'x', cause: 'melee', kind: 'melee', stun, knockback: 8, dirX: 0, dirZ: 1 });
+const melee = (target: PlayerSim, sim: SimWorld, ko: 1 | 2 | 3 = 1, dirX = 0, dirZ = 1) =>
+  sim.hitPlayer(target, { by: 'x', cause: 'melee', kind: 'melee', ko, dirX, dirZ });
 
-describe('Stun', () => {
-  it('nimmt dem Spieler die Steuerung, schleudert ihn weg und endet nach der Stun-Zeit', () => {
-    const { sim, intents, players, run, put } = world(1);
+describe('Knockout', () => {
+  it('schleudert den Getroffenen als Ragdoll weg; er liegt kurz, steht auf und ist dann 1 s geschützt', () => {
+    const { sim, intents, players, run, put, events } = world(1);
     const p = players[0];
     put(p, 0, 50);
     run(0.2);
-    expect(melee(p, sim)).toBe('stunned');
+    expect(melee(p, sim)).toBe('knocked');
     expect(p.mode).toBe('stunned');
+    expect(p.koPhase).toBe('fly');
     intents.get('p0')!.moveX = 1; // Stick voll zur Seite – darf nichts bewirken
-    run(1.4);
-    expect(p.mode).toBe('stunned');
-    expect(p.pos.z - 50).toBeGreaterThan(1.5); // Rückstoss nach +Z
-    expect(Math.abs(p.pos.x)).toBeLessThan(0.3);
+    // Im Flug, beim Liegen und beim Aufstehen trifft nichts.
     run(0.2);
+    expect(melee(p, sim)).toBe('immune');
+    for (let i = 0; i < 300 && p.koPhase === 'fly'; i++) run(1 / 60);
+    expect(p.koPhase).toBe('lie');
+    expect(events.some((e) => e.type === 'koLand')).toBe(true);
+    expect(melee(p, sim)).toBe('immune');
+    expect(Math.abs(p.pos.x)).toBeLessThan(0.3);
+    for (let i = 0; i < 300 && p.mode === 'stunned'; i++) run(1 / 60);
     expect(p.mode).toBe('normal');
-    run(0.5);
+    expect(p.invulnerableLeft).toBeGreaterThan(0.9);
+    expect(melee(p, sim)).toBe('immune');
+    run(1.05);
     expect(Math.abs(p.pos.x)).toBeGreaterThan(1); // jetzt läuft er wieder
+    expect(melee(p, sim)).toBe('knocked');
+  });
+
+  it('fliegt je nach Stufe rund 5, 15 bzw. 30 m weit in Trefferrichtung', () => {
+    const distances = ([1, 2, 3] as const).map((level) => {
+      const { sim, players, run, put } = world(1);
+      const p = players[0];
+      put(p, 0, 50);
+      run(0.2);
+      melee(p, sim, level);
+      for (let i = 0; i < 600 && p.koPhase === 'fly'; i++) run(1 / 60);
+      const d = p.pos.z - 50;
+      sim.dispose();
+      return d;
+    });
+    expect(distances[0]).toBeGreaterThan(4);
+    expect(distances[0]).toBeLessThan(7.5);
+    expect(distances[1]).toBeGreaterThan(13);
+    expect(distances[1]).toBeLessThan(19);
+    expect(distances[2]).toBeGreaterThan(27);
+    expect(distances[2]).toBeLessThan(36);
+  });
+
+  it('prallt an einer Wand ab', () => {
+    const { sim, players, run, put, events } = world(1, { props: [{ type: 'box', x: 0, z: 58, size: [12, 6, 1], surface: 'rock' }] });
+    const p = players[0];
+    put(p, 0, 50);
+    run(0.2);
+    melee(p, sim, 3);
+    for (let i = 0; i < 600 && p.koPhase === 'fly'; i++) run(1 / 60);
+    expect(events.some((e) => e.type === 'koWall')).toBe(true);
+    expect(p.pos.z).toBeLessThan(57);
+  });
+
+  it('fliegt man ins Wasser, geht es zum Checkpoint – der Ball bleibt liegen', () => {
+    const { sim, players, run, put } = world(1, {
+      waterLevel: 0,
+      base: { height: 1, surface: 'fairway' },
+      terrain: [{ op: 'rect', x: 0, z: 80, w: 60, d: 30, h: -3 }],
+    });
+    const p = players[0];
+    put(p, 0, 60);
+    run(0.3);
+    p.ball.place(2, sim.groundY(2, 58) + 0.2, 58);
+    melee(p, sim, 3);
+    for (let i = 0; i < 400 && p.mode !== 'respawning'; i++) run(1 / 60);
+    expect(p.mode).toBe('respawning');
+    run(3);
+    expect(p.mode).toBe('normal');
+    expect(p.ball.phase).toBe('resting');
+    expect(p.ball.pos.x).toBeCloseTo(2, 0);
+    expect(p.ball.pos.z).toBeCloseTo(58, 0);
   });
 
   it('bricht das Aufladen ab, ohne dass ein Schlag zählt', () => {
@@ -76,37 +135,6 @@ describe('Stun', () => {
     intents.get('p0')!.shotHeld = false;
     run(2);
     expect(p.strokes).toBe(0);
-  });
-
-  it('schützt in drei Stufen: voller Stun, halber Stun, dann 3 s unverwundbar', () => {
-    const { sim, players, run, put } = world(1);
-    const p = players[0];
-    put(p, 0, 50);
-    run(0.1);
-    expect(melee(p, sim)).toBe('stunned');
-    expect(p.stunLeft).toBeCloseTo(1.5, 1);
-    run(2);
-    expect(melee(p, sim)).toBe('stunned'); // zweiter Treffer innerhalb von 6 s
-    expect(p.stunLeft).toBeCloseTo(0.75, 1);
-    run(1);
-    expect(melee(p, sim)).toBe('protected'); // dritter: kein Stun
-    expect(p.mode).toBe('normal');
-    expect(p.invulnerableLeft).toBeCloseTo(3, 1);
-    expect(melee(p, sim)).toBe('immune');
-    run(3.1);
-    // Danach beginnt die Zählung von vorn.
-    expect(melee(p, sim)).toBe('stunned');
-    expect(p.stunLeft).toBeCloseTo(1.5, 1);
-  });
-
-  it('vergisst Treffer nach 6 Sekunden Ruhe', () => {
-    const { sim, players, run, put } = world(1);
-    const p = players[0];
-    put(p, 0, 50);
-    melee(p, sim);
-    run(6.5);
-    expect(melee(p, sim)).toBe('stunned');
-    expect(p.stunLeft).toBeCloseTo(1.5, 1);
   });
 
   it('trifft keine eingelochten Spieler und prallt an der Käseglocke ab', () => {
@@ -126,10 +154,10 @@ describe('Stun', () => {
     intents.get('p0')!.dive = true;
     run(0.1);
     expect(p.mode).toBe('dive');
-    const spec = { by: 'x', cause: 'suchdackel', stun: 2, knockback: 5, dirX: 0, dirZ: 1 };
+    const spec = { by: 'x', cause: 'suchdackel', ko: 2 as const, dirX: 0, dirZ: 1 };
     expect(sim.hitPlayer(p, { ...spec, kind: 'projectile' })).toBe('dodged');
     expect(sim.hitPlayer(p, { ...spec, kind: 'hitscan' })).toBe('dodged');
-    expect(sim.hitPlayer(p, { ...spec, kind: 'melee' })).toBe('stunned');
+    expect(sim.hitPlayer(p, { ...spec, kind: 'melee' })).toBe('knocked');
   });
 });
 
@@ -144,9 +172,9 @@ describe('Nahkampf', () => {
     intents.get('p0')!.melee = true;
     run(0.1);
     expect(near.mode).toBe('stunned');
-    expect(near.stunLeft).toBeCloseTo(bal.melee.stun, 0);
+    expect(near.koLevel).toBe(bal.melee.ko);
     expect(far.mode).toBe('normal'); // 2,5 m: ausser Reichweite
-    expect(hits().map((h) => [h.playerId, h.by, h.cause, h.result])).toEqual([['p1', 'p0', 'melee', 'stunned']]);
+    expect(hits().map((h) => [h.playerId, h.by, h.cause, h.result])).toEqual([['p1', 'p0', 'melee', 'knocked']]);
     expect(a.speedMul).toBeCloseTo(1.3);
     // Mit dem Schub läuft der Angreifer 30 % schneller.
     const z0 = a.pos.z;
@@ -199,7 +227,7 @@ describe('Ball trifft Spieler', () => {
     shooter.ball.launch({ x: 0, y: 1, z: 30 }, 0, shooter.id);
     run(0.6);
     expect(victim.mode).toBe('stunned');
-    expect(hits()[0]).toMatchObject({ playerId: 'p1', by: 'p0', cause: 'ball', result: 'stunned' });
+    expect(hits()[0]).toMatchObject({ playerId: 'p1', by: 'p0', cause: 'ball', result: 'knocked' });
     expect(shooter.ball.pos.z).toBeLessThan(31); // abgeprallt statt durchgeflogen
     run(3);
 
@@ -350,7 +378,7 @@ describe('Items', () => {
     expect(p.shieldLeft).toBeCloseTo(6, 0);
     expect(melee(p, w.sim)).toBe('blocked');
     w.run(6.1);
-    expect(melee(p, w.sim)).toBe('stunned');
+    expect(melee(p, w.sim)).toBe('knocked');
   });
 
   it('Flummi-Treter: springt rund 25 m weit und 8 m hoch', () => {
@@ -381,7 +409,7 @@ describe('Items', () => {
     w.run(0.2);
     useItem(w, 'korkenknaller');
     expect(front.mode).toBe('stunned');
-    expect(front.stunLeft).toBeCloseTo(1.5, 1);
+    expect(front.koLevel).toBe(2);
     expect(side.mode).toBe('normal');
     const tracer = w.events.find((e): e is Extract<SimEvent, { type: 'tracer' }> => e.type === 'tracer')!;
     expect(tracer.hit).toBe(true);
@@ -423,7 +451,7 @@ describe('Items', () => {
     expect(other.locked).toBe(false);
     w.run(4);
     expect(target.mode === 'stunned' || target.stunLeft === 0).toBe(true);
-    expect(w.hits()[0]).toMatchObject({ playerId: 'p1', by: 'p0', cause: 'suchdackel', result: 'stunned' });
+    expect(w.hits()[0]).toMatchObject({ playerId: 'p1', by: 'p0', cause: 'suchdackel', result: 'knocked' });
     expect(w.sim.items.rockets).toHaveLength(0);
     expect(target.locked).toBe(false);
     expect(w.events.find((e) => e.type === 'rocketEnd')).toMatchObject({ reason: 'hit' });
@@ -456,7 +484,7 @@ describe('Items', () => {
     // Ohne Ziel fliegt er geradeaus weiter und verpufft irgendwann.
     w.run(8);
     expect(w.sim.items.rockets).toHaveLength(0);
-    expect(w.hits().some((h) => h.result === 'stunned' && h.playerId === 'p1')).toBe(false);
+    expect(w.hits().some((h) => h.result === 'knocked' && h.playerId === 'p1')).toBe(false);
   });
 
   it('Suchdackel: ohne Ziel in 60 m fliegt er geradeaus und verpufft', () => {

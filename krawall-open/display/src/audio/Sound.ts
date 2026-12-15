@@ -278,6 +278,31 @@ export class Sound {
     if (stunned) for (let i = 0; i < 3; i++) this.tone(1800 + i * 300, 0.12, { type: 'sine', volume: 0.06, at: 0.08 + i * 0.07 });
   }
 
+  /** Knockout: Pfeife, die je nach Stufe länger und höher davonfliegt ("Fiiiuuu"). */
+  koFly(level: number): void {
+    if (!this.ready('koFly', 0.08)) return;
+    const length = 0.35 + level * 0.3;
+    this.tone(500, length * 0.45, { type: 'sine', volume: 0.12, slideTo: 1500 + level * 250, attack: 0.02 });
+    this.tone(1500 + level * 250, length * 0.55, { type: 'sine', volume: 0.1, slideTo: 380, at: length * 0.45 });
+  }
+
+  /** Knockout: gegen eine Wand geknallt ("Bonk"). */
+  koBonk(speed: number): void {
+    if (!this.ready('koBonk', 0.1)) return;
+    const v = Math.min(1, speed / 20);
+    this.tone(330, 0.09, { type: 'square', volume: 0.12 + v * 0.12, slideTo: 140 });
+    this.tone(990, 0.05, { type: 'triangle', volume: 0.08, at: 0.02 });
+  }
+
+  /** Knockout: Aufschlag – Plumps, beim Aufhüpfen dazu ein Boing. */
+  koLand(speed: number, bounce: boolean): void {
+    if (!this.ready('koLand', 0.06)) return;
+    const v = Math.min(1, speed / 20);
+    this.tone(110, 0.22, { type: 'sine', volume: 0.2 + v * 0.2, slideTo: 45 });
+    this.noise(0.18, { volume: 0.1 + v * 0.15, filter: 'lowpass', freq: 700 });
+    if (bounce) this.tone(180, 0.35, { type: 'triangle', volume: 0.14, slideTo: 620, at: 0.04 });
+  }
+
   /** Abgewehrt (Käseglocke): Glocke. */
   block(): void {
     if (!this.ready('block', 0.08)) return;

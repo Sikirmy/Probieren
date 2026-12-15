@@ -68,11 +68,14 @@ export type HitKind = 'melee' | 'ball' | 'projectile' | 'hitscan' | 'blast' | 'c
 
 /**
  * Was ein Treffer bewirkt hat:
- * stunned = getroffen und gestunnt · blocked = an der Käseglocke abgeprallt · protected = dritter Treffer in
- * kurzer Folge: kein Stun, dafür kurz unverwundbar · dodged = im Hechtsprung ausgewichen · immune = gerade
- * nicht treffbar (unverwundbar, eingelocht, im Reset).
+ * knocked = getroffen, fliegt als Ragdoll davon · blocked = an der Käseglocke abgeprallt · dodged = im
+ * Hechtsprung ausgewichen · immune = gerade nicht treffbar (fliegt schon, liegt, steht gerade auf, eingelocht,
+ * im Reset).
  */
-export type HitResult = 'stunned' | 'blocked' | 'protected' | 'dodged' | 'immune';
+export type HitResult = 'knocked' | 'blocked' | 'dodged' | 'immune';
+
+/** Knockout-Stufe: 1 = leicht (~5 m), 2 = mittel (~15 m), 3 = stark (~30 m). */
+export type KoLevel = 1 | 2 | 3;
 
 /** 'manual' = vom Spieler selbst ausgelöster Reset (Dev-Hilfe). */
 export type HazardReason = 'water' | 'abyss' | 'outOfBounds' | 'manual';
@@ -90,7 +93,10 @@ export type SimEvent =
   | { type: 'jump'; playerId: PlayerId }
   | { type: 'dive'; playerId: PlayerId }
   /** Ein Spieler wurde getroffen (oder hat den Treffer abgewehrt). `by` = Verursacher, falls es einen gibt. */
-  | { type: 'hit'; playerId: PlayerId; by: PlayerId | null; cause: HitCause; result: HitResult; stun: number; pos: Vec3 }
+  | { type: 'hit'; playerId: PlayerId; by: PlayerId | null; cause: HitCause; result: HitResult; ko: number; pos: Vec3 }
+  /** Ausgeknockt: prallt an einer Wand ab bzw. schlägt am Boden auf (bounce = hüpft noch einmal). */
+  | { type: 'koWall'; playerId: PlayerId; pos: Vec3; speed: number }
+  | { type: 'koLand'; playerId: PlayerId; pos: Vec3; speed: number; bounce: boolean }
   | { type: 'melee'; playerId: PlayerId; hits: number }
   | { type: 'pickup'; playerId: PlayerId; itemId: string; pos: Vec3 }
   | { type: 'itemUse'; playerId: PlayerId; itemId: string; pos: Vec3 }

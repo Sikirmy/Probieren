@@ -77,9 +77,8 @@
     "restTime": 0.15,
     "spinKeepOnBounce": 0.25,
     "stunSpeed": 15,
-    "stunDuration": 1.5,
-    "stunKnockback": 6,
-    "steepImpactLoss": 0.6
+    "steepImpactLoss": 0.6,
+    "ko": 1
   },
   "hole": {
     "radius": 0.55,
@@ -171,17 +170,37 @@
   "melee": {
     "range": 1.8,
     "cooldown": 0.6,
-    "stun": 1.5,
-    "knockback": 8,
     "speedBoost": 0.3,
     "speedBoostDuration": 2,
     "arcDeg": 240,
-    "hop": 3.5
+    "ko": 1
   },
-  "protection": {
-    "window": 6,
-    "secondHitStunMul": 0.5,
-    "invulnerableDuration": 3
+  "knockout": {
+    "levels": [
+      {
+        "name": "leicht",
+        "distance": 5,
+        "angleDeg": 40
+      },
+      {
+        "name": "mittel",
+        "distance": 15,
+        "angleDeg": 42
+      },
+      {
+        "name": "stark",
+        "distance": 30,
+        "angleDeg": 45
+      }
+    ],
+    "gravity": 20,
+    "wallBounce": 0.45,
+    "groundBounce": 0.3,
+    "bounceMinSpeed": 7,
+    "slideFriction": 5,
+    "lie": 0.8,
+    "getUp": 0.45,
+    "immuneAfter": 1
   },
   "items": {
     "slots": 3,
@@ -217,12 +236,18 @@
     "puttErrorDeg": 3.5,
     "powerError": 0.16,
     "puttPowerError": 0.14,
-    "thinkTime": [2.0, 4.0],
+    "thinkTime": [
+      2.0,
+      4.0
+    ],
     "repathInterval": 0.8,
     "stuckTime": 2.5,
     "giveUpTime": 9,
     "meleeChance": 0.35,
-    "itemDelay": [0.8, 2.5]
+    "itemDelay": [
+      0.8,
+      2.5
+    ]
   },
   "scoring": {
     "placement": [

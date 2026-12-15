@@ -7,7 +7,7 @@ import type { BallSim } from './BallSim';
 import { PLAYER_GROUPS, RAPIER } from './physics';
 import { shotVelocity } from './shot';
 import type { SimWorld } from './SimWorld';
-import type { HitKind, HitResult, PlayerIntent } from './types';
+import type { HitKind, HitResult, KoLevel, PlayerIntent } from './types';
 
 /** Ein Item im Inventar: Id aus items.json und verbleibende Ladungen. */
 export interface ItemSlot {
@@ -49,7 +49,18 @@ export class PlayerSim {
   /** Zuletzt aktivierter Checkpoint, -1 = Abschlag. */
   checkpoint = -1;
   respawnLeft = 0;
+  /** Ausgeknockt (mode 'stunned'): Restzeit bis man wieder steuert – im Flug geschätzt. */
   stunLeft = 0;
+  /** Knockout: fliegt, liegt oder steht gerade auf; null = nicht ausgeknockt. */
+  koPhase: 'fly' | 'lie' | 'getup' | null = null;
+  /** Sekunden seit Beginn der aktuellen Knockout-Phase (für die Animation). */
+  koTime = 0;
+  /** Stufe des letzten Knockouts (1–3). */
+  koLevel: KoLevel = 1;
+  /** Aufschlag-Tempo bei der Landung (für Squash & Stretch), 0 = keiner. */
+  koImpact = 0;
+  private koLeft = 0;
+  private koBounced = false;
   iframesLeft = 0;
   diveCooldown = 0;
   holedAt: number | null = null;
@@ -67,9 +78,6 @@ export class PlayerSim {
   /** Doppelter Espresso: schneller, bis zum nächsten Treffer. */
   espressoLeft = 0;
   espressoBonus = 0;
-  /** Treffer in Folge (siehe balancing.protection). */
-  hitCount = 0;
-  lastHitAt = -Infinity;
   /** Ein Suchdackel hat diesen Spieler erfasst (setzt das Item-System jeden Schritt). */
   locked = false;
   /** Riesensprung (Flummi-Treter): bis zur Landung bleibt das Tempo erhalten. */
@@ -180,11 +188,9 @@ export class PlayerSim {
       return;
     }
     if (this.mode === 'stunned') {
-      this.stunLeft -= dt;
-      if (this.stunLeft <= 0) {
-        this.stunLeft = 0;
-        this.mode = 'normal';
-      }
+      this.stepKnockout(dt);
+      this.prevShotHeld = intent.shotHeld;
+      return;
     }
     if (this.mode === 'driving' || this.mode === 'passenger') {
       // Im Cart: Das Cart bewegt den Spieler. Zielen, Items und Aussteigen gehen.
@@ -287,9 +293,8 @@ export class PlayerSim {
       this.vel.z += wishZ * 4 * dt;
     } else {
       // Auf Zielgeschwindigkeit beschleunigen; in der Luft nur mit airControl, auf Eis mit wenig Grip.
-      // Im Stun klingt der Rückstoss langsam ab.
       const maxSpeed = p.runSpeed * surf.playerSpeedMul * this.speedMul;
-      const accel = p.groundAccel * (this.mode === 'stunned' ? 0.15 : this.grounded ? surf.playerGrip : p.airControl);
+      const accel = p.groundAccel * (this.grounded ? surf.playerGrip : p.airControl);
       const dx = wishX * maxSpeed - this.vel.x;
       const dz = wishZ * maxSpeed - this.vel.z;
       const dv = Math.hypot(dx, dz);
@@ -550,41 +555,150 @@ export class PlayerSim {
   }
 
   /**
-   * Treffer einstecken. Schutz in drei Stufen (balancing.protection): erster Treffer voller Stun, zweiter
-   * innerhalb des Fensters halber Stun, dritter kein Stun, dafür kurz unverwundbar – so gibt es keine Stunlocks.
-   * `dirX/dirZ` ist die Richtung des Rückstosses, `knockback` sein Tempo.
+   * Treffer einstecken: Der Golfer fliegt als Ragdoll in Trefferrichtung davon – je nach Stufe rund 5, 15
+   * oder 30 m weit. Im Flug, beim Liegen und kurz nach dem Aufstehen ist er nicht erneut treffbar.
    */
-  hit(stun: number, dirX: number, dirZ: number, knockback: number, kind: HitKind): HitResult {
-    if (!this.targetable) return 'immune';
+  hit(level: KoLevel, dirX: number, dirZ: number, kind: HitKind): HitResult {
+    if (!this.targetable || this.mode === 'stunned') return 'immune';
     if (this.shieldLeft > 0) return 'blocked';
     if (this.invulnerableLeft > 0) return 'immune';
     if (this.iframesLeft > 0 && DODGEABLE.has(kind)) return 'dodged';
-    const sim = this.sim;
     this.reveal();
-    if (this.riding) sim.carts.eject(this);
-    const prot = sim.bal.protection;
-    if (sim.time - this.lastHitAt > prot.window) this.hitCount = 0;
-    this.hitCount++;
-    this.lastHitAt = sim.time;
-    if (this.hitCount >= 3) {
-      this.hitCount = 0;
-      this.invulnerableLeft = prot.invulnerableDuration;
-      return 'protected';
-    }
+    if (this.riding) this.sim.carts.eject(this);
     this.cancelCharge();
-    this.mode = 'stunned';
-    this.stunLeft = Math.max(this.stunLeft, stun * (this.hitCount === 2 ? prot.secondHitStunMul : 1));
     this.espressoLeft = 0; // der Rausch ist vorbei
     this.launched = false;
     this.diveLeft = 0;
-    const length = Math.hypot(dirX, dirZ);
-    if (knockback > 0 && length > 1e-6) {
-      this.vel.x = (dirX / length) * knockback;
-      this.vel.z = (dirZ / length) * knockback;
-      this.vel.y = Math.max(this.vel.y, sim.bal.melee.hop);
-      this.grounded = false;
+    this.knockOut(level, dirX, dirZ);
+    return 'knocked';
+  }
+
+  /** Wegschleudern: Abflug so, dass man auf ebenem Boden `distance` m weit fliegt. */
+  knockOut(level: KoLevel, dirX: number, dirZ: number): void {
+    const ko = this.sim.bal.knockout;
+    const spec = ko.levels[clamp(level, 1, ko.levels.length) - 1];
+    let length = Math.hypot(dirX, dirZ);
+    if (length < 1e-6) {
+      dirX = -Math.sin(this.yaw);
+      dirZ = -Math.cos(this.yaw);
+      length = 1;
     }
-    return 'stunned';
+    const angle = spec.angleDeg * DEG2RAD;
+    const speed = Math.sqrt((spec.distance * ko.gravity) / Math.sin(2 * angle));
+    const flat = speed * Math.cos(angle);
+    this.vel.x = (dirX / length) * flat;
+    this.vel.z = (dirZ / length) * flat;
+    this.vel.y = speed * Math.sin(angle);
+    this.grounded = false;
+    this.mode = 'stunned';
+    this.koPhase = 'fly';
+    this.koTime = 0;
+    this.koLevel = level;
+    this.koImpact = 0;
+    this.koBounced = false;
+    this.stunLeft = (2 * this.vel.y) / ko.gravity + ko.lie + ko.getUp;
+    // Rücklings davon: Der Golfer schaut dorthin, woher der Treffer kam.
+    this.yaw = this.prevYaw = Math.atan2(-dirX, -dirZ);
+  }
+
+  /** Ragdoll: fliegen (mit Abprall an Wänden), aufschlagen, liegen, aufstehen. */
+  private stepKnockout(dt: number): void {
+    const sim = this.sim;
+    const ko = sim.bal.knockout;
+    const pos = this.pos;
+    this.inShotRange = false;
+    this.stance = false;
+    this.aimingItem = false;
+    this.koTime += dt;
+    if (this.koPhase === 'fly') {
+      this.vel.y = Math.max(this.vel.y - ko.gravity * dt, -45);
+    } else {
+      // Am Boden: ausrutschen, dann aufstehen.
+      const keep = Math.max(0, 1 - ko.slideFriction * dt);
+      this.vel.x *= keep;
+      this.vel.z *= keep;
+      this.vel.y = Math.max(this.vel.y - sim.bal.player.gravity * dt, -45);
+      this.koLeft -= dt;
+      if (this.koPhase === 'lie' && this.koLeft <= ko.getUp) {
+        this.koPhase = 'getup';
+        this.koTime = 0;
+      }
+    }
+
+    const kcc = sim.characterController;
+    const rising = this.vel.y > 0;
+    if (rising) kcc.disableSnapToGround();
+    else kcc.enableSnapToGround(0.3);
+    kcc.computeColliderMovement(this.collider, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, PLAYER_GROUPS);
+    const move = kcc.computedMovement();
+    // An Wänden, Bäumen und Felsen abprallen.
+    if (this.koPhase === 'fly') {
+      for (let i = 0; i < kcc.numComputedCollisions(); i++) {
+        const hit = kcc.computedCollision(i);
+        if (!hit) continue;
+        const n = hit.normal1;
+        const flat = Math.hypot(n.x, n.z);
+        if (Math.abs(n.y) > 0.6 || flat < 1e-3) continue;
+        const nx = n.x / flat;
+        const nz = n.z / flat;
+        const into = this.vel.x * nx + this.vel.z * nz;
+        if (into >= -0.5) continue;
+        this.vel.x = (this.vel.x - 2 * into * nx) * ko.wallBounce;
+        this.vel.z = (this.vel.z - 2 * into * nz) * ko.wallBounce;
+        sim.emit({ type: 'koWall', playerId: this.id, pos: { ...pos }, speed: -into });
+        break;
+      }
+    }
+    pos.x += move.x;
+    pos.y += move.y;
+    pos.z += move.z;
+    this.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + this.halfHeight + SKIN, z: pos.z });
+    const fell = this.vel.y;
+    this.grounded = kcc.computedGrounded() && !rising;
+    if (!this.grounded && rising && move.y < this.vel.y * dt * 0.5) this.vel.y = 0; // Kopf angestossen
+
+    if (this.koPhase === 'fly' && this.grounded) {
+      const impact = -fell;
+      if (impact > ko.bounceMinSpeed && !this.koBounced) {
+        // Einmal noch aufhüpfen.
+        this.koBounced = true;
+        this.vel.y = impact * ko.groundBounce;
+        this.vel.x *= 0.6;
+        this.vel.z *= 0.6;
+        this.grounded = false;
+        this.koImpact = impact;
+        sim.emit({ type: 'koLand', playerId: this.id, pos: { ...pos }, speed: impact, bounce: true });
+      } else {
+        this.koPhase = 'lie';
+        this.koTime = 0;
+        this.koLeft = ko.lie + ko.getUp;
+        this.koImpact = Math.max(impact, this.koImpact * 0.5);
+        this.vel.y = 0;
+        this.vel.x *= 0.5;
+        this.vel.z *= 0.5;
+        sim.emit({ type: 'koLand', playerId: this.id, pos: { ...pos }, speed: impact, bounce: false });
+      }
+    } else if (this.grounded) {
+      this.vel.y = 0;
+    }
+
+    if (this.koPhase === 'fly') this.stunLeft = Math.max(0, this.vel.y / ko.gravity) + ko.lie + ko.getUp + 0.3;
+    else this.stunLeft = Math.max(0, this.koLeft);
+    if (this.koPhase !== 'fly' && this.koLeft <= 0) this.standUp();
+
+    const ground = sim.probeGround(pos.x, pos.y + 0.4, pos.z, 1.0);
+    this.surface = ground ? ground.surface : null;
+    this.checkHazards();
+  }
+
+  /** Knockout vorbei: wieder steuern, kurz unverwundbar. */
+  private standUp(): void {
+    this.mode = 'normal';
+    this.koPhase = null;
+    this.koTime = 0;
+    this.koImpact = 0;
+    this.stunLeft = 0;
+    this.invulnerableLeft = this.sim.bal.knockout.immuneAfter;
   }
 
   /** Riesensprung: mit festem Tempo in eine Richtung abheben. */
@@ -636,6 +750,8 @@ export class PlayerSim {
     if (this.riding) this.sim.carts.eject(this, false);
     this.cancelCharge();
     this.stunLeft = 0;
+    this.koPhase = null;
+    this.koImpact = 0;
     this.launched = false;
     this.mode = 'respawning';
     this.respawnLeft = delay;
@@ -650,6 +766,7 @@ export class PlayerSim {
     this.giantLeft = 0;
     this.blindLeft = 0;
     this.stunLeft = 0;
+    this.koPhase = null;
     this.shieldLeft = 0;
     this.locked = false;
     this.mode = 'finished';
@@ -671,6 +788,8 @@ export class PlayerSim {
     this.vel.x = this.vel.y = this.vel.z = 0;
     this.grounded = true;
     this.mode = 'normal';
+    this.koPhase = null;
+    this.stunLeft = 0;
     this.body.setTranslation({ x, y: y + this.halfHeight + SKIN, z }, true);
     this.body.setNextKinematicTranslation({ x, y: y + this.halfHeight + SKIN, z });
   }

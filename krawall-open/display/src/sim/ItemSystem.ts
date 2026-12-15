@@ -7,7 +7,7 @@
 import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff } from '@krawall/shared';
 import type { ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
 import type { PlayerSim } from './PlayerSim';
-import type { SimWorld } from './SimWorld';
+import { koLevel, type SimWorld } from './SimWorld';
 
 export interface Crate {
   index: number;
@@ -250,9 +250,9 @@ export class ItemSystem {
     }
   }
 
-  /** Kann ein Item diesen Spieler gerade anvisieren? (treffbar und nicht unsichtbar) */
+  /** Kann ein Item diesen Spieler gerade anvisieren? (treffbar, nicht unsichtbar, nicht gerade ausgeknockt) */
   canTarget(other: PlayerSim, by?: PlayerId | null): boolean {
-    return other.targetable && !other.hidden && !this.sim.allies(by, other.id);
+    return other.targetable && !other.hidden && other.mode !== 'stunned' && !this.sim.allies(by, other.id);
   }
 
   /**
@@ -284,10 +284,10 @@ export class ItemSystem {
   }
 
   /**
-   * Explosion: stunnt alle im Umkreis (Deckung zählt nicht) und schubst Bälle weg.
+   * Explosion: schleudert alle im Umkreis vom Zentrum weg (Deckung zählt nicht) und schubst Bälle weg.
    * Liefert die Getroffenen.
    */
-  blast(pos: Vec3, radius: number, stun: number, knockback: number, by: PlayerId | null, cause: string): PlayerId[] {
+  blast(pos: Vec3, radius: number, ko: number, by: PlayerId | null, cause: string): PlayerId[] {
     const sim = this.sim;
     const victims: PlayerId[] = [];
     for (const player of sim.players) {
@@ -296,8 +296,8 @@ export class ItemSystem {
       const dz = player.pos.z - pos.z;
       const d = Math.hypot(dx, dz);
       if (d > radius || Math.abs(player.pos.y - pos.y) > radius) continue;
-      const result = sim.hitPlayer(player, { by, cause, kind: 'blast', stun, knockback: knockback * (1 - (d / radius) * 0.5), dirX: d > 0.1 ? dx : 1, dirZ: d > 0.1 ? dz : 0 });
-      if (result === 'stunned') victims.push(player.id);
+      const result = sim.hitPlayer(player, { by, cause, kind: 'blast', ko: koLevel(ko), dirX: d > 0.1 ? dx : 1, dirZ: d > 0.1 ? dz : 0 });
+      if (result === 'knocked') victims.push(player.id);
     }
     for (const ball of sim.balls) {
       if (ball.phase !== 'resting' && ball.phase !== 'moving') continue;
@@ -305,7 +305,7 @@ export class ItemSystem {
       const dz = ball.pos.z - pos.z;
       const d = Math.hypot(dx, dz);
       if (d > radius || d < 1e-3) continue;
-      const v = knockback * 0.6 * (1 - d / radius);
+      const v = 6 * (1 - d / radius);
       ball.push((dx / d) * v, v * 0.5, (dz / d) * v);
     }
     return victims;
@@ -460,8 +460,7 @@ export class ItemSystem {
             by: rocket.ownerId,
             cause: 'suchdackel',
             kind: 'projectile',
-            stun: params.stun,
-            knockback: params.knockback,
+            ko: koLevel(params.ko),
             dirX: rocket.dir.x,
             dirZ: rocket.dir.z,
           });
@@ -493,7 +492,7 @@ export class ItemSystem {
       if (strike.left > 0) continue;
       this.strikes.splice(i, 1);
       this.sim.emit({ type: 'strike', action: 'boom', id: strike.id, pos: { ...strike.pos }, radius: params.radius, playerId: strike.ownerId });
-      this.blast(strike.pos, params.radius, params.stun, params.knockback, strike.ownerId, 'himmelspost');
+      this.blast(strike.pos, params.radius, params.ko, strike.ownerId, 'himmelspost');
     }
   }
 
@@ -537,7 +536,7 @@ export class ItemSystem {
         const dx = p.pos.x - ground.x;
         const dz = p.pos.z - ground.z;
         if (Math.hypot(dx, dz) > params.radius) continue;
-        sim.hitPlayer(p, { by: cloud.ownerId, cause: 'miesepeterwolke', kind: 'blast', stun: params.stun, knockback: params.knockback, dirX: dx || 1, dirZ: dz });
+        sim.hitPlayer(p, { by: cloud.ownerId, cause: 'miesepeterwolke', kind: 'blast', ko: koLevel(params.ko), dirX: dx || 1, dirZ: dz });
       }
     }
   }
@@ -625,8 +624,7 @@ const HANDLERS: Record<string, Handler | undefined> = {
         by: player.id,
         cause: 'korkenknaller',
         kind: 'hitscan',
-        stun: params.stun,
-        knockback: params.knockback,
+        ko: koLevel(params.ko),
         dirX: dir.x,
         dirZ: dir.z,
       });
@@ -663,7 +661,9 @@ const HANDLERS: Record<string, Handler | undefined> = {
     const sin = Math.sin(player.aimYaw);
     const cos = Math.cos(player.aimYaw);
     for (const other of system.inCone(player, params.range, params.coneDeg, true)) {
-      sim.hitPlayer(other, { by: player.id, cause: 'donnerbuechse', kind: 'projectile', stun: params.stun, knockback: params.knockback, dirX: other.pos.x - player.pos.x, dirZ: other.pos.z - player.pos.z });
+      const d = Math.hypot(other.pos.x - player.pos.x, other.pos.z - player.pos.z);
+      const ko = d < params.range / 3 ? 3 : d < (params.range * 2) / 3 ? 2 : 1;
+      sim.hitPlayer(other, { by: player.id, cause: 'donnerbuechse', kind: 'projectile', ko: koLevel(ko), dirX: other.pos.x - player.pos.x, dirZ: other.pos.z - player.pos.z });
     }
     const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
     for (const ball of sim.balls) {
@@ -721,8 +721,7 @@ const HANDLERS: Record<string, Handler | undefined> = {
     const { from, dir, reach, target, blocked } = system.aimShot(player, params);
     let hit = false;
     if (target && !blocked) {
-      const result = sim.hitPlayer(target, { by: player.id, cause: 'adlerauge', kind: 'hitscan', stun: params.stun, knockback: params.knockback, dirX: dir.x, dirZ: dir.z });
-      if (result === 'stunned') target.vel.y = Math.max(target.vel.y, params.lift);
+      const result = sim.hitPlayer(target, { by: player.id, cause: 'adlerauge', kind: 'hitscan', ko: koLevel(params.ko), dirX: dir.x, dirZ: dir.z });
       hit = result !== 'dodged';
     }
     sim.emit({ type: 'tracer', playerId: player.id, from, to: { x: from.x + dir.x * reach, y: from.y + dir.y * reach, z: from.z + dir.z * reach }, hit });
