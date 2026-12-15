@@ -74,6 +74,7 @@ let diag = async () => {};
 
   async function openPhone(name) {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    if (process.env.E2E_NO_RTC) await ctx.addInitScript(() => localStorage.setItem('krawall.rtc', 'off'));
     const page = await ctx.newPage();
     watch(page, name);
     await page.goto(joinUrl, { waitUntil: 'load' });
@@ -193,8 +194,12 @@ let diag = async () => {};
   const jumped = await display.waitForFunction((i) => !window.game.world.players[i].grounded, maxIndex, { timeout: 10000 }).then(() => true, () => false);
   check('Sprung von Max bewegt nur Max', jumped);
   const paulIndex = order.indexOf('Paul');
-  const p0 = await players();
   const paul = byName('Paul');
+  // Ist Pauls Ball im Wasser gelandet (Wind ist zufällig), liegt er wieder neben ihm – dann wäre er im
+  // Schlagmodus. Für diese Prüfung den Ball weit voraus legen, damit Paul läuft.
+  await display.evaluate((i) => { const w = window.game.world; const b = w.players[i].ball; const x = b.pos.x; const z = b.pos.z + 40; b.place(x, w.groundY(x, z) + b.radius, z); }, paulIndex);
+  await paul.page.waitForFunction(() => document.querySelector('.pad')?.dataset.mode === 'run', null, { timeout: 20000 });
+  const p0 = await players();
   const stick = await paul.touch.center('.zone.stick');
   await paul.touch.down(1, stick.x, stick.y);
   await paul.touch.move(1, stick.x, stick.y - 60);
@@ -203,7 +208,8 @@ let diag = async () => {};
   await paul.touch.up(1);
   const p1 = await players();
   const moved = p1.map((p, i) => Math.hypot(p.pos[0] - p0[i].pos[0], p.pos[1] - p0[i].pos[1]));
-  check('Joystick von Paul bewegt nur Paul', moved[paulIndex] > 3 && moved.every((d, i) => i === paulIndex || i === maxIndex || d < 0.3), moved.map((d) => d.toFixed(1)).join(' '));
+  // Steht ein anderer Golfer direkt neben Paul (Ball am Abschlag zurückgelegt), darf Paul ihn anrempeln.
+  check('Joystick von Paul bewegt nur Paul', moved[paulIndex] > 3 && moved.every((d, i) => i === paulIndex || i === maxIndex || d < 2), moved.map((d) => d.toFixed(1)).join(' '));
 
   // Latenz pro Handy
   await display.keyboard.press('KeyB');

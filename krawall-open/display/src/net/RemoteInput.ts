@@ -39,6 +39,8 @@ export class RemoteInput {
   private gas = false;
   private brake = false;
   private lastStateAt = 0;
+  /** Laufende Nummer der letzten Eingabe: Ältere (anderer Weg, überholt) werden verworfen. */
+  private lastSeq: number | null = null;
   angleIndex: number;
 
   /** Zahl der Item-Slots (für die Prüfung der Nachrichten). */
@@ -57,6 +59,12 @@ export class RemoteInput {
     switch (msg.t) {
       case 'in': {
         if (!finite(msg.mx) || !finite(msg.my) || !finite(msg.ay) || !finite(msg.h)) return;
+        // Kommen Eingaben auf zwei Wegen (WebRTC und Server), kann eine ältere die neuere überholen.
+        // Ein grosser Rücksprung heisst dagegen: Das Handy hat neu geladen und zählt von vorn.
+        if (finite(msg.s)) {
+          if (this.lastSeq !== null && msg.s <= this.lastSeq && this.lastSeq - msg.s < 30) return;
+          this.lastSeq = msg.s;
+        }
         this.mx = clamp(msg.mx, -1, 1);
         this.my = clamp(msg.my, -1, 1);
         if (this.lastAy !== null) this.pendingAim += clamp(msg.ay - this.lastAy, -Math.PI, Math.PI);

@@ -1,6 +1,8 @@
 // Verbindung des Handys zum Relay: Beitreten, Senden, automatischer Reconnect mit Token.
 
-import { PROTOCOL_VERSION, WS_PATH } from '@krawall/shared';
+import { PROTOCOL_VERSION, RTC_UP, WS_PATH } from '@krawall/shared';
+import type { Transport } from '@krawall/shared';
+import { PeerLink } from './rtc';
 import { gyroAvailable } from './gyro';
 import type { ControllerToDisplay, ControllerToServer, DisplayToController, PlayerProfile, ServerToController } from '@krawall/shared';
 
@@ -39,8 +41,12 @@ export class Connection {
   private ws: WebSocket | null = null;
   private profile: PlayerProfile | null = null;
   private retryTimer: number | null = null;
+  /** Direkter Kanal zum Display (WebRTC), falls er zustande kommt. */
+  private readonly peer = new PeerLink((data) => this.sendRaw({ t: 'relay.signal', data }));
 
   constructor() {
+    this.peer.onMessage = (message) => this.onMessage(message);
+    this.peer.onChange = () => this.onState();
     // Handy war gesperrt oder im Hintergrund: sofort neu verbinden, statt auf den Timer zu warten.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && this.state === 'reconnecting') this.open();
@@ -62,7 +68,13 @@ export class Connection {
   }
 
   send(message: ControllerToDisplay): void {
+    if (RTC_UP.has(message.t) && this.state === 'joined' && this.peer.send(JSON.stringify(message))) return;
     this.sendRaw(message);
+  }
+
+  /** Läuft die Eingabe gerade direkt (WebRTC) oder über den Server? */
+  get transport(): Transport {
+    return this.peer.open ? 'webrtc' : 'ws';
   }
 
   /** Geändertes Profil merken, damit es nach einem Reconnect wieder mitgeschickt wird. */
@@ -111,6 +123,7 @@ export class Connection {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.peer.close();
       if (this.state === 'idle') return;
       // Verbindung verloren (oder Server nicht erreichbar): weiter versuchen.
       this.setState('reconnecting');
@@ -130,11 +143,15 @@ export class Connection {
         }
         this.setState('joined');
         this.hello();
+        void this.peer.start();
         break;
       case 'relay.host':
         this.hostConnected = msg.connected;
         // Ein neu geladenes Display kennt uns nicht mehr: erneut vorstellen.
-        if (msg.connected) this.hello();
+        if (msg.connected) {
+          this.hello();
+          void this.peer.start();
+        } else this.peer.close();
         this.onState();
         break;
       case 'relay.error':
@@ -148,7 +165,8 @@ export class Connection {
         this.onEnded(msg.reason === 'kicked' ? (msg.message ?? 'Du wurdest aus dem Raum entfernt.') : 'Der Raum wurde geschlossen.', msg.reason);
         break;
       case 'relay.signal':
-        break; // WebRTC-Upgrade folgt später
+        void this.peer.handle(msg.data);
+        break;
       default:
         this.onMessage(msg);
     }
@@ -172,6 +190,7 @@ export class Connection {
   }
 
   private shutdown(): void {
+    this.peer.close();
     this.state = 'idle';
     this.id = null;
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);

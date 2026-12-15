@@ -75,7 +75,7 @@ export type TileLink =
   | { kind: 'keyboard' }
   | { kind: 'gamepad' }
   | { kind: 'bot' }
-  | { kind: 'phone'; connected: boolean; rtt: number; /** Restsekunden, die der Platz noch reserviert ist. */ graceLeft: number };
+  | { kind: 'phone'; connected: boolean; rtt: number; /** Restsekunden, die der Platz noch reserviert ist. */ graceLeft: number; /** Eingabe kommt direkt (WebRTC). */ direct?: boolean };
 
 /** Zeile der laufenden Rangliste in der freien Kachel. */
 export interface SpareRow {
@@ -246,7 +246,7 @@ export class TileHud {
         chip = '📵';
         lost = `📵 Handy getrennt\nPlatz bleibt noch ${Math.max(0, Math.ceil(link.graceLeft))} s frei`;
       } else if (showLatency) {
-        chip = `📱 ${link.rtt.toFixed(0)} ms`;
+        chip = `${link.direct ? '⚡' : '📱'} ${link.rtt.toFixed(0)} ms`;
       }
     }
     if (this.linkChip.textContent !== chip) this.linkChip.textContent = chip;

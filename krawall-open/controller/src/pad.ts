@@ -98,6 +98,8 @@ export class Pad {
   private readonly lobbyButton: HTMLButtonElement;
   private readonly count: HTMLElement;
   private readonly menu: HTMLElement;
+  /** ⚡ = Eingabe läuft direkt zum Display (WebRTC). */
+  private readonly linkNode: HTMLElement;
   private readonly endRoundButton: HTMLButtonElement;
   private readonly toast: HTMLElement;
   private readonly powerFill: HTMLElement;
@@ -168,6 +170,7 @@ export class Pad {
     const who = el('span', 'who', bar);
     el('i', 'dot', who);
     this.nameNode = el('span', '', who);
+    this.linkNode = el('span', 'link', who);
     const stats = el('span', 'stats', bar);
     this.rank = el('b', 'rank', stats, '–');
     stats.append(' Platz · ');
@@ -934,6 +937,11 @@ export class Pad {
   }
 
   private render(): void {
+    const link = this.conn.transport === 'webrtc' ? '⚡' : '';
+    if (this.linkNode.textContent !== link) {
+      this.linkNode.textContent = link;
+      this.linkNode.title = link ? 'Direkt verbunden (WebRTC)' : '';
+    }
     this.minimap.draw(this.you, this.angleIndex);
     if (this.mode !== 'shot') return;
 

@@ -9,7 +9,7 @@ const KEY = 'krawall.gyro';
 const DEAD_ZONE = 2;
 
 interface MotionPermission {
-  requestPermission?: () => Promise<'granted' | 'denied'>;
+  requestPermission?: () => Promise<'granted' | 'denied' | 'prompt'>;
 }
 
 /** Hat das Gerät überhaupt Bewegungssensoren (bzw. kennt der Browser sie)? */
@@ -32,11 +32,13 @@ export function gyroMode(): GyroMode {
  */
 export async function setGyroMode(mode: GyroMode): Promise<GyroMode> {
   if (mode !== 'off') {
-    const request = (window.DeviceMotionEvent as unknown as MotionPermission | undefined)?.requestPermission;
-    if (typeof request === 'function') {
+    const motion = window.DeviceMotionEvent as unknown as MotionPermission | undefined;
+    if (typeof motion?.requestPermission === 'function') {
       try {
-        if ((await request()) !== 'granted') mode = 'off';
+        // iOS: 'granted' oder 'denied'. Chrome kennt die Frage auch und antwortet ggf. 'prompt' – das ist kein Nein.
+        if ((await motion.requestPermission()) === 'denied') mode = 'off';
       } catch {
+        // Ohne Nutzer-Geste wirft iOS; dann bleibt es aus.
         mode = 'off';
       }
     }

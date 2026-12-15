@@ -1211,7 +1211,7 @@ export class Game {
     if (seat.kind === 'keyboard') return { kind: 'keyboard' };
     if (seat.kind === 'gamepad') return { kind: 'gamepad' };
     if (seat.kind === 'bot') return { kind: 'bot' };
-    return { kind: 'phone', connected: seat.connected, rtt: this.remotes.get(seat.id)?.rtt ?? 0, graceLeft: this.graceLeft(seat, now) };
+    return { kind: 'phone', connected: seat.connected, rtt: this.remotes.get(seat.id)?.rtt ?? 0, graceLeft: this.graceLeft(seat, now), direct: this.relay.transport(seat.id) === 'webrtc' };
   }
 
   private handleEvents(events: SimEvent[]): void {
@@ -2098,7 +2098,7 @@ export class Game {
       const rtt = this.remotes.get(seat.id)?.rtt ?? 0;
       lines.push(
         `Handy ${seat.name}${this.roster.isVip(seat.id) ? ' 👑' : ''}${seat.role === 'spectator' ? ' (Zuschauer)' : ''}: ` +
-          (seat.connected ? `Umlauf ${rtt.toFixed(0)} ms (Eingabe ca. ${(rtt / 2).toFixed(0)} ms)` : 'getrennt'),
+          (seat.connected ? `Umlauf ${rtt.toFixed(0)} ms (Eingabe ca. ${(rtt / 2).toFixed(0)} ms) · ${this.relay.transport(seat.id) === 'webrtc' ? '⚡ direkt (WebRTC)' : '📶 über den Server'}` : 'getrennt'),
       );
     }
     if (this.views.length <= 2) {

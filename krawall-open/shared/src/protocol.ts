@@ -501,3 +501,34 @@ export type DisplayToController =
 export function isRelayMessage(t: string): boolean {
   return t.startsWith('relay.');
 }
+
+// ───────────────────────── WebRTC-Upgrade ─────────────────────────
+//
+// Das Handy bietet nach dem Beitritt einen DataChannel an (Signaling über `relay.signal`), das Display nimmt
+// an. Über den Kanal laufen nur die häufigen Zustands-Nachrichten – ungeordnet und ohne Neuübertragung: Ein
+// verlorenes Paket ersetzt das nächste, und keins kann die folgenden aufhalten (die Eingabe trägt eine
+// laufende Nummer, überholte verwirft das Display). Ein Herzschlag in beide Richtungen meldet mit, ob man die
+// Gegenseite hört; benutzt wird der Kanal nur, solange beide Richtungen tragen. Alles andere (Lobby, Phasen, Ergebnisse) bleibt auf dem WebSocket,
+// damit es zuverlässig und in Reihenfolge ankommt. Kommt keine Verbindung zustande, bleibt alles beim WebSocket.
+
+export const RTC_CHANNEL = 'krawall-fast';
+export const RTC_CHANNEL_OPTIONS = { ordered: false, maxRetransmits: 0 } as const;
+/** Nur im lokalen Netz: keine STUN/TURN-Server, damit nichts das WLAN verlässt. */
+export const RTC_CONFIG = { iceServers: [] as { urls: string }[] };
+/** So lange darf der Aufbau dauern, sonst bleibt es beim WebSocket. */
+export const RTC_TIMEOUT_MS = 8000;
+/** Handy -> Display über den Kanal. */
+export const RTC_UP: ReadonlySet<string> = new Set(['in', 'pong']);
+/** Display -> Handy über den Kanal. */
+export const RTC_DOWN: ReadonlySet<string> = new Set(['you', 'ping']);
+
+/** Herzschlag über den Kanal (beide Richtungen, nur intern): so oft senden … */
+export const RTC_HEARTBEAT_MS = 500;
+/** … und nur benutzen, solange zuletzt innerhalb dieser Zeit etwas von der Gegenseite kam. */
+export const RTC_STALE_MS = 1500;
+/** Herzschlag: `ok` = "ich höre dich". */
+export const RTC_HEARTBEAT_OK = '{"t":"rtc.hb","ok":1}';
+export const RTC_HEARTBEAT_DEAF = '{"t":"rtc.hb","ok":0}';
+
+/** Verbindungsweg eines Handys, für die Anzeige. */
+export type Transport = 'ws' | 'webrtc';

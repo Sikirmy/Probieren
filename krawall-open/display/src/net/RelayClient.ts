@@ -1,8 +1,18 @@
 // Verbindung des Displays zum Relay-Server: legt den Raum an, empfängt Nachrichten der Handys
 // und schickt Spiel-Nachrichten an sie. Verbindet sich nach Abbrüchen von selbst neu.
 
-import { PROTOCOL_VERSION, WS_PATH } from '@krawall/shared';
-import type { ControllerToDisplay, DisplayToController, DisplayToServer, PlayerId, ServerToDisplay } from '@krawall/shared';
+import { PROTOCOL_VERSION, RTC_CONFIG, RTC_DOWN, RTC_HEARTBEAT_DEAF, RTC_HEARTBEAT_MS, RTC_HEARTBEAT_OK, RTC_STALE_MS, RTC_UP, WS_PATH } from '@krawall/shared';
+import type { ControllerToDisplay, DisplayToController, DisplayToServer, PlayerId, RelaySignal, ServerToDisplay, Transport } from '@krawall/shared';
+
+/** Direkter Kanal zu einem Handy (WebRTC). */
+interface Peer {
+  pc: RTCPeerConnection;
+  channel: RTCDataChannel | null;
+  /** Wann zuletzt etwas vom Handy über den Kanal kam (ms). */
+  lastHeard: number;
+  /** Hat das Handy im letzten Herzschlag gemeldet, dass es uns hört? */
+  heardBack: boolean;
+}
 
 export type RelayStatus = 'connecting' | 'online' | 'offline';
 
@@ -22,6 +32,27 @@ export class RelayClient {
 
   private ws: WebSocket | null = null;
   private retryMs = 1000;
+  private readonly peers = new Map<PlayerId, Peer>();
+
+  constructor() {
+    // Herzschlag an alle Handys mit offenem Kanal: So merken beide Seiten, ob der Kanal noch trägt.
+    setInterval(() => {
+      for (const peer of this.peers.values()) {
+        if (peer.channel?.readyState !== 'open') continue;
+        try {
+          peer.channel.send(performance.now() - peer.lastHeard < RTC_STALE_MS ? RTC_HEARTBEAT_OK : RTC_HEARTBEAT_DEAF);
+        } catch {
+          // egal, dann eben über den Server
+        }
+      }
+    }, RTC_HEARTBEAT_MS);
+  }
+
+  /** Kanal benutzbar: offen, das Handy meldet sich – und es hört uns auch (beide Richtungen tragen). */
+  private usable(peer: Peer | undefined): RTCDataChannel | null {
+    const channel = peer?.channel;
+    return channel && channel.readyState === 'open' && peer.heardBack && performance.now() - peer.lastHeard < RTC_STALE_MS ? channel : null;
+  }
 
   connect(): void {
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`;
@@ -82,7 +113,11 @@ export class RelayClient {
         this.onClientJoined(msg.id, msg.role, msg.reconnected);
         break;
       case 'relay.clientLeft':
+        this.closePeer(msg.id);
         this.onClientLeft(msg.id, msg.reason);
+        break;
+      case 'relay.signal':
+        if (typeof msg.from === 'string') void this.onSignal(msg.from, msg.data);
         break;
       case 'relay.from':
         if (msg.m && typeof msg.m === 'object' && typeof msg.m.t === 'string') this.onMessage(msg.from, msg.m);
@@ -112,7 +147,91 @@ export class RelayClient {
 
   /** Spiel-Nachricht an ein Handy, eine Gruppe ('players', 'spectators') oder alle ('*'). */
   send(to: PlayerId | '*' | 'players' | 'spectators', message: DisplayToController): void {
+    // Häufige Zustands-Nachrichten an ein einzelnes Handy direkt, wenn der Kanal steht.
+    if (RTC_DOWN.has(message.t)) {
+      const channel = this.usable(this.peers.get(to));
+      if (channel && channel.bufferedAmount < 16_000) {
+        try {
+          channel.send(JSON.stringify(message));
+          return;
+        } catch {
+          // dann eben über den Server
+        }
+      }
+    }
     this.sendRaw({ t: 'relay.to', to, m: message });
+  }
+
+  /** Läuft die Verbindung zu diesem Handy direkt (WebRTC) oder über den Server? */
+  transport(id: PlayerId): Transport {
+    return this.usable(this.peers.get(id)) ? 'webrtc' : 'ws';
+  }
+
+  // ── WebRTC: Das Handy bietet an, das Display nimmt an. ──
+
+  private async onSignal(from: PlayerId, data: RelaySignal['data']): Promise<void> {
+    if (!data || typeof data !== 'object' || typeof RTCPeerConnection !== 'function') return;
+    if (data.sdp && data.sdp.type === 'offer' && typeof data.sdp.sdp === 'string') {
+      // Neues Angebot (Handy neu verbunden): alten Kanal verwerfen.
+      this.closePeer(from);
+      let pc: RTCPeerConnection;
+      try {
+        pc = new RTCPeerConnection(RTC_CONFIG);
+      } catch {
+        return;
+      }
+      const peer: Peer = { pc, channel: null, lastHeard: 0, heardBack: false };
+      this.peers.set(from, peer);
+      pc.onicecandidate = (event) => {
+        if (event.candidate && this.peers.get(from) === peer) this.sendRaw({ t: 'relay.signal', to: from, data: { ice: event.candidate.toJSON() } });
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' && this.peers.get(from) === peer) this.closePeer(from);
+      };
+      pc.ondatachannel = (event) => {
+        const channel = event.channel;
+        peer.channel = channel;
+        channel.onmessage = (e) => {
+          if (typeof e.data !== 'string' || this.peers.get(from) !== peer) return;
+          peer.lastHeard = performance.now();
+          if (e.data === RTC_HEARTBEAT_OK || e.data === RTC_HEARTBEAT_DEAF) {
+            peer.heardBack = e.data === RTC_HEARTBEAT_OK;
+            return;
+          }
+          try {
+            const msg = JSON.parse(e.data) as ControllerToDisplay;
+            // Über den Kanal nimmt das Display nur, was dafür vorgesehen ist.
+            if (msg && typeof msg === 'object' && typeof msg.t === 'string' && RTC_UP.has(msg.t)) this.onMessage(from, msg);
+          } catch {
+            // kaputtes Paket
+          }
+        };
+      };
+      try {
+        await pc.setRemoteDescription({ type: 'offer', sdp: data.sdp.sdp });
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        if (this.peers.get(from) === peer && pc.localDescription) {
+          this.sendRaw({ t: 'relay.signal', to: from, data: { sdp: { type: 'answer', sdp: pc.localDescription.sdp } } });
+        }
+      } catch {
+        this.closePeer(from);
+      }
+    } else if (data.ice && typeof data.ice === 'object') {
+      try {
+        await this.peers.get(from)?.pc.addIceCandidate(data.ice as RTCIceCandidateInit);
+      } catch {
+        // Kandidat zu einer älteren Verbindung
+      }
+    }
+  }
+
+  private closePeer(id: PlayerId): void {
+    const peer = this.peers.get(id);
+    if (!peer) return;
+    this.peers.delete(id);
+    peer.channel?.close();
+    peer.pc.close();
   }
 
   kick(id: PlayerId, reason: string): void {

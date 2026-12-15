@@ -5,8 +5,9 @@ import { RemoteInput } from '../src/net/RemoteInput';
 
 function setup() {
   let now = 0;
+  let seq = 0;
   const input = new RemoteInput(5, 2, () => now);
-  const state = (mx: number, my: number, ay: number, h = 0, s = 0): ControllerToDisplay => ({ t: 'in', s, mx, my, ay, h });
+  const state = (mx: number, my: number, ay: number, h = 0, s = seq++): ControllerToDisplay => ({ t: 'in', s, mx, my, ay, h });
   return { input, state, advance: (ms: number) => (now += ms) };
 }
 
@@ -30,6 +31,17 @@ describe('Eingabe vom Handy', () => {
     let total = first;
     for (let i = 0; i < 30; i++) total += input.sample().aimDelta;
     expect(total).toBeCloseTo(0.3, 6);
+  });
+
+  it('verwirft überholte Eingaben (zwei Wege: WebRTC und Server), nimmt aber einen Neustart des Handys an', () => {
+    const { input, state } = setup();
+    input.handle(state(1, 0, 0, 0, 100));
+    input.handle(state(0, 1, 0, 0, 98)); // älter, kam auf dem langsameren Weg
+    expect(input.sample()).toMatchObject({ moveX: 1, moveY: 0 });
+    input.handle(state(0, 1, 0, 0, 100)); // doppelt
+    expect(input.sample()).toMatchObject({ moveX: 1, moveY: 0 });
+    input.handle(state(0, 0.5, 0, 0, 0)); // Handy neu geladen: zählt von vorn
+    expect(input.sample()).toMatchObject({ moveX: 0, moveY: 0.5 });
   });
 
   it('liefert Sprung und Hechtsprung genau einmal', () => {
