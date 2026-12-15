@@ -52,6 +52,11 @@ export class LobbyView {
   private readonly list: HTMLElement;
   private readonly teamBox: HTMLElement;
   private readonly swatches: HTMLButtonElement[] = [];
+  /**
+   * Eigene Wahl, die das Display noch nicht bestätigt hat. Schnelles Mehrfach-Tippen rechnet von hier weiter
+   * statt vom alten Stand (sonst ginge jeder zweite Tipp verloren). Verfällt nach kurzer Zeit.
+   */
+  private pending: { character?: string; cosmetics?: Cosmetics; until: number } = { until: 0 };
   private readonly characterName: HTMLElement;
   private readonly characterInfo: HTMLElement;
   private readonly mine: HTMLElement;
@@ -267,14 +272,14 @@ export class LobbyView {
       swatch.classList.toggle('taken', taken.has(i));
       swatch.disabled = !isPlayer || taken.has(i);
     });
-    const character = CHARACTERS.find((c) => c.id === me?.profile.character) ?? CHARACTERS[0];
+    const character = CHARACTERS.find((c) => c.id === this.currentCharacter()) ?? CHARACTERS[0];
     this.characterName.textContent = character.name;
     this.characterInfo.textContent = `${BUILD_LABEL[character.build]} · ${HAT_LABEL[character.hat]}`;
     this.pages.get('golfer')?.classList.toggle('disabled', !isPlayer);
     this.pages.get('outfit')?.classList.toggle('disabled', !isPlayer);
 
     // Outfit
-    const cosmetics = me?.profile.cosmetics;
+    const cosmetics = this.currentCosmetics();
     for (const { slot } of COSMETIC_SLOTS) {
       const row = this.outfitRows.get(slot);
       const def = COSMETICS[slot].find((c) => c.id === cosmetics?.[slot]) ?? COSMETICS[slot][0];
@@ -438,11 +443,33 @@ export class LobbyView {
     }
   }
 
+  /** Golfer: noch unbestätigte eigene Wahl, sonst der Stand vom Display. */
+  private currentCharacter(): string | undefined {
+    const confirmed = this.me?.profile.character;
+    if (this.pending.character === undefined || performance.now() > this.pending.until || this.pending.character === confirmed) {
+      this.pending.character = undefined;
+      return confirmed;
+    }
+    return this.pending.character;
+  }
+
+  private currentCosmetics(): Cosmetics | undefined {
+    const confirmed = this.me?.profile.cosmetics;
+    const mine = this.pending.cosmetics;
+    if (!mine || performance.now() > this.pending.until || JSON.stringify(mine) === JSON.stringify(confirmed)) {
+      this.pending.cosmetics = undefined;
+      return confirmed;
+    }
+    return mine;
+  }
+
   private stepCharacter(step: number): void {
     if (this.me?.role !== 'player') return;
     buzz('tap');
-    const index = Math.max(0, CHARACTERS.findIndex((c) => c.id === this.me?.profile.character));
+    const index = Math.max(0, CHARACTERS.findIndex((c) => c.id === this.currentCharacter()));
     const next = CHARACTERS[(index + step + CHARACTERS.length) % CHARACTERS.length];
+    this.pending = { ...this.pending, character: next.id, until: performance.now() + 2000 };
+    this.characterName.textContent = next.name;
     this.onAppearance({ character: next.id });
   }
 
@@ -452,13 +479,16 @@ export class LobbyView {
     if (me?.role !== 'player') return;
     buzz('tap');
     const list = COSMETICS[slot];
-    let index = Math.max(0, list.findIndex((c) => c.id === me.profile.cosmetics[slot]));
+    const current = this.currentCosmetics() ?? me.profile.cosmetics;
+    let index = Math.max(0, list.findIndex((c) => c.id === current[slot]));
     for (let i = 0; i < list.length; i++) {
       index = (index + step + list.length) % list.length;
       if (isUnlocked(list[index], this.stats)) break;
     }
-    if (list[index].id === me.profile.cosmetics[slot]) return;
-    this.onAppearance({ cosmetics: { ...me.profile.cosmetics, [slot]: list[index].id } });
+    if (list[index].id === current[slot]) return;
+    const cosmetics = { ...current, [slot]: list[index].id };
+    this.pending = { ...this.pending, cosmetics, until: performance.now() + 2000 };
+    this.onAppearance({ cosmetics });
   }
 
   /** Zweimal tippen entfernt jemanden – nur der VIP sieht die Knöpfe. */
