@@ -1,0 +1,113 @@
+// Gyro-Zielen: Das Handy nach links oder rechts drehen dreht die Zielrichtung mit. Gemessen wird die Drehrate um
+// die senkrechte Achse der Welt (Richtung der Schwerkraft) – so ist egal, ob das Handy flach, schräg oder
+// aufrecht gehalten wird. Eine persönliche Einstellung dieses Handys, nicht des Matches.
+
+export type GyroMode = 'off' | 'on' | 'inverted';
+
+const KEY = 'krawall.gyro';
+/** Unterhalb dieser Drehrate (Grad/s) ist es Zittern der Hand, keine Absicht. */
+const DEAD_ZONE = 2;
+
+interface MotionPermission {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
+}
+
+/** Hat das Gerät überhaupt Bewegungssensoren (bzw. kennt der Browser sie)? */
+export function gyroAvailable(): boolean {
+  return typeof window !== 'undefined' && 'DeviceMotionEvent' in window;
+}
+
+export function gyroMode(): GyroMode {
+  try {
+    const value = localStorage.getItem(KEY);
+    return value === 'on' || value === 'inverted' ? value : 'off';
+  } catch {
+    return 'off';
+  }
+}
+
+/**
+ * Modus setzen. Muss aus einem Tipp heraus aufgerufen werden: iOS fragt dann nach der Erlaubnis.
+ * Liefert den Modus, der danach gilt – 'off', wenn die Erlaubnis verweigert wurde.
+ */
+export async function setGyroMode(mode: GyroMode): Promise<GyroMode> {
+  if (mode !== 'off') {
+    const request = (window.DeviceMotionEvent as unknown as MotionPermission | undefined)?.requestPermission;
+    if (typeof request === 'function') {
+      try {
+        if ((await request()) !== 'granted') mode = 'off';
+      } catch {
+        mode = 'off';
+      }
+    }
+  }
+  try {
+    localStorage.setItem(KEY, mode);
+  } catch {
+    // ohne Speicher gilt es bis zum Neuladen
+  }
+  memo = mode;
+  gyro.sync();
+  return mode;
+}
+
+let memo: GyroMode | null = null;
+
+/** Rechnet eine Drehrate (Grad/s, Gerätekoordinaten) auf die Drehung um "oben" um (rad/s, links = positiv). */
+export function yawRate(
+  rate: { alpha: number | null; beta: number | null; gamma: number | null },
+  up: { x: number | null; y: number | null; z: number | null },
+): number {
+  const ux = up.x ?? 0;
+  const uy = up.y ?? 0;
+  const uz = up.z ?? 0;
+  const length = Math.hypot(ux, uy, uz);
+  if (length < 3) return 0; // freier Fall oder keine Daten: lieber nichts tun
+  // rotationRate: alpha um z, beta um x, gamma um y (rechte Hand). accelerationIncludingGravity zeigt im Ruhezustand nach oben.
+  const deg = ((rate.beta ?? 0) * ux + (rate.gamma ?? 0) * uy + (rate.alpha ?? 0) * uz) / length;
+  if (Math.abs(deg) < DEAD_ZONE) return 0;
+  return ((deg - Math.sign(deg) * DEAD_ZONE) * Math.PI) / 180;
+}
+
+/** Sammelt die Drehung, bis der Controller sie abholt. */
+class GyroAim {
+  private pending = 0;
+  private listening = false;
+  /** Zuletzt gemessene Drehrate (rad/s), für die Anzeige. */
+  lastRate = 0;
+  /** Kam überhaupt schon ein Messwert? (Desktop-Browser melden das Ereignis, aber ohne Daten.) */
+  working = false;
+
+  private readonly onMotion = (e: DeviceMotionEvent) => {
+    const rate = e.rotationRate;
+    const up = e.accelerationIncludingGravity;
+    if (!rate || !up || rate.alpha === null) return;
+    this.working = true;
+    const dt = Math.min(0.1, (e.interval > 1 ? e.interval / 1000 : e.interval) || 1 / 60);
+    this.lastRate = yawRate(rate, up);
+    this.pending += this.lastRate * dt;
+  };
+
+  /** Lauscht nur, solange Gyro an ist. */
+  sync(): void {
+    const want = (memo ?? gyroMode()) !== 'off' && gyroAvailable();
+    if (want === this.listening) return;
+    this.listening = want;
+    if (want) window.addEventListener('devicemotion', this.onMotion);
+    else window.removeEventListener('devicemotion', this.onMotion);
+    this.pending = 0;
+  }
+
+  /** Seit dem letzten Aufruf gesammelte Drehung in rad (links = positiv), schon mit Umkehrung. */
+  take(): number {
+    const mode = memo ?? gyroMode();
+    const value = this.pending;
+    this.pending = 0;
+    if (mode === 'off') return 0;
+    return mode === 'inverted' ? -value : value;
+  }
+}
+
+export const gyro = new GyroAim();
+
+export const GYRO_LABELS: Record<GyroMode, string> = { off: 'aus', on: 'an', inverted: 'umgekehrt' };

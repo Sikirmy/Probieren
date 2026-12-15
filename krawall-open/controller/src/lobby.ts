@@ -29,6 +29,7 @@ import { buzz } from './device';
 import { EmoteButton } from './emotes';
 import { loadStats } from './stats';
 import { phoneSoundOn, setPhoneSound } from './uisound';
+import { GYRO_LABELS, gyroAvailable, gyroMode, setGyroMode, type GyroMode } from './gyro';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -329,7 +330,7 @@ export class LobbyView {
 
   /** Reiter "Match": Knöpfe für den VIP, alle anderen lesen mit. */
   private renderMatch(settings: MatchSettings, isVip: boolean, playerCount: number): void {
-    const key = `${JSON.stringify(settings)}|${isVip}|${playerCount}|${phoneSoundOn()}`;
+    const key = `${JSON.stringify(settings)}|${isVip}|${playerCount}|${phoneSoundOn()}|${gyroMode()}`;
     if (key === this.matchKey) return;
     this.matchKey = key;
     const page = this.matchPage;
@@ -439,6 +440,16 @@ export class LobbyView {
     soundOn.dataset.phoneSound = '1';
     const soundOff = el('button', `seg-item${!on ? ' active' : ''}`, seg, 'aus');
     soundOff.dataset.phoneSound = '0';
+
+    if (gyroAvailable()) {
+      const g = el('div', 'set-row', page);
+      el('span', 'set-label', g, 'Gyro-Zielen');
+      const gseg = el('div', 'seg', g);
+      for (const mode of ['off', 'on', 'inverted'] as const) {
+        const b = el('button', `seg-item${gyroMode() === mode ? ' active' : ''}`, gseg, GYRO_LABELS[mode]);
+        b.dataset.gyro = mode;
+      }
+    }
   }
 
   private onMatchClick(e: Event): void {
@@ -449,6 +460,13 @@ export class LobbyView {
       setPhoneSound(button.dataset.phoneSound === '1');
       this.matchKey = '';
       this.redraw();
+    } else if (button.dataset.gyro) {
+      // Aus dem Tipp heraus: iOS fragt hier nach der Erlaubnis für die Bewegungssensoren.
+      void setGyroMode(button.dataset.gyro as GyroMode).then((mode) => {
+        if (mode === 'off' && button.dataset.gyro !== 'off') window.alert('Die Bewegungssensoren wurden nicht erlaubt – Gyro-Zielen bleibt aus.');
+        this.matchKey = '';
+        this.redraw();
+      });
     } else if (button.dataset.vip === 'addBot' || button.dataset.vip === 'removeBot') {
       this.conn.send({ t: 'vip', action: button.dataset.vip });
     } else if (button.dataset.patch) {

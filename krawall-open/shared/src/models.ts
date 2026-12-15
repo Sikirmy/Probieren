@@ -363,7 +363,6 @@ export interface MatchSettings {
   itemRespawn: number;
   teamCount: 2 | 3 | 4;
   friendlyFire: boolean;
-  gyroAim: boolean;
   bots: number;
   shadows: boolean;
   /** Custom: Faktor auf alle Zeitlimits (Loch, Schlussphase, Verlängerung). */
@@ -457,7 +456,6 @@ export const DEFAULT_SETTINGS: MatchSettings = {
   itemRespawn: 20,
   teamCount: 2,
   friendlyFire: false,
-  gyroAim: false,
   bots: 0,
   shadows: true,
   timeScale: 1,

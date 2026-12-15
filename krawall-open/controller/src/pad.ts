@@ -25,6 +25,7 @@ import { Minimap } from './minimap';
 import { renderRanking } from './ranking';
 import { EmoteButton } from './emotes';
 import { phoneSoundOn, setPhoneSound } from './uisound';
+import { GYRO_LABELS, gyro, gyroAvailable, gyroMode, setGyroMode, type GyroMode } from './gyro';
 
 /** Ab so langem Halten (ms) oder so viel Bewegung (px) wird aus dem Tipp auf eine Item-Karte ein Zielen. */
 const ITEM_HOLD_MS = 180;
@@ -41,6 +42,9 @@ const KNOWN_ITEMS_KEY = 'krawall.knownItems';
 /** Zieldrehung in rad pro Pixel Wischen: zügig beim Laufen, fein im Schlag-Modus. */
 const AIM_SENSITIVITY = 0.008;
 const AIM_SENSITIVITY_SHOT = 0.0025;
+/** Gyro: Anteil der echten Handy-Drehung, der beim Schlag bzw. beim Item-Zielen ankommt (feiner als 1:1). */
+const GYRO_GAIN_SHOT = 0.6;
+const GYRO_GAIN_ITEM = 1;
 
 /** Beschriftung des Kontext-Knopfs. */
 const INTERACT_LABELS: Record<InteractKind, string> = {
@@ -284,6 +288,15 @@ export class Pad {
       setPhoneSound(!phoneSoundOn());
       paintSound();
     });
+    if (gyroAvailable()) {
+      const gyroToggle = el('button', 'menu-item', sheet);
+      const paintGyro = () => (gyroToggle.textContent = `📱 Gyro-Zielen: ${GYRO_LABELS[gyroMode()]}`);
+      paintGyro();
+      gyroToggle.addEventListener('click', () => {
+        const next: GyroMode = { off: 'on', on: 'inverted', inverted: 'off' }[gyroMode()] as GyroMode;
+        void setGyroMode(next).then(paintGyro);
+      });
+    }
     const leaveRoom = el('button', 'menu-item danger', sheet, 'Raum verlassen');
     leaveRoom.addEventListener('click', () => {
       this.menu.classList.remove('show');
@@ -819,7 +832,7 @@ export class Pad {
       this.conn.send({ t: 'btn', b: 'brake', d: 0 });
       this.root.querySelectorAll('.pedal').forEach((node) => node.classList.remove('down'));
     }
-    this.hint.textContent = mode === 'shot' ? '↔ Wischen = fein zielen' : '↔ Wischen = umsehen';
+    this.hint.textContent = mode === 'shot' ? (gyroMode() !== 'off' ? '📱 Handy drehen · ↔ Wischen = zielen' : '↔ Wischen = fein zielen') : '↔ Wischen = umsehen';
     this.stickHint.textContent = mode === 'cartDriver' ? 'Lenken · ⬆ Gas · ⬇ Rückwärts' : mode === 'cartPassenger' ? 'Du fährst mit' : 'Laufen';
     this.cartHint.textContent = mode === 'cartPassenger' ? '🛺 Du fährst mit – Items gehen!' : '';
     this.updateVeil();
@@ -890,6 +903,7 @@ export class Pad {
 
   start(): void {
     this.stop();
+    gyro.sync();
     this.sendTimer = window.setInterval(() => this.sendState(), 1000 / INPUT_SEND_RATE);
     const loop = () => {
       this.render();
@@ -904,6 +918,10 @@ export class Pad {
   }
 
   private sendState(): void {
+    // Gyro dreht nur beim Zielen: in Schlaghaltung und beim Halten einer Item-Karte.
+    const turn = gyro.take();
+    if (this.mode === 'shot') this.aim += turn * GYRO_GAIN_SHOT;
+    else if (this.holding?.aiming) this.aim += turn * GYRO_GAIN_ITEM;
     if (!this.conn.ready) return;
     this.conn.send({
       t: 'in',

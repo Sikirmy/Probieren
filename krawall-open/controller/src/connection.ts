@@ -1,6 +1,7 @@
 // Verbindung des Handys zum Relay: Beitreten, Senden, automatischer Reconnect mit Token.
 
 import { PROTOCOL_VERSION, WS_PATH } from '@krawall/shared';
+import { gyroAvailable } from './gyro';
 import type { ControllerToDisplay, ControllerToServer, DisplayToController, PlayerProfile, ServerToController } from '@krawall/shared';
 
 export type ConnectionState = 'idle' | 'connecting' | 'joined' | 'reconnecting';
@@ -158,7 +159,7 @@ export class Connection {
     this.sendRaw({
       t: 'hello',
       profile: this.profile,
-      caps: { vibrate: typeof navigator.vibrate === 'function', gyro: 'DeviceOrientationEvent' in window },
+      caps: { vibrate: typeof navigator.vibrate === 'function', gyro: gyroAvailable() },
     });
   }
 
