@@ -1052,7 +1052,6 @@ export class Game {
         inShotRange: p.inShotRange && match.phase !== 'holeResult' && match.phase !== 'matchResult',
         charge: p.charge,
         angleIndex: p.angleIndex,
-        sneaking: p.sneaking,
         diveCooldown: Math.max(0, p.diveCooldown),
         surface: p.surface,
         finished,
@@ -1067,7 +1066,6 @@ export class Game {
         shield: p.shieldLeft,
         espresso: p.espressoLeft,
         invulnerable: p.invulnerableLeft,
-        frozen: p.mode === 'frozen' ? p.frozenLeft : 0,
         giant: p.giantLeft,
         invisible: p.invisibleLeft,
         blind: p.blindLeft,
@@ -1117,7 +1115,6 @@ export class Game {
       if (p.mode === 'finished') status = `🏁 ${match.finishOrder.indexOf(view.seat.id) + 1}.`;
       else if (p.locked) status = '⚠ Suchdackel!';
       else if (p.mode === 'stunned') status = `💫 ${p.stunLeft.toFixed(1)} s`;
-      else if (p.mode === 'frozen') status = '🧊';
       else if (p.shieldLeft > 0) status = '🛡️';
       else if (p.giantLeft > 0) status = '🥨';
       const team = match.teamOfPlayer(view.seat.id);
@@ -1325,7 +1322,6 @@ export class Game {
             kaeseglocke: [0xffe066, 0xffffff],
             flummitreter: [0xffffff, 0xd9c9a0],
             suchdackel: [0xff9a3c, 0xffffff],
-            troeoete: [0xffd53b, 0xffffff],
             korkenknaller: [0xfff2a8, 0xffffff],
             donnerbuechse: [0xffd53b, 0x555555],
             adlerauge: [0xfff2a8, 0xffffff],
@@ -1364,39 +1360,6 @@ export class Game {
             up: 7,
             life: 0.8,
           });
-          break;
-        case 'horn': {
-          this.sound.horn();
-          // Schallkegel: Wölkchen entlang der Zielrichtung.
-          for (let d = 2; d <= 14; d += 3) {
-            this.particles.burst(e.pos.x + Math.sin(e.yaw) * d, e.pos.y + 1.3, e.pos.z + Math.cos(e.yaw) * d, {
-              count: 8,
-              colors: [0xffd53b, 0xffffff],
-              speed: 1 + d * 0.35,
-              up: 2,
-              life: 0.5,
-              gravity: 2,
-            });
-          }
-          for (const id of e.victims) {
-            this.views.find((v) => v.seat.id === id)?.tile?.toast('📯 Erschreckt – Schlag verzogen!', 1.8);
-            this.sendFeedback(id, 'hit');
-          }
-          const horn = this.roster.get(e.playerId);
-          if (horn && e.victims.length > 0) {
-            this.hud.feed(`📯 ${horn.name} erschreckt ${e.victims.map((id) => this.roster.get(id)?.name ?? '?').join(', ')}`);
-          }
-          break;
-        }
-        case 'mine':
-          this.onMine(e);
-          break;
-        case 'frost':
-          this.sound.frost();
-          this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 70, colors: [0xffffff, 0xbfeaff, 0x7fdcff], speed: e.radius * 1.1, up: 3, life: 0.9, gravity: 2 });
-          break;
-        case 'freeze':
-          tile?.toast('🧊 Eingefroren!', Math.min(2, e.seconds));
           break;
         case 'strike':
           if (e.action === 'warn') {
@@ -1486,33 +1449,6 @@ export class Game {
   /** Bots zeigen manchmal Gefühle (Jubel beim Einlochen, Lachen nach einem Treffer). */
   private botEmote(id: PlayerId, emoteId: string, chance: number): void {
     if (this.roster.get(id)?.kind === 'bot' && Math.random() < chance) this.playEmote(id, emoteId);
-  }
-
-  /** Minen: Ablegen, scharf, Explosion, Entschärfen. */
-  private onMine(e: Extract<SimEvent, { type: 'mine' }>): void {
-    const tileOf = (id: PlayerId | null) => (id ? this.views.find((v) => v.seat.id === id)?.tile : undefined);
-    switch (e.action) {
-      case 'placed':
-        this.sound.mine('placed');
-        this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 14, colors: [0x6b4a2b, 0x8a6a45], speed: 2, up: 3, life: 0.5 });
-        break;
-      case 'armed':
-        this.sound.mine('armed');
-        tileOf(e.playerId)?.toast('🕳️ Mine scharf', 1);
-        break;
-      case 'boom':
-        this.sound.boom(0.9);
-        this.particles.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, { count: 60, colors: [0x6b4a2b, 0xff9a3c, 0xffd53b, 0xffffff], speed: 7, up: 9, life: 0.9 });
-        if (e.playerId) this.sendFeedback(e.playerId, 'boom');
-        break;
-      case 'defused': {
-        this.sound.mine('defused');
-        tileOf(e.playerId)?.toast('🔧 Mine entschärft!', 1.4);
-        const who = e.playerId ? this.roster.get(e.playerId) : undefined;
-        if (who) this.hud.feed(`🔧 ${who.name} entschärft eine Mine`);
-        break;
-      }
-    }
   }
 
   /** Ein Spieler wurde getroffen: Effekte, Killfeed, Handy-Feedback und Punkte für den Knockout. */
@@ -1889,7 +1825,7 @@ export class Game {
     const player = view.player;
     if (player.mode === 'finished') return 'spectate';
     if (player.mode === 'respawning') return 'respawn';
-    if (player.mode === 'stunned' || player.mode === 'frozen') return 'stunned';
+    if (player.mode === 'stunned') return 'stunned';
     if (player.mode === 'driving') return 'cartDriver';
     if (player.mode === 'passenger') return 'cartPassenger';
     return player.inShotRange ? 'shot' : 'run';
@@ -1949,7 +1885,7 @@ export class Game {
       score: this.match?.total(view.seat.id) ?? 0,
       strokes: p.strokes,
       dist: round(Math.hypot(hp.x - b.pos.x, hp.z - b.pos.z), 1),
-      stun: p.mode === 'stunned' ? round(p.stunLeft, 1) : p.mode === 'frozen' ? round(p.frozenLeft, 1) : 0,
+      stun: p.mode === 'stunned' ? round(p.stunLeft, 1) : 0,
       charge: p.charge === null ? -1 : round(p.charge, 3),
       angle: p.angleIndex,
       items: p.items.map((item) => (item ? item.id : null)),
@@ -1957,7 +1893,6 @@ export class Game {
       slot: p.selected,
       aimTargets: p.aimingItem ? this.aimTargetNames(p) : [],
       interact: this.sim.interactKind(p),
-      sneak: p.sneaking,
       x: round(p.pos.x, 1),
       z: round(p.pos.z, 1),
       yaw: round(p.aimYaw, 3),
@@ -1975,7 +1910,7 @@ export class Game {
     const kind = this.sim.interactKind(view.player);
     if (!kind) return '';
     const key = view.seat.kind === 'keyboard' ? 'E' : view.seat.kind === 'gamepad' ? 'Y' : '📱';
-    return `${key} · ${{ cartEnter: '🛺 Einsteigen', cartExit: '🛺 Aussteigen', defuse: '🔧 Mine entschärfen' }[kind]}`;
+    return `${key} · ${{ cartEnter: '🛺 Einsteigen', cartExit: '🛺 Aussteigen' }[kind]}`;
   }
 
   /** Laufende Effekte eines Spielers für die Chips am Handy und auf der Kachel. */
@@ -1989,7 +1924,6 @@ export class Game {
     add('giant', p.giantLeft);
     add('invisible', p.invisibleLeft);
     add('blind', p.blindLeft);
-    add('frozen', p.mode === 'frozen' ? p.frozenLeft : 0);
     add('invulnerable', p.invulnerableLeft);
     if (p.superShot) out.push({ kind: 'rocketClub', left: 0 });
     return out;

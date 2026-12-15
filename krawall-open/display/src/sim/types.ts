@@ -15,7 +15,6 @@ export interface PlayerIntent {
   dive: boolean;
   /** Schlag-Button gehalten. */
   shotHeld: boolean;
-  sneak: boolean;
   /** Gewünschte Winkelstufe. */
   angleIndex: number;
   /** Flanke: Schlägerschwung (Nahkampf). */
@@ -32,7 +31,7 @@ export interface PlayerIntent {
   aimItem: boolean;
   /** Zielpunkt für Items mit Ziel auf der Karte (Luftschlag, Gewitter); null = vor dem Spieler. */
   itemTarget: { x: number; z: number } | null;
-  /** Flanke: Kontext-Aktion (ins Cart ein-/aussteigen, Mine entschärfen). */
+  /** Flanke: Kontext-Aktion (ins Cart ein-/aussteigen). */
   interact: boolean;
   /** Im Cart: Gas und Bremse gehalten (zusätzlich zum Joystick). */
   gas: boolean;
@@ -47,7 +46,6 @@ export function idleIntent(angleIndex = 0): PlayerIntent {
     jump: false,
     dive: false,
     shotHeld: false,
-    sneak: false,
     angleIndex,
     melee: false,
     useItem: false,
@@ -101,15 +99,10 @@ export type SimEvent =
   /** Ein Suchdackel hat `playerId` als Ziel erfasst. */
   | { type: 'lockOn'; playerId: PlayerId; by: PlayerId }
   | { type: 'rocketEnd'; pos: Vec3; reason: 'hit' | 'obstacle' | 'expired' }
-  /** Tröööte: Kegel ab `pos` in Richtung `yaw`; `victims` haben ihren Schlag verzogen. */
-  | { type: 'horn'; playerId: PlayerId; pos: Vec3; yaw: number; victims: PlayerId[] }
   /** Meilenstein 6: sichtbare Item-Wirkungen. */
-  | { type: 'mine'; action: 'placed' | 'armed' | 'boom' | 'defused'; id: number; pos: Vec3; playerId: PlayerId | null }
-  | { type: 'frost'; pos: Vec3; radius: number; water: boolean }
   | { type: 'strike'; action: 'warn' | 'boom'; id: number; pos: Vec3; radius: number; playerId: PlayerId }
   | { type: 'bolt'; pos: Vec3; radius: number; from: Vec3 }
   | { type: 'flash'; playerId: PlayerId; pos: Vec3; yaw: number; victims: PlayerId[] }
-  | { type: 'freeze'; playerId: PlayerId; seconds: number }
   | { type: 'cart'; action: 'spawn' | 'enter' | 'exit' | 'ram' | 'gone' | 'sink'; cartId: number; playerId: PlayerId | null; pos: Vec3 }
   | { type: 'shove'; playerId: PlayerId; by: PlayerId; pos: Vec3 }
   | { type: 'reveal'; playerId: PlayerId }

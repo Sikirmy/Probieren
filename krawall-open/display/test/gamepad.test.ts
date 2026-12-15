@@ -33,18 +33,16 @@ describe('Gamepad', () => {
     expect(intent.shotHeld).toBe(true);
   });
 
-  it('RB: halten zielt, loslassen setzt ein; LB schaltet Schleichen um; Steuerkreuz wählt den Winkel', () => {
+  it('RB: halten zielt, loslassen setzt ein; Steuerkreuz wählt den Winkel', () => {
     const pad = new PadState(5, 2);
-    pad.update(snap([PAD.rb, PAD.lb, PAD.up]));
+    pad.update(snap([PAD.rb, PAD.up]));
     let intent = pad.sample(1 / 60, false);
     expect(intent.aimItem).toBe(true);
     expect(intent.useItem).toBe(false);
-    expect(intent.sneak).toBe(true);
     expect(intent.angleIndex).toBe(3);
     pad.update(snap([]));
     intent = pad.sample(1 / 60, false);
     expect(intent.useItem).toBe(true);
-    expect(intent.sneak).toBe(true);
   });
 
   it('meldet Start und Steuerkreuz als Befehle', () => {

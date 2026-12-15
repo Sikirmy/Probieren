@@ -223,10 +223,10 @@ describe('Ball trifft Spieler', () => {
 });
 
 describe('Inventar und Koffer', () => {
-  it('hat für alle 17 Items eine Wirkung', () => {
+  it('hat für alle 14 Items eine Wirkung', () => {
     const implemented = ITEMS.filter((item) => ItemSystem.implemented(item.id));
     expect(implemented).toHaveLength(ITEMS.length);
-    expect(ITEMS.length).toBe(17);
+    expect(ITEMS.length).toBe(14);
   });
 
   it('sammelt beim Darüberlaufen ein, füllt drei Slots und lässt den Koffer nach 20 s wiederkommen', () => {
@@ -471,7 +471,7 @@ describe('Items', () => {
     expect(w.hits()).toHaveLength(0);
   });
 
-  it('Vorschau: zeigt beim Zielen, wen Korkenknaller, Tröööte und Suchdackel treffen würden', () => {
+  it('Vorschau: zeigt beim Zielen, wen Korkenknaller, Donnerbüchse und Suchdackel treffen würden', () => {
     const w = world(3, { props: [{ type: 'box', x: -10, z: 110, size: [6, 4, 1], surface: 'rock' }] });
     const [aimer, front, behindCover] = w.players;
     w.put(aimer, 0, 100, 0);
@@ -494,9 +494,9 @@ describe('Items', () => {
 
     aimer.items[0] = null;
     aimer.aimYaw = 0;
-    w.sim.items.give(aimer, 'troeoete');
+    w.sim.items.give(aimer, 'donnerbuechse');
     preview = w.sim.items.preview(aimer)!;
-    expect(preview).toMatchObject({ shape: 'cone', range: 15, coneDeg: 70, targets: [] }); // 25 m ist zu weit
+    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit
     w.put(front, 1, 110);
     preview = w.sim.items.preview(aimer)!;
     expect(preview.targets).toEqual(['p1']);
@@ -515,24 +515,4 @@ describe('Items', () => {
     expect(aimer.items.map((item) => item?.id)).toEqual(['espresso', undefined, undefined]);
   });
 
-  it('Tröööte: Wer im Kegel auflädt, schlägt sofort – mit verzogenem Schlag', () => {
-    const w = world(3);
-    const [horn, charging, idle] = w.players;
-    w.run(0.3);
-    // Der Tröter stellt sich 8 m hinter die beiden und zielt auf sie.
-    w.put(horn, charging.pos.x, charging.pos.z - 8, 0);
-    w.intents.get('p1')!.shotHeld = true;
-    w.run(0.6);
-    expect(charging.charge).not.toBeNull();
-    useItem(w, 'troeoete');
-    expect(charging.charge).toBeNull();
-    expect(charging.strokes).toBe(1);
-    expect(idle.strokes).toBe(0);
-    const event = w.events.find((e): e is Extract<SimEvent, { type: 'horn' }> => e.type === 'horn')!;
-    expect(event.victims).toEqual(['p1']);
-    // Der Ball fliegt – aber nicht dorthin, wohin gezielt wurde.
-    w.intents.get('p1')!.shotHeld = false;
-    w.run(4);
-    expect(Math.abs(charging.ball.pos.x - charging.pos.x)).toBeGreaterThan(0.5);
-  });
 });

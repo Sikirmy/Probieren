@@ -189,7 +189,6 @@ export type ButtonId =
   | 'club' // Nahkampf
   | 'item' // gewähltes Item einsetzen
   | 'interact' // Kontext-Button "E"
-  | 'sneak' // Toggle
   | 'shot' // Schlag-Button (halten = laden)
   | 'gas'
   | 'brake';
@@ -199,7 +198,6 @@ export const HELD = {
   shot: 1,
   gas: 2,
   brake: 4,
-  sneak: 8,
 } as const;
 
 /** Erste Nachricht nach `relay.joined` (auch nach Reconnect). */
@@ -326,7 +324,7 @@ export type ControllerMode =
   | 'respawn'
   | 'spectate'; // eingelocht oder Zuschauer
 
-export type InteractKind = 'cartEnter' | 'cartExit' | 'defuse';
+export type InteractKind = 'cartEnter' | 'cartExit';
 
 export interface LobbyState {
   players: LobbyPlayer[];
@@ -395,7 +393,6 @@ export interface MsgYou {
   /** Beim Zielen mit einem Item: wen es gerade treffen würde (Namen), leer = niemand in Reichweite. */
   aimTargets: string[];
   interact: InteractKind | null;
-  sneak: boolean;
   /** Position/Richtung für die Minikarte. */
   x: number;
   z: number;

@@ -23,7 +23,6 @@ export class RemoteInput {
   private shotHeld = false;
   /** Schlag-Button wurde gedrückt, aber noch von keinem Simulationsschritt gesehen. */
   private shotPressed = false;
-  private sneak = false;
   private jumpQueued = false;
   private diveQueued = false;
   private meleeQueued = false;
@@ -70,7 +69,6 @@ export class RemoteInput {
         if (this.lastAy !== null) this.pendingAim += clamp(msg.ay - this.lastAy, -Math.PI, Math.PI);
         this.lastAy = msg.ay;
         this.shotHeld = (msg.h & HELD.shot) !== 0;
-        this.sneak = (msg.h & HELD.sneak) !== 0;
         this.gas = (msg.h & HELD.gas) !== 0;
         this.brake = (msg.h & HELD.brake) !== 0;
         this.lastStateAt = this.now();
@@ -84,7 +82,6 @@ export class RemoteInput {
           this.shotHeld = down;
           if (down) this.shotPressed = true;
         }
-        else if (msg.b === 'sneak') this.sneak = down;
         else if (msg.b === 'club' && down) this.meleeQueued = true;
         else if (msg.b === 'item' && down) this.useQueued = true;
         else if (msg.b === 'interact' && down) this.interactQueued = true;
@@ -150,7 +147,6 @@ export class RemoteInput {
       dive: this.diveQueued,
       // Ein sehr kurzer Tipp (Drücken und Loslassen zwischen zwei Schritten) zählt trotzdem als Druck.
       shotHeld: this.shotHeld || this.shotPressed,
-      sneak: this.sneak,
       angleIndex: this.angleIndex,
       melee: this.meleeQueued,
       useItem: this.useQueued,

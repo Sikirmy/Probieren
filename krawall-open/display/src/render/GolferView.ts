@@ -1,5 +1,5 @@
 // Platzhalter-Golfer aus Primitives mit prozeduraler Animation
-// (Laufen, Springen, Hechtsprung, Schleichen, Ausholen, Schwung, Jubel).
+// (Laufen, Springen, Hechtsprung, Ausholen, Schwung, Jubel).
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -12,7 +12,6 @@ export interface GolferPose {
   mode: PlayerMode;
   vel: { x: number; z: number };
   grounded: boolean;
-  sneaking: boolean;
   sinceShot: number;
   charge: number | null;
   stance: boolean;
@@ -29,9 +28,8 @@ export interface GolferPose {
   invisibleLeft: number;
 }
 
-/** Wie der Golfer ein Item benutzt: werfen, zielen/schiessen, trinken/essen, tröten, hochhalten. */
-const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'horn' | 'raise' | 'plant'> = {
-  frostbeule: 'throw',
+/** Wie der Golfer ein Item benutzt: werfen, zielen/schiessen, trinken/essen, hochhalten, abstellen. */
+const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'raise' | 'plant'> = {
   suchdackel: 'throw',
   korkenknaller: 'aim',
   donnerbuechse: 'aim',
@@ -39,8 +37,6 @@ const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'horn' | 'raise' | 
   paparazzo: 'aim',
   espresso: 'eat',
   xxlbrezel: 'eat',
-  troeoete: 'horn',
-  maulwurfshuegel: 'plant',
   nebelkerze: 'plant',
 };
 /** So lange steht ein Emote über dem Golfer (s). */
@@ -124,7 +120,7 @@ function limb(radius: number, length: number, material: THREE.Material, end?: TH
 
 export class GolferView {
   readonly root = new THREE.Group();
-  /** Neigt/duckt den ganzen Körper (Hechtsprung, Schleichen). */
+  /** Neigt/duckt den ganzen Körper (Hechtsprung). */
   private readonly body = new THREE.Group();
   private readonly legL: THREE.Group;
   private readonly legR: THREE.Group;
@@ -132,7 +128,6 @@ export class GolferView {
   private readonly armR: THREE.Group;
   private readonly shield: THREE.Mesh;
   private readonly stars: THREE.Group;
-  private readonly ice: THREE.Mesh;
   private readonly clubMat: THREE.MeshLambertMaterial;
   private readonly flame: THREE.Mesh;
   private readonly materials: THREE.Material[] = [];
@@ -269,23 +264,14 @@ export class GolferView {
     this.stars.position.y = 2.25;
     this.stars.visible = false;
 
-    // Eingefroren: Eisblock um den ganzen Golfer.
-    this.ice = new THREE.Mesh(
-      new THREE.BoxGeometry(1.25, 2.25, 1.0),
-      new THREE.MeshLambertMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.55, depthWrite: false, emissive: 0x3f7fa0 }),
-    );
-    this.ice.position.y = 1.05;
-    this.ice.visible = false;
-    this.ice.renderOrder = 4;
-
-    this.root.add(this.body, this.legL, this.legR, this.shield, this.stars, this.ice, this.emote);
+    this.root.add(this.body, this.legL, this.legR, this.shield, this.stars, this.emote);
     const [wide, tall] = BUILD_SCALE[character.build];
     this.baseScale.set(wide, tall, wide);
     this.root.scale.copy(this.baseScale);
     // Für die Nebelkerze: alle Materialien des Golfers lassen sich ausblenden.
     this.root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh || mesh === this.shield || mesh === this.ice) return;
+      if (!mesh.isMesh || mesh === this.shield) return;
       if (mesh.userData.outline) {
         // Umriss zählt zum Ausblenden, wird aber nicht geteilt verändert: eigenes Material pro Golfer.
         mesh.material = OUTLINE.clone();
@@ -389,7 +375,6 @@ export class GolferView {
     this.shield.visible = player.shieldLeft > 0 && (player.shieldLeft > 1 || Math.floor(this.time * 10) % 2 === 0);
     this.stars.visible = player.mode === 'stunned';
     this.stars.rotation.y = this.time * 7;
-    this.ice.visible = player.mode === 'frozen';
     if (this.spinner) this.spinner.rotation.y += dt * (8 + Math.hypot(player.vel.x, player.vel.z) * 3);
     this.updateEmote(dt, player.invisibleLeft > 0);
     this.root.position.set(x, y, z);
@@ -400,10 +385,6 @@ export class GolferView {
     this.clubMat.color.setHex(boosted ? 0xff6a00 : 0x40454f);
     this.flame.visible = boosted;
     if (boosted) this.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
-    if (player.mode === 'frozen') {
-      // Im Eis erstarrt: keine Bewegung, nur die Glättung von vorher bleibt stehen.
-      return;
-    }
 
     const speed = Math.hypot(player.vel.x, player.vel.z);
     const k = damp(18, dt);
@@ -463,10 +444,6 @@ export class GolferView {
       legR = -swing * 0.9;
       armLx = -swing * 0.7;
       armRx = swing * 0.7;
-      if (player.sneaking) {
-        crouch = 0.2;
-        lean = 0.4;
-      }
     }
 
     // Schlag: Der Golfer steht seitlich zum Ziel (Ziel auf seiner linken Seite). Der Schwung dreht
@@ -511,12 +488,6 @@ export class GolferView {
         case 'eat':
           armRx = -2.4 + Math.sin(this.time * 18) * 0.15;
           armRz = 0.6;
-          break;
-        case 'horn':
-          armLx = armRx = -2.3;
-          armLz = -0.45;
-          armRz = 0.45;
-          lean = -0.2;
           break;
         case 'plant':
           crouch = 0.35;

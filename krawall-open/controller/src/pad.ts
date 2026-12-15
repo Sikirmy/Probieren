@@ -50,7 +50,6 @@ const GYRO_GAIN_ITEM = 1;
 const INTERACT_LABELS: Record<InteractKind, string> = {
   cartEnter: '🛺|Einsteigen',
   cartExit: '🛺|Aussteigen',
-  defuse: '🔧|Entschärfen',
 };
 
 /** Effekt-Chips unter der Info-Leiste. */
@@ -62,7 +61,6 @@ const EFFECT_LABELS: Record<EffectKind, string> = {
   blind: '📸 Geblendet',
   rocketClub: '🚀 Düsen-Schlag bereit',
   invulnerable: '✨ Geschützt',
-  frozen: '🧊 Eingefroren',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
@@ -105,10 +103,9 @@ export class Pad {
   private readonly powerFill: HTMLElement;
   private readonly powerLabel: HTMLElement;
   private readonly angleNodes: HTMLElement[] = [];
-  private readonly sneakButton: HTMLButtonElement;
   private readonly slotButtons: HTMLButtonElement[] = [];
   private readonly lockAlert: HTMLElement;
-  /** Kontext-Knöpfe (Laufen und Cart): Einsteigen, Aussteigen, Entschärfen. */
+  /** Kontext-Knöpfe (Laufen und Cart): Einsteigen, Aussteigen. */
   private readonly interactButtons: HTMLButtonElement[] = [];
   private lastInteract: InteractKind | null = null;
   private readonly effectRow: HTMLElement;
@@ -213,7 +210,6 @@ export class Pad {
     // ── Rechts: Aktionen (Laufen) ──
     const run = el('section', 'zone actions run', this.root);
     this.bindAim(run);
-    this.sneakButton = this.button(run, 'btn sneak', '🤫|Schleichen', () => this.toggleSneak());
     this.button(run, 'btn club', '🏌️|Schläger', () => this.press('club'));
     this.button(run, 'btn dive', '🤸|Hecht', () => this.press('dive'));
     this.button(run, 'btn jump', '⤴|Sprung', () => this.press('jump'));
@@ -358,13 +354,6 @@ export class Pad {
   /** Einmaliger Druck (Sprung, Hechtsprung): sofort als Ereignis senden. */
   private press(button: ButtonId): void {
     this.conn.send({ t: 'btn', b: button, d: 1 });
-  }
-
-  private toggleSneak(): void {
-    this.held ^= HELD.sneak;
-    const on = (this.held & HELD.sneak) !== 0;
-    this.sneakButton.classList.toggle('on', on);
-    this.conn.send({ t: 'btn', b: 'sneak', d: on ? 1 : 0 });
   }
 
   /**
@@ -686,11 +675,7 @@ export class Pad {
         } else if (this.holding) this.paintHolding();
         this.lockAlert.classList.toggle('show', msg.lock);
         this.root.classList.toggle('locked', msg.lock);
-        const frozen = msg.effects?.some((e) => e.kind === 'frozen') ?? false;
-        this.root.classList.toggle('frozen', frozen);
-        if (msg.mode === 'stunned' && this.mode === 'stunned') {
-          this.veilText.textContent = frozen ? `🧊 Eingefroren! ${msg.stun.toFixed(1)} s` : `💫 Getroffen! ${msg.stun.toFixed(1)} s`;
-        }
+        if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💫 Getroffen! ${msg.stun.toFixed(1)} s`;
         this.paintInteract(msg.interact);
         this.paintEffects(msg);
         this.blindNode.style.opacity = msg.blind > 0 ? String(Math.min(1, msg.blind / 1.2)) : '0';

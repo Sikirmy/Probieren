@@ -30,7 +30,6 @@ const IDLE: GolferPose = {
   mode: 'normal',
   vel: { x: 0, z: 0 },
   grounded: true,
-  sneaking: false,
   sinceShot: Infinity,
   charge: null,
   stance: false,

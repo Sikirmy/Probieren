@@ -206,16 +206,6 @@ export class BotBrain {
           }
           break;
         }
-        case 'troeoete': {
-          const target = sim.players.find(
-            (p) => p !== player && p.targetable && p.charge !== null && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < params.range * 0.8,
-          );
-          if (walking && target) {
-            this.itemAim = { slot, yaw: bearing(target), tolerance: 0.3 };
-            return;
-          }
-          break;
-        }
         case 'flummitreter': {
           // Nur springen, wenn die Landung trocken ist und den Weg deutlich abkürzt.
           if (!walking || toBall < 30 || !player.grounded) break;
@@ -240,10 +230,9 @@ export class BotBrain {
             return;
           }
           break;
-        case 'maulwurfshuegel':
         case 'xxlbrezel':
         case 'nebelkerze':
-          if (walking && sim.items.nearestOpponent(player, item.id === 'maulwurfshuegel' ? 25 : 15)) {
+          if (walking && sim.items.nearestOpponent(player, 15)) {
             intent.itemSlot = slot;
             intent.useItem = true;
             return;
@@ -271,18 +260,6 @@ export class BotBrain {
           const target = sim.items.nearestOpponent(player, params.range * 0.8);
           if (walking && target) {
             this.itemAim = { slot, yaw: bearing(target), tolerance: params.assistDeg * DEG2RAD * 0.5 };
-            return;
-          }
-          break;
-        }
-        case 'frostbeule': {
-          const range = sim.items.throwRange(params);
-          const target = sim.players.find((p) => {
-            if (p === player || !sim.items.canTarget(p, player.id)) return false;
-            return Math.abs(Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) - range) < 4;
-          });
-          if (walking && target) {
-            this.itemAim = { slot, yaw: bearing(target), tolerance: 0.08 };
             return;
           }
           break;

@@ -717,20 +717,6 @@ button {
 }
 
 
-.run .sneak {
-  right: 40px;
-  bottom: 134px;
-  width: 78px;
-  height: 46px;
-  border-radius: 23px;
-  font-size: 12px;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-.run .sneak.on {
-  background: var(--accent);
-}
-
 /* Schlag-Modus */
 
 .actions.shot {
@@ -1577,10 +1563,6 @@ button {
   background: #ff6a00;
 }
 
-.effects .effect.frozen {
-  background: #2a6f9a;
-}
-
 /* Paparazzo: Handy wird weiss. */
 .pad .blind-veil {
   position: absolute;
@@ -1595,16 +1577,6 @@ button {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s;
-}
-
-/* Eingefroren: blauer Eisrand. */
-.pad.frozen::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
-  box-shadow: inset 0 0 70px 26px rgba(170, 225, 255, 0.9);
 }
 
 /* Zielwahl auf der Karte: Minikarte füllt den Bildschirm. */

@@ -41,7 +41,6 @@ export interface Cart {
   /** Sitz -> Spieler-Id (Sitz 0 = Fahrer). */
   seats: (PlayerId | null)[];
   age: number;
-  frozenLeft: number;
   /** Wen das Cart gerade schon gerammt hat (nicht jeden Schritt neu). */
   rammed: Map<PlayerId, number>;
   body: RAPIER.RigidBody;
@@ -90,7 +89,6 @@ export class CartSystem {
       steer: 0,
       seats: new Array<PlayerId | null>(Math.min(SEATS.length, p.seats ?? 8)).fill(null),
       age: 0,
-      frozenLeft: 0,
       rammed: new Map(),
       body,
     };
@@ -124,7 +122,6 @@ export class CartSystem {
     cart.seats[seat] = player.id;
     player.cartId = cart.id;
     player.mode = seat === 0 ? 'driving' : 'passenger';
-    player.sneaking = false;
     this.placeRider(cart, seat, player);
     this.sim.emit({ type: 'cart', action: 'enter', cartId: cart.id, playerId: player.id, pos: { ...cart.pos } });
     return true;
@@ -180,13 +177,9 @@ export class CartSystem {
       const intent = driverId ? intents.get(driverId) : undefined;
       let throttle = 0;
       let steer = 0;
-      if (intent && cart.frozenLeft <= 0) {
+      if (intent) {
         throttle = intent.gas ? 1 : intent.brake ? -1 : clamp(intent.moveY, -1, 1);
         steer = clamp(intent.moveX, -1, 1);
-      }
-      if (cart.frozenLeft > 0) {
-        cart.frozenLeft -= dt;
-        cart.speed = 0;
       }
       // Gas, Bremse (gegen die Fahrtrichtung) und Rollwiderstand.
       const target = throttle > 0 ? throttle * p.speed : throttle < 0 ? throttle * p.reverseSpeed : 0;
@@ -230,7 +223,7 @@ export class CartSystem {
 
       // Ins Wasser gefahren: alle Insassen zurück, das Cart versinkt.
       const water = sim.hole.waterLevel;
-      if (water !== null && cart.pos.y < water - 0.3 && !sim.isWaterFrozenAt(cart.pos.x, cart.pos.z)) {
+      if (water !== null && cart.pos.y < water - 0.3) {
         const riders = cart.seats.filter((id): id is PlayerId => id !== null);
         this.remove(cart, 'sink');
         for (const id of riders) sim.onHazard(id, 'water', 'player');
@@ -293,16 +286,6 @@ export class CartSystem {
       const out = Math.hypot(dx, dz) || 1;
       const v = Math.abs(cart.speed) * 1.1;
       ball.push(sin * Math.sign(cart.speed) * v * 0.7 + (dx / out) * v * 0.5, 1.5, cos * Math.sign(cart.speed) * v * 0.7 + (dz / out) * v * 0.5);
-    }
-  }
-
-  /** Frostbeule: Carts im Umkreis bleiben stehen. */
-  freezeNear(x: number, z: number, radius: number, seconds: number): void {
-    for (const cart of this.carts) {
-      if (Math.hypot(cart.pos.x - x, cart.pos.z - z) <= radius + HALF_LENGTH) {
-        cart.frozenLeft = seconds;
-        cart.speed = 0;
-      }
     }
   }
 

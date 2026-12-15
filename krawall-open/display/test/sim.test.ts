@@ -213,19 +213,17 @@ describe('Ballphysik', () => {
 });
 
 describe('Spielersteuerung', () => {
-  it('läuft 6 m/s, im Sand halb so schnell, schleicht 2 m/s', () => {
-    const speed = (surface: 'fairway' | 'sand', sneak: boolean) => {
+  it('läuft 6 m/s, im Sand halb so schnell', () => {
+    const speed = (surface: 'fairway' | 'sand') => {
       const h = createHarness(flatHole(surface));
       h.intent.moveY = 1;
-      h.intent.sneak = sneak;
       h.run(1);
       const z1 = h.sim.players[0].pos.z;
       h.run(2);
       return (h.sim.players[0].pos.z - z1) / 2;
     };
-    expect(speed('fairway', false)).toBeCloseTo(6, 1);
-    expect(speed('sand', false)).toBeCloseTo(3, 1);
-    expect(speed('fairway', true)).toBeCloseTo(2, 1);
+    expect(speed('fairway')).toBeCloseTo(6, 1);
+    expect(speed('sand')).toBeCloseTo(3, 1);
   });
 
   it('läuft relativ zur Zielrichtung', () => {

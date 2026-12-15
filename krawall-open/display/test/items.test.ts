@@ -136,46 +136,6 @@ describe('Caddy-Karre', () => {
   });
 });
 
-describe('Maulwurfshügel', () => {
-  it('drei Minen; wer läuft, löst aus – wer schleicht, nicht und kann entschärfen', () => {
-    const w = world(2);
-    const [miner, walker] = w.players;
-    w.put(miner, 0, 60, Math.PI);
-    w.put(walker, 10, 40);
-    w.run(0.3);
-    w.use('maulwurfshuegel');
-    expect(miner.items[0]?.charges).toBe(2);
-    const mine = w.sim.items.mines[0];
-    expect(mine).toBeDefined();
-    w.run(1.2);
-    expect(w.of('mine').some((e) => e.action === 'armed')).toBe(true);
-    // Schleichend darüber: nichts passiert, E entschärft.
-    w.put(walker, mine.pos.x, mine.pos.z - 0.5);
-    w.intents.get('p1')!.sneak = true;
-    w.run(0.5);
-    expect(w.sim.items.mines).toHaveLength(1);
-    expect(w.sim.interactKind(walker)).toBe('defuse');
-    w.intents.get('p1')!.interact = true;
-    w.tick();
-    expect(w.sim.items.mines).toHaveLength(0);
-    // Nächste Mine: normal darüberlaufen.
-    w.intents.get('p1')!.sneak = false;
-    w.put(walker, 10, 40);
-    w.put(miner, 0, 60, Math.PI);
-    w.run(0.2);
-    w.intents.get('p0')!.useItem = true;
-    w.tick();
-    w.run(1.2);
-    w.put(miner, 15, 60);
-    const next = w.sim.items.mines[0];
-    w.put(walker, next.pos.x, next.pos.z - 2);
-    w.intents.get('p1')!.moveY = 1;
-    w.run(1);
-    expect(walker.mode).toBe('stunned');
-    expect(w.of('hit').some((e) => e.cause === 'maulwurfshuegel' && e.playerId === 'p1')).toBe(true);
-  });
-});
-
 describe('Angriffe', () => {
   it('Himmelspost: warnt 2,5 s und trifft dann alle im Umkreis von 8 m', () => {
     const w = world(3);
@@ -226,49 +186,6 @@ describe('Angriffe', () => {
     const normal = measure(false);
     const boosted = measure(true);
     expect(boosted).toBeGreaterThan(normal * 1.4);
-  });
-
-  it('Frostbeule: friert Gegner und Bälle ein und macht Wasser begehbar', () => {
-    const w = world(2, pond);
-    const [thrower, target] = w.players;
-    w.put(thrower, 0, 100);
-    const range = w.sim.items.throwRange({ throwSpeed: 17, throwAngleDeg: 32 });
-    w.put(target, 0, 100 + range - 1);
-    w.run(0.3);
-    w.use('frostbeule');
-    w.run(2);
-    expect(target.mode).toBe('frozen');
-    w.run(2.5);
-    expect(target.mode).toBe('normal');
-
-    // Ins Wasser geworfen: Eisplatte, darauf kann man stehen.
-    w.put(thrower, 0, 150 - range);
-    w.run(0.3);
-    w.use('frostbeule');
-    w.run(2.5);
-    const frost = w.of('frost').at(-1)!;
-    expect(frost.water).toBe(true);
-    expect(w.sim.isWaterFrozenAt(0, 150)).toBe(true);
-    w.put(target, frost.pos.x, frost.pos.z);
-    w.run(1);
-    expect(target.mode).toBe('normal');
-    w.run(8);
-    expect(w.sim.isWaterFrozenAt(frost.pos.x, frost.pos.z)).toBe(false);
-  });
-
-  it('Frostbeule: eingefrorene Bälle bleiben liegen', () => {
-    const w = world(2);
-    const [thrower, other] = w.players;
-    w.put(thrower, 0, 100);
-    w.put(other, 15, 60);
-    const range = w.sim.items.throwRange({ throwSpeed: 17, throwAngleDeg: 32 });
-    other.ball.place(0, 0.2, 100 + range);
-    w.run(0.3);
-    w.use('frostbeule');
-    w.run(1.9);
-    expect(other.ball.phase).toBe('frozen');
-    w.run(4);
-    expect(other.ball.phase).toBe('resting');
   });
 
   it('Paparazzo: blendet im Kegel, die Käseglocke schützt', () => {

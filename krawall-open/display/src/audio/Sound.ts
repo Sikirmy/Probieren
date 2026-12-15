@@ -321,13 +321,6 @@ export class Sound {
     this.tone(big ? 90 : 140, 0.15, { type: 'square', volume: 0.2, slideTo: 40 });
   }
 
-  /** Tröööte: schräges Blech. */
-  horn(): void {
-    if (!this.ready('horn', 0.2)) return;
-    this.tone(233, 0.7, { type: 'sawtooth', volume: 0.18, attack: 0.03, slideTo: 220 });
-    this.tone(277, 0.7, { type: 'sawtooth', volume: 0.14, attack: 0.03, slideTo: 262, detune: 18 });
-  }
-
   /** Suchdackel hat jemanden erfasst. */
   lockOn(): void {
     if (!this.ready('lockOn', 0.4)) return;
@@ -341,17 +334,7 @@ export class Sound {
     this.tone(640, 0.09, { type: 'sawtooth', volume: 0.16, slideTo: 400, at: 0.14 });
   }
 
-  /** Mine: Ablegen = dumpfes Plopp, scharf = Klick-Piep. */
-  mine(action: 'placed' | 'armed' | 'defused'): void {
-    if (!this.ready('mine' + action, 0.05)) return;
-    if (action === 'placed') this.tone(140, 0.12, { type: 'sine', volume: 0.22, slideTo: 90 });
-    else if (action === 'armed') {
-      this.tone(2400, 0.03, { type: 'square', volume: 0.1 });
-      this.tone(1800, 0.05, { type: 'square', volume: 0.08, at: 0.06 });
-    } else this.jingle([84, 79, 72], 0.06, 'triangle', 0.12);
-  }
-
-  /** Explosion (Mine, Luftschlag, Frost-Bombe). */
+  /** Explosion (Luftschlag, Suchdackel). */
   boom(size = 1): void {
     if (!this.ready('boom', 0.06)) return;
     this.noise(0.9 * size, { volume: 0.6, filter: 'lowpass', freq: 1800, freqTo: 80 });
@@ -362,12 +345,6 @@ export class Sound {
   incoming(seconds: number): void {
     if (!this.ready('incoming', 0.3)) return;
     this.tone(1800, seconds, { type: 'sine', volume: 0.08, slideTo: 500, attack: 0.3 });
-  }
-
-  frost(): void {
-    if (!this.ready('frost', 0.1)) return;
-    for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 1600, 0.3, { type: 'sine', volume: 0.05, at: i * 0.04 });
-    this.noise(0.5, { volume: 0.15, filter: 'highpass', freq: 5000 });
   }
 
   thunder(): void {

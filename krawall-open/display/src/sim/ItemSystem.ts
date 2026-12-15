@@ -1,8 +1,8 @@
 // Item-System: Koffer an den Spawnpunkten des Lochs, Inventar, Zufallsvergabe mit Rubber-Banding
 // und die Wirkung der Items. Alle Zahlen kommen aus items.json (params) und balancing.json (items).
 //
-// Alle 17 Items: Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Dackel, Minen,
-// Frostbeulen, Luftschläge, Wolken) laufen in step().
+// Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Dackel, Luftschläge, Wolken)
+// laufen in step().
 
 import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff } from '@krawall/shared';
 import type { ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
@@ -30,24 +30,6 @@ export interface Rocket {
   dodgedBy: PlayerId[];
 }
 
-/** Maulwurfshügel: Mine im Boden. */
-export interface Mine {
-  id: number;
-  ownerId: PlayerId;
-  pos: Vec3;
-  /** Sekunden bis scharf. */
-  armLeft: number;
-}
-
-/** Frostbeule im Flug. */
-export interface FrostBomb {
-  id: number;
-  ownerId: PlayerId;
-  pos: Vec3;
-  vel: Vec3;
-  age: number;
-}
-
 /** Himmelspost: Luftschlag nach Vorwarnung. */
 export interface Strike {
   id: number;
@@ -70,13 +52,13 @@ type Handler = (system: ItemSystem, player: PlayerSim, params: Record<string, nu
 /**
  * Was das gewählte Item gerade bewirken würde – für die Vorschau, solange die Item-Taste/-Karte gehalten wird.
  * line = Schuss bis `reach` · cone = Kegel · lock = sucht das Ziel selbst (Reichweite `range`)
- * jump = Landepunkt nach `range` m · throw = Wurf, landet nach `range` m und wirkt im Umkreis `radius`
+ * jump = Landepunkt nach `range` m
  * place = wird vor die Füsse gelegt · area = Ziel auf der Karte (Kreis `radius` um `at`) · self = wirkt auf einen selbst.
  */
 export interface ItemPreview {
   itemId: string;
-  shape: 'line' | 'cone' | 'lock' | 'jump' | 'throw' | 'place' | 'area' | 'self';
-  /** Wirkungsradius (throw, area), sonst 0. */
+  shape: 'line' | 'cone' | 'lock' | 'jump' | 'place' | 'area' | 'self';
+  /** Wirkungsradius (area), sonst 0. */
   radius: number;
   /** Zielpunkt (area), sonst null. */
   at: Vec3 | null;
@@ -98,8 +80,6 @@ const TIERS: ItemTier[] = ['common', 'rare', 'epic'];
 export class ItemSystem {
   readonly crates: Crate[];
   readonly rockets: Rocket[] = [];
-  readonly mines: Mine[] = [];
-  readonly frostBombs: FrostBomb[] = [];
   readonly strikes: Strike[] = [];
   readonly clouds: Cloud[] = [];
   private nextEntityId = 1;
@@ -148,14 +128,12 @@ export class ItemSystem {
       }
     }
     this.stepRockets(dt);
-    this.stepMines(dt);
-    this.stepFrost(dt);
     this.stepStrikes(dt);
     this.stepClouds(dt);
     this.stepGiants(dt);
   }
 
-  /** Neue, eindeutige Id für Objekte (Minen, Wolken, ...). */
+  /** Neue, eindeutige Id für Objekte (Luftschläge, Wolken, ...). */
   newId(): number {
     return this.nextEntityId++;
   }
@@ -243,8 +221,6 @@ export class ItemSystem {
         const shot = this.aimShot(player, params);
         return { ...base, shape: 'line', range: params.range, reach: shot.reach, targets: shot.target && !shot.blocked ? [shot.target.id] : [] };
       }
-      case 'troeoete':
-        return { ...base, shape: 'cone', range: params.range, reach: params.range, coneDeg: params.coneDeg, targets: this.inCone(player, params.range, params.coneDeg).map((p) => p.id) };
       case 'suchdackel': {
         const target = this.nearestOpponent(player, params.lockRange);
         return { ...base, shape: 'lock', range: params.lockRange, reach: params.lockRange, targets: target ? [target.id] : [] };
@@ -260,13 +236,6 @@ export class ItemSystem {
         const victims = this.inCone(player, params.range, params.coneDeg, def.id === 'donnerbuechse');
         return { ...base, shape: 'cone', range: params.range, reach: params.range, coneDeg: params.coneDeg, targets: victims.map((p) => p.id) };
       }
-      case 'frostbeule': {
-        const range = this.throwRange(params);
-        const lx = player.pos.x + Math.sin(player.aimYaw) * range;
-        const lz = player.pos.z + Math.cos(player.aimYaw) * range;
-        const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o, player.id) && Math.hypot(o.pos.x - lx, o.pos.z - lz) <= params.radius);
-        return { ...base, shape: 'throw', range, reach: range, radius: params.radius, targets: targets.map((p) => p.id) };
-      }
       case 'himmelspost':
       case 'miesepeterwolke': {
         const at = this.mapTarget(player, params, null);
@@ -274,7 +243,6 @@ export class ItemSystem {
         const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o, player.id) && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) <= radius);
         return { ...base, shape: 'area', range: params.range, reach: params.range, radius, at, targets: targets.map((p) => p.id) };
       }
-      case 'maulwurfshuegel':
       case 'caddykarre':
         return { ...base, shape: 'place', range: params.spawnDistance ?? 1, reach: params.spawnDistance ?? 1 };
       default:
@@ -285,13 +253,6 @@ export class ItemSystem {
   /** Kann ein Item diesen Spieler gerade anvisieren? (treffbar und nicht unsichtbar) */
   canTarget(other: PlayerSim, by?: PlayerId | null): boolean {
     return other.targetable && !other.hidden && !this.sim.allies(by, other.id);
-  }
-
-  /** Wurfweite der Frostbeule auf ebenem Boden. */
-  throwRange(params: Record<string, number>): number {
-    const g = this.sim.bal.world.gravity;
-    const a = params.throwAngleDeg * DEG2RAD;
-    return (params.throwSpeed * params.throwSpeed * Math.sin(2 * a)) / g;
   }
 
   /**
@@ -521,156 +482,6 @@ export class ItemSystem {
     }
   }
 
-  // ───────────────────────── Maulwurfshügel ─────────────────────────
-
-  placeMine(owner: PlayerSim): boolean {
-    const x = owner.pos.x - Math.sin(owner.yaw) * 0.6;
-    const z = owner.pos.z - Math.cos(owner.yaw) * 0.6;
-    if (!this.sim.isSafeGround(x, z, owner.pos.y) || owner.riding || !owner.grounded) return false;
-    const params = ITEMS_BY_ID.get('maulwurfshuegel')?.params ?? {};
-    const mine: Mine = { id: this.newId(), ownerId: owner.id, pos: { x, y: this.sim.groundY(x, z), z }, armLeft: params.armDelay ?? 1 };
-    this.mines.push(mine);
-    this.sim.emit({ type: 'mine', action: 'placed', id: mine.id, pos: { ...mine.pos }, playerId: owner.id });
-    return true;
-  }
-
-  /** Mine in Reichweite eines schleichenden Spielers (zum Entschärfen). */
-  defusableMine(player: PlayerSim): Mine | null {
-    let best: Mine | null = null;
-    let bestDist = 1.9;
-    for (const mine of this.mines) {
-      const d = Math.hypot(mine.pos.x - player.pos.x, mine.pos.z - player.pos.z);
-      if (d < bestDist && Math.abs(mine.pos.y - player.pos.y) < 1.2) {
-        bestDist = d;
-        best = mine;
-      }
-    }
-    return best;
-  }
-
-  defuse(mine: Mine, player: PlayerSim): void {
-    this.mines.splice(this.mines.indexOf(mine), 1);
-    this.sim.emit({ type: 'mine', action: 'defused', id: mine.id, pos: { ...mine.pos }, playerId: player.id });
-  }
-
-  /** Mine hochgehen lassen (betreten, angeschossen). */
-  detonateMine(mine: Mine, by: PlayerId | null): void {
-    const index = this.mines.indexOf(mine);
-    if (index < 0) return;
-    this.mines.splice(index, 1);
-    const params = ITEMS_BY_ID.get('maulwurfshuegel')?.params ?? {};
-    this.sim.emit({ type: 'mine', action: 'boom', id: mine.id, pos: { ...mine.pos }, playerId: by });
-    this.blast(mine.pos, params.blastRadius, params.stun, params.knockback, mine.ownerId, 'maulwurfshuegel');
-  }
-
-  private stepMines(dt: number): void {
-    const params = ITEMS_BY_ID.get('maulwurfshuegel')?.params;
-    if (!params) return;
-    for (const mine of [...this.mines]) {
-      if (mine.armLeft > 0) {
-        mine.armLeft -= dt;
-        if (mine.armLeft <= 0) this.sim.emit({ type: 'mine', action: 'armed', id: mine.id, pos: { ...mine.pos }, playerId: mine.ownerId });
-        continue;
-      }
-      // Wer schleicht, löst nicht aus, der Leger selbst auch nicht. Carts schon.
-      const stepper = this.sim.players.find(
-        (p) =>
-          p.targetable &&
-          p.id !== mine.ownerId &&
-          !this.sim.allies(mine.ownerId, p.id) &&
-          !p.sneaking &&
-          (p.grounded || p.riding) &&
-          Math.hypot(p.pos.x - mine.pos.x, p.pos.z - mine.pos.z) <= params.triggerRadius * (p.riding ? 1.6 : 1) * Math.max(1, p.giantScale * 0.7) &&
-          Math.abs(p.pos.y - mine.pos.y) < 1.2,
-      );
-      const cart = this.sim.carts.carts.find((c) => Math.hypot(c.pos.x - mine.pos.x, c.pos.z - mine.pos.z) <= params.triggerRadius + 1.2);
-      if (stepper) this.detonateMine(mine, stepper.id);
-      else if (cart) this.detonateMine(mine, cart.seats[0] ?? null);
-    }
-  }
-
-  /** Schuss entlang einer Linie: Minen darauf gehen hoch (Korkenknaller, Adlerauge, Donnerbüchse). */
-  shootMines(from: Vec3, dir: Vec3, reach: number, by: PlayerId): void {
-    for (const mine of [...this.mines]) {
-      const mx = mine.pos.x - from.x;
-      const mz = mine.pos.z - from.z;
-      const h = Math.hypot(dir.x, dir.z) || 1;
-      const along = (mx * dir.x + mz * dir.z) / h;
-      if (along < 0 || along > reach * h + 0.5) continue;
-      const across = Math.abs(mx * (dir.z / h) - mz * (dir.x / h));
-      if (across < 0.9) this.detonateMine(mine, by);
-    }
-  }
-
-  // ───────────────────────── Frostbeule ─────────────────────────
-
-  throwFrost(owner: PlayerSim, params: Record<string, number>): void {
-    const a = params.throwAngleDeg * DEG2RAD;
-    const v = params.throwSpeed;
-    const sin = Math.sin(owner.aimYaw);
-    const cos = Math.cos(owner.aimYaw);
-    this.frostBombs.push({
-      id: this.newId(),
-      ownerId: owner.id,
-      pos: { x: owner.pos.x + sin * 0.6, y: owner.pos.y + 1.6, z: owner.pos.z + cos * 0.6 },
-      vel: { x: sin * Math.cos(a) * v, y: Math.sin(a) * v, z: cos * Math.cos(a) * v },
-      age: 0,
-    });
-  }
-
-  private stepFrost(dt: number): void {
-    const sim = this.sim;
-    const params = ITEMS_BY_ID.get('frostbeule')?.params;
-    if (!params) return;
-    const g = sim.bal.world.gravity;
-    for (let i = this.frostBombs.length - 1; i >= 0; i--) {
-      const bomb = this.frostBombs[i];
-      bomb.age += dt;
-      bomb.vel.y -= g * dt;
-      const speed = Math.hypot(bomb.vel.x, bomb.vel.y, bomb.vel.z);
-      const dir = { x: bomb.vel.x / speed, y: bomb.vel.y / speed, z: bomb.vel.z / speed };
-      const blocked = sim.rayStatic(bomb.pos, dir, speed * dt + 0.15);
-      if (blocked !== null) {
-        bomb.pos.x += dir.x * blocked;
-        bomb.pos.y += dir.y * blocked;
-        bomb.pos.z += dir.z * blocked;
-      } else {
-        bomb.pos.x += bomb.vel.x * dt;
-        bomb.pos.y += bomb.vel.y * dt;
-        bomb.pos.z += bomb.vel.z * dt;
-      }
-      const water = sim.hole.waterLevel;
-      const onWater = water !== null && bomb.pos.y <= water + 0.1 && !sim.isWaterFrozenAt(bomb.pos.x, bomb.pos.z);
-      const hitPlayer = sim.players.some(
-        (p) => p.id !== bomb.ownerId && p.targetable && Math.hypot(p.pos.x - bomb.pos.x, p.pos.z - bomb.pos.z) < 0.7 && bomb.pos.y > p.pos.y && bomb.pos.y < p.pos.y + 2,
-      );
-      const outside = !sim.terrain.inBounds(bomb.pos.x, bomb.pos.z, 0) || bomb.pos.y < sim.hole.killY;
-      if (blocked === null && !onWater && !hitPlayer && bomb.age < params.fuse && !outside) continue;
-      this.frostBombs.splice(i, 1);
-      if (outside) continue;
-      if (onWater && water !== null) bomb.pos.y = water;
-      this.frostBurst(bomb.pos, params, bomb.ownerId);
-    }
-  }
-
-  /** Frost-Explosion: friert Spieler, Bälle und Carts ein; Wasser wird zu Eis. */
-  private frostBurst(pos: Vec3, params: Record<string, number>, ownerId: PlayerId): void {
-    const sim = this.sim;
-    const r = params.radius;
-    for (const player of sim.players) {
-      if (player.id === ownerId || sim.allies(ownerId, player.id)) continue;
-      if (Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z) > r || Math.abs(player.pos.y - pos.y) > r) continue;
-      if (player.freeze(params.freeze)) sim.emit({ type: 'hit', playerId: player.id, by: ownerId, cause: 'frostbeule', result: 'stunned', stun: params.freeze, pos: { ...player.pos } });
-    }
-    for (const ball of sim.balls) {
-      if (ball.phase !== 'resting' && ball.phase !== 'moving') continue;
-      if (Math.hypot(ball.pos.x - pos.x, ball.pos.z - pos.z) <= r && Math.abs(ball.pos.y - pos.y) <= r) ball.freeze(params.freeze);
-    }
-    sim.carts.freezeNear(pos.x, pos.z, r, params.freeze);
-    const water = sim.freezeWater(pos.x, pos.z, r, params.iceDuration);
-    sim.emit({ type: 'frost', pos: { ...pos }, radius: r, water });
-  }
-
   // ───────────────────────── Himmelspost ─────────────────────────
 
   private stepStrikes(dt: number): void {
@@ -683,9 +494,6 @@ export class ItemSystem {
       this.strikes.splice(i, 1);
       this.sim.emit({ type: 'strike', action: 'boom', id: strike.id, pos: { ...strike.pos }, radius: params.radius, playerId: strike.ownerId });
       this.blast(strike.pos, params.radius, params.stun, params.knockback, strike.ownerId, 'himmelspost');
-      for (const mine of [...this.mines]) {
-        if (Math.hypot(mine.pos.x - strike.pos.x, mine.pos.z - strike.pos.z) <= params.radius) this.detonateMine(mine, strike.ownerId);
-      }
     }
   }
 
@@ -811,7 +619,6 @@ const HANDLERS: Record<string, Handler | undefined> = {
   korkenknaller(system, player, params) {
     const sim = system.sim;
     const { from, dir, reach, target, blocked } = system.aimShot(player, params);
-    system.shootMines(from, dir, reach, player.id);
     let hit = false;
     if (target && !blocked) {
       const result = sim.hitPlayer(target, {
@@ -835,29 +642,10 @@ const HANDLERS: Record<string, Handler | undefined> = {
     return true;
   },
 
-  /** Tröööte: Wer im Kegel gerade auflädt, verzieht seinen Schlag. */
-  troeoete(system, player, params) {
-    const sim = system.sim;
-    const victims: PlayerId[] = [];
-    for (const other of system.inCone(player, params.range, params.coneDeg)) {
-      if (other.shieldLeft > 0 || other.riding) continue; // unter der Käseglocke hört man nichts
-      const yawError = (sim.rng() * 2 - 1) * params.errorYawDeg * DEG2RAD;
-      const powerMul = 1 + (sim.rng() * 2 - 1) * params.errorPower;
-      if (other.startle(yawError, powerMul)) victims.push(other.id);
-    }
-    sim.emit({ type: 'horn', playerId: player.id, pos: { ...player.pos }, yaw: player.aimYaw, victims });
-    return true;
-  },
-
   /** Caddy-Karre: Cart vor sich abstellen und gleich ans Steuer. */
   caddykarre(system, player) {
     if (player.riding || !player.grounded) return false;
     return system.sim.carts.spawn(player) !== null;
-  },
-
-  /** Maulwurfshügel: Mine hinter sich eingraben (3 Stück). */
-  maulwurfshuegel(system, player) {
-    return system.placeMine(player);
   },
 
   /** Himmelspost: Luftschlag auf einen Punkt der Karte, mit Vorwarnung. */
@@ -878,7 +666,6 @@ const HANDLERS: Record<string, Handler | undefined> = {
       sim.hitPlayer(other, { by: player.id, cause: 'donnerbuechse', kind: 'projectile', stun: params.stun, knockback: params.knockback, dirX: other.pos.x - player.pos.x, dirZ: other.pos.z - player.pos.z });
     }
     const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
-    system.shootMines(from, { x: sin, y: 0, z: cos }, params.range, player.id);
     for (const ball of sim.balls) {
       const dx = ball.pos.x - player.pos.x;
       const dz = ball.pos.z - player.pos.z;
@@ -899,12 +686,6 @@ const HANDLERS: Record<string, Handler | undefined> = {
   duesendriver(_system, player, params) {
     if (player.superShot) return false;
     player.superShot = { powerMul: params.powerMul, spreadDeg: params.spreadDeg };
-    return true;
-  },
-
-  /** Frostbeule: im Bogen werfen, friert alles im Umkreis ein. */
-  frostbeule(system, player, params) {
-    system.throwFrost(player, params);
     return true;
   },
 
@@ -938,7 +719,6 @@ const HANDLERS: Record<string, Handler | undefined> = {
   adlerauge(system, player, params) {
     const sim = system.sim;
     const { from, dir, reach, target, blocked } = system.aimShot(player, params);
-    system.shootMines(from, dir, reach, player.id);
     let hit = false;
     if (target && !blocked) {
       const result = sim.hitPlayer(target, { by: player.id, cause: 'adlerauge', kind: 'hitscan', stun: params.stun, knockback: params.knockback, dirX: dir.x, dirZ: dir.z });

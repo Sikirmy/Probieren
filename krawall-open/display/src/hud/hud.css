@@ -1165,7 +1165,7 @@ body {
   margin-top: 6px;
 }
 
-/* ── Meilenstein 6: Kontext-Taste, Wind, Blendung, Frost ── */
+/* ── Meilenstein 6: Kontext-Taste, Wind, Blendung ── */
 .tile .interact {
   position: absolute;
   left: 50%;
@@ -1200,19 +1200,6 @@ body {
   transition: opacity 0.25s;
   z-index: 5;
 }
-.tile .frost-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: inset 0 0 calc(90px * var(--s, 1)) calc(30px * var(--s, 1)) rgba(170, 225, 255, 0.85);
-  transition: opacity 0.2s;
-  z-index: 4;
-}
-.tile .frost-overlay.show {
-  opacity: 1;
-}
-
 /* ───────── Teams auf der Ergebnistafel ───────── */
 
 .result-teams {

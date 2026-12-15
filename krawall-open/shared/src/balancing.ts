@@ -32,7 +32,6 @@ export interface Balancing {
     radius: number;
     height: number;
     runSpeed: number;
-    sneakSpeed: number;
     groundAccel: number;
     /** Anteil der Bodenbeschleunigung in der Luft (0.3 = 30 %). */
     airControl: number;

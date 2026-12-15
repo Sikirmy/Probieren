@@ -73,24 +73,6 @@
     }
   },
   {
-    "id": "troeoete",
-    "name": "Tröööte",
-    "short": "Schreck-Hupe",
-    "icon": "📯",
-    "tier": "common",
-    "category": "angriff",
-    "use": "aim",
-    "description": "Hupt alle im Kegel vor dir an (15 m). Wer gerade auflädt, schlägt sofort – mit verzogener Richtung und Kraft.",
-    "combat": true,
-    "targeted": false,
-    "params": {
-      "range": 15,
-      "coneDeg": 70,
-      "errorYawDeg": 35,
-      "errorPower": 0.4
-    }
-  },
-  {
     "id": "caddykarre",
     "name": "Caddy-Karre",
     "short": "Golfcart",
@@ -127,26 +109,6 @@
     "params": {
       "speedBonus": 0.4,
       "duration": 10
-    }
-  },
-  {
-    "id": "maulwurfshuegel",
-    "name": "Maulwurfshügel",
-    "short": "3 Minen",
-    "icon": "⛰️",
-    "tier": "common",
-    "category": "angriff",
-    "use": "place",
-    "description": "Legt bei jedem Tipp einen Hügel ab (3 Stück). Nach 1 s scharf – auch für dich. Wer schleicht, löst ihn nicht aus und kann ihn mit E entschärfen.",
-    "combat": true,
-    "targeted": false,
-    "params": {
-      "count": 3,
-      "armDelay": 1,
-      "stun": 2,
-      "triggerRadius": 1.1,
-      "blastRadius": 2.5,
-      "knockback": 7
     }
   },
   {
@@ -202,26 +164,6 @@
     "params": {
       "powerMul": 1.8,
       "spreadDeg": 9
-    }
-  },
-  {
-    "id": "frostbeule",
-    "name": "Frostbeule",
-    "short": "Frost-Bombe",
-    "icon": "🧊",
-    "tier": "rare",
-    "category": "angriff",
-    "use": "aim",
-    "description": "Wurf in Blickrichtung: friert Spieler, Bälle und Carts im Umkreis von 6 m 3 s ein. Trifft sie Wasser, wird es 8 s lang zu Eis.",
-    "combat": true,
-    "targeted": false,
-    "params": {
-      "throwSpeed": 17,
-      "throwAngleDeg": 32,
-      "radius": 6,
-      "freeze": 3,
-      "iceDuration": 8,
-      "fuse": 3
     }
   },
   {

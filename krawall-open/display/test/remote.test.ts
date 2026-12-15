@@ -63,8 +63,8 @@ describe('Eingabe vom Handy', () => {
     // Das Loslassen-Ereignis ging verloren: Der nächste Zustand ohne Bit korrigiert es.
     input.handle(state(0, 0, 0, 0));
     expect(input.sample().shotHeld).toBe(false);
-    input.handle(state(0, 0, 0, HELD.shot | HELD.sneak));
-    expect(input.sample()).toMatchObject({ shotHeld: true, sneak: true });
+    input.handle(state(0, 0, 0, HELD.shot | HELD.gas));
+    expect(input.sample()).toMatchObject({ shotHeld: true, gas: true });
   });
 
   it('verliert einen sehr kurzen Tipp auf den Schlag-Button nicht', () => {

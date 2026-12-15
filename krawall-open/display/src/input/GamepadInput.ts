@@ -53,7 +53,6 @@ export class PadState {
   private now: readonly number[] = [];
   private axes: readonly number[] = [];
   connected = false;
-  sneak = false;
   angleIndex: number;
   private jump = false;
   private dive = false;
@@ -82,7 +81,6 @@ export class PadState {
     if (pressed(PAD.b)) this.dive = true;
     if (pressed(PAD.x)) this.melee = true;
     if (pressed(PAD.y)) this.interact = true;
-    if (pressed(PAD.lb)) this.sneak = !this.sneak;
     if (released(PAD.rb)) this.use = true;
     if (pressed(PAD.right)) this.cycle = true;
     if (pressed(PAD.left)) this.drop = true;
@@ -111,7 +109,6 @@ export class PadState {
       jump: this.jump,
       dive: this.dive,
       shotHeld: held(PAD.rt),
-      sneak: this.sneak,
       angleIndex: this.angleIndex,
       melee: this.melee,
       useItem: this.use,

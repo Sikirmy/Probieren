@@ -32,7 +32,6 @@ export interface TileState {
   /** null = lädt nicht, sonst 0..overchargeMax. */
   charge: number | null;
   angleIndex: number;
-  sneaking: boolean;
   /** Rest-Cooldown des Hechtsprungs in s. */
   diveCooldown: number;
   surface: SurfaceType | null;
@@ -50,7 +49,6 @@ export interface TileState {
   espresso: number;
   invulnerable: number;
   /** Meilenstein 6. */
-  frozen: number;
   giant: number;
   invisible: number;
   blind: number;
@@ -126,7 +124,6 @@ export class TileHud {
   private readonly powerLabel: HTMLDivElement;
   private readonly angleNodes: HTMLDivElement[] = [];
   private readonly toastNode: HTMLDivElement;
-  private readonly sneakChip: HTMLDivElement;
   private readonly diveChip: HTMLDivElement;
   private readonly linkChip: HTMLSpanElement;
   private readonly lost: HTMLDivElement;
@@ -137,7 +134,6 @@ export class TileHud {
   private readonly effectChip: HTMLDivElement;
   private readonly interactChip: HTMLDivElement;
   private readonly blindNode: HTMLDivElement;
-  private readonly frostNode: HTMLDivElement;
   private readonly teamChip: HTMLSpanElement;
   private lastItems = '';
   private toastTimer = 0;
@@ -181,7 +177,6 @@ export class TileHud {
 
     const chips = el('div', 'chips', this.root);
     this.effectChip = el('div', 'chip', chips);
-    this.sneakChip = el('div', 'chip', chips, '🤫 Schleichen');
     this.diveChip = el('div', 'chip', chips);
 
     // Item-Slots am linken Rand, Lock-on-Warnung oben in der Mitte.
@@ -190,8 +185,7 @@ export class TileHud {
     this.alert = el('div', 'alert', this.root, '⚠ Suchdackel im Anflug – Hechtsprung!');
     this.aimNode = el('div', 'aim-hint', this.root);
     this.interactChip = el('div', 'interact card', this.root);
-    // Blendung (Paparazzo) und Frost liegen über der ganzen Kachel.
-    this.frostNode = el('div', 'frost-overlay', this.root);
+    // Blendung (Paparazzo) liegt über der ganzen Kachel.
     this.blindNode = el('div', 'blind-overlay', this.root, '<span>📸 Geblendet!</span>');
   }
 
@@ -332,7 +326,6 @@ export class TileHud {
     if (state.shield > 0) effects.push(`🛡️ ${Math.ceil(state.shield)} s`);
     if (state.espresso > 0) effects.push(`☕ ${Math.ceil(state.espresso)} s`);
     if (state.invulnerable > 0) effects.push(`✨ geschützt ${Math.ceil(state.invulnerable)} s`);
-    if (state.frozen > 0) effects.push(`🧊 ${state.frozen.toFixed(1)} s`);
     if (state.giant > 0) effects.push(`🥨 Riese ${Math.ceil(state.giant)} s`);
     if (state.invisible > 0) effects.push(`🌫️ unsichtbar ${Math.ceil(state.invisible)} s`);
     if (state.superShot) effects.push('🚀 Düsen-Schlag bereit');
@@ -343,9 +336,7 @@ export class TileHud {
     if (this.interactChip.textContent !== state.interact) this.interactChip.textContent = state.interact;
     this.interactChip.classList.toggle('show', state.interact !== '' && !state.finished);
     this.blindNode.style.opacity = state.blind > 0 ? String(Math.min(1, state.blind / 1.2)) : '0';
-    this.frostNode.classList.toggle('show', state.frozen > 0);
 
-    this.sneakChip.classList.toggle('show', state.sneaking);
     this.diveChip.classList.toggle('show', state.diveCooldown > 0);
     if (state.diveCooldown > 0) this.diveChip.textContent = `💨 Hechtsprung ${state.diveCooldown.toFixed(1)} s`;
   }
@@ -408,12 +399,11 @@ export class Hud {
         ['← → / Maus', 'zielen (Klick fängt die Maus)'],
         ['Leertaste', 'springen'],
         ['Shift', 'Hechtsprung'],
-        ['C', 'schleichen an/aus'],
         ['F / Mausklick', 'Schlag: halten & loslassen'],
         ['↑ ↓ / 1–5', 'Schlagwinkel'],
         ['V', 'Schläger (Nahkampf)'],
         ['X · Tab · Z', 'Item: halten = zielen, loslassen = einsetzen · wechseln · wegwerfen'],
-        ['E', 'Cart ein-/aussteigen · schleichend Mine entschärfen'],
+        ['E', 'Cart ein-/aussteigen'],
         ['R', 'zurück zum Checkpoint'],
         ['⌫ · Esc', 'Runde neu starten · zur Lobby'],
         ['B · N · M', 'Debug · Physik-Linien · Schatten'],

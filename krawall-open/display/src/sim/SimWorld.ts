@@ -24,18 +24,6 @@ export interface HitSpec {
 
 /** Abstand Spieler -> Ball beim Abschlag und nach einem Reset. */
 const BALL_AHEAD = 1.3;
-/** Dicke der Eisplatte auf gefrorenem Wasser (m). */
-const ICE_THICKNESS = 0.3;
-
-/** Gefrorene Wasserfläche (Frostbeule): begehbar, bis sie taut. */
-export interface IceZone {
-  id: number;
-  x: number;
-  z: number;
-  radius: number;
-  left: number;
-  handle: number;
-}
 
 export class SimWorld {
   readonly world: RAPIER.World;
@@ -60,9 +48,6 @@ export class SimWorld {
   readonly carts: CartSystem;
   /** Wind dieses Lochs: schiebt Bälle in der Luft. */
   wind: WindState = { dir: 0, strength: 0 };
-  /** Eisplatten auf dem Wasser. */
-  readonly ice: IceZone[] = [];
-  private nextIceId = 1;
   /** Lobby-Option: Schlägerschwung erlaubt. */
   meleeEnabled = true;
   /** Modus Teams: Team jedes Spielers. Leer = jeder gegen jeden. */
@@ -189,7 +174,6 @@ export class SimWorld {
     for (const ball of this.balls) ball.postStep(dt);
     this.checkBallHits();
     this.items.step(dt);
-    this.stepIce(dt);
   }
 
   // ───────────────────────── Kontext-Aktion ─────────────────────────
@@ -198,22 +182,16 @@ export class SimWorld {
   interactKind(player: PlayerSim): InteractKind | null {
     if (player.riding) return 'cartExit';
     if (player.mode !== 'normal') return null;
-    if (player.sneaking && this.items.defusableMine(player)) return 'defuse';
     if (this.carts.enterable(player)) return 'cartEnter';
     return null;
   }
 
-  /** Kontext-Taste: aussteigen, Mine entschärfen oder in ein Cart steigen. */
+  /** Kontext-Taste: aus dem Cart aussteigen oder in ein Cart steigen. */
   interact(player: PlayerSim): void {
     switch (this.interactKind(player)) {
       case 'cartExit':
         this.carts.eject(player);
         break;
-      case 'defuse': {
-        const mine = this.items.defusableMine(player);
-        if (mine) this.items.defuse(mine, player);
-        break;
-      }
       case 'cartEnter': {
         const cart = this.carts.enterable(player);
         if (cart) this.carts.enter(player, cart);
@@ -221,47 +199,6 @@ export class SimWorld {
       }
       default:
         break;
-    }
-  }
-
-  // ───────────────────────── Eis ─────────────────────────
-
-  /** Wasser im Umkreis gefrieren lassen. Liefert true, wenn dort überhaupt Wasser war. */
-  freezeWater(x: number, z: number, radius: number, seconds: number): boolean {
-    const level = this.hole.waterLevel;
-    if (level === null) return false;
-    // Nur wenn im Umkreis wirklich Wasser ist (Terrain unter dem Spiegel).
-    let wet = false;
-    for (let i = 0; i < 9 && !wet; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const r = i === 8 ? 0 : radius * 0.7;
-      if (this.terrain.heightAt(x + Math.sin(a) * r, z + Math.cos(a) * r) < level - 0.05) wet = true;
-    }
-    if (!wet) return false;
-    const collider = this.world.createCollider(
-      RAPIER.ColliderDesc.cylinder(ICE_THICKNESS / 2, radius)
-        .setTranslation(x, level - ICE_THICKNESS / 2 + 0.08, z)
-        .setRestitution(0)
-        .setCollisionGroups(STATIC_GROUPS),
-    );
-    this.surfaceByCollider.set(collider.handle, 'ice');
-    this.ice.push({ id: this.nextIceId++, x, z, radius, left: seconds, handle: collider.handle });
-    return true;
-  }
-
-  isWaterFrozenAt(x: number, z: number): boolean {
-    return this.ice.some((zone) => Math.hypot(x - zone.x, z - zone.z) <= zone.radius);
-  }
-
-  private stepIce(dt: number): void {
-    for (let i = this.ice.length - 1; i >= 0; i--) {
-      const zone = this.ice[i];
-      zone.left -= dt;
-      if (zone.left > 0) continue;
-      const collider = this.world.getCollider(zone.handle);
-      if (collider) this.world.removeCollider(collider, false);
-      this.surfaceByCollider.delete(zone.handle);
-      this.ice.splice(i, 1);
     }
   }
 
@@ -410,7 +347,7 @@ export class SimWorld {
     if (!this.terrain.inBounds(x, z, 1)) return false;
     const y = this.groundY(x, z);
     if (Math.abs(y - fromY) > 0.8) return false;
-    return this.hole.waterLevel === null || y > this.hole.waterLevel + 0.05 || this.isWaterFrozenAt(x, z);
+    return this.hole.waterLevel === null || y > this.hole.waterLevel + 0.05;
   }
 
   /** Startpunkt am Abschlag (checkpoint = -1) oder an einem Checkpoint, mit Blick zum Loch. */

@@ -71,10 +71,9 @@ export interface LobbyPlayer {
 }
 
 export type PlayerMode =
-  | 'normal' // läuft, springt, schleicht
+  | 'normal' // läuft, springt
   | 'dive' // Hechtsprung (i-Frames)
   | 'stunned' // Taumeln/Ragdoll, keine Eingabe
-  | 'frozen' // eingefroren (Frostbombe)
   | 'respawning' // wartet auf Reset am Checkpoint
   | 'driving' // Fahrer im Golfcart
   | 'passenger' // Mitfahrer im Golfcart
@@ -87,8 +86,7 @@ export type EffectKind =
   | 'invisible' // Rauchbombe
   | 'blind' // Blitzkamera
   | 'rocketClub' // nächster Schlag verstärkt
-  | 'invulnerable' // Schutz nach 3. Treffer
-  | 'frozen'; // eingefroren (Frostbeule)
+  | 'invulnerable'; // Schutz nach 3. Treffer
 
 export interface ActiveEffect {
   kind: EffectKind;
@@ -110,7 +108,6 @@ export interface PlayerState {
   aimYaw: number;
   mode: PlayerMode;
   grounded: boolean;
-  sneaking: boolean;
   surface: SurfaceType | null;
 
   // Schlag
@@ -152,8 +149,7 @@ export type BallPhase =
   | 'resting' // liegt still
   | 'moving' // rollt oder fliegt
   | 'holed' // im Loch
-  | 'respawning' // wird am Checkpoint neu gesetzt
-  | 'frozen';
+  | 'respawning'; // wird am Checkpoint neu gesetzt
 
 export interface BallState {
   ownerId: PlayerId;

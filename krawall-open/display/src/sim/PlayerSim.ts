@@ -1,4 +1,4 @@
-// Golfer: kinematischer Charakter-Controller (Laufen, Springen, Hechtsprung, Schleichen)
+// Golfer: kinematischer Charakter-Controller (Laufen, Springen, Hechtsprung)
 // und die Schlagmechanik (Aufladen, Overcharge, Abschlag).
 
 import { DEG2RAD, angleDiff, clamp, wrapAngle } from '@krawall/shared';
@@ -34,7 +34,6 @@ export class PlayerSim {
   prevAimYaw: number;
   mode: PlayerMode = 'normal';
   grounded = true;
-  sneaking = false;
   surface: SurfaceType | null = null;
 
   inShotRange = false;
@@ -75,8 +74,6 @@ export class PlayerSim {
   locked = false;
   /** Riesensprung (Flummi-Treter): bis zur Landung bleibt das Tempo erhalten. */
   launched = false;
-  /** Frostbeule: eingefroren (mode 'frozen'). */
-  frozenLeft = 0;
   /** XXL-Brezel: riesig, schubst alle weg. */
   giantLeft = 0;
   giantBonus = 0;
@@ -189,18 +186,9 @@ export class PlayerSim {
         this.mode = 'normal';
       }
     }
-    if (this.mode === 'frozen') {
-      this.frozenLeft -= dt;
-      this.vel.x = this.vel.z = 0;
-      if (this.frozenLeft <= 0) {
-        this.frozenLeft = 0;
-        this.mode = 'normal';
-      }
-    }
     if (this.mode === 'driving' || this.mode === 'passenger') {
       // Im Cart: Das Cart bewegt den Spieler. Zielen, Items und Aussteigen gehen.
       this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta);
-      this.sneaking = false;
       this.inShotRange = false;
       this.cancelCharge();
       this.prevShotHeld = intent.shotHeld;
@@ -213,7 +201,6 @@ export class PlayerSim {
     this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta);
     this.angleIndex = clamp(Math.round(intent.angleIndex), 0, bal.shot.angles.length - 1);
     const controllable = this.mode === 'normal';
-    this.sneaking = controllable && intent.sneak;
 
     this.updateShot(dt, intent, controllable);
 
@@ -301,7 +288,7 @@ export class PlayerSim {
     } else {
       // Auf Zielgeschwindigkeit beschleunigen; in der Luft nur mit airControl, auf Eis mit wenig Grip.
       // Im Stun klingt der Rückstoss langsam ab.
-      const maxSpeed = (this.sneaking ? p.sneakSpeed : p.runSpeed) * surf.playerSpeedMul * this.speedMul;
+      const maxSpeed = p.runSpeed * surf.playerSpeedMul * this.speedMul;
       const accel = p.groundAccel * (this.mode === 'stunned' ? 0.15 : this.grounded ? surf.playerGrip : p.airControl);
       const dx = wishX * maxSpeed - this.vel.x;
       const dz = wishZ * maxSpeed - this.vel.z;
@@ -434,21 +421,11 @@ export class PlayerSim {
     this.sim.emit({ type: 'chargeCancel', playerId: this.id });
   }
 
-  /**
-   * Tröööte: Wer gerade auflädt, schlägt vor Schreck sofort – mit verzogener Richtung und Kraft.
-   * Liefert false, wenn der Spieler nicht auflädt.
-   */
-  startle(yawError: number, powerMul: number): boolean {
-    if (this.charge === null) return false;
-    this.releaseShot(yawError, powerMul);
-    return true;
-  }
-
-  private releaseShot(yawError = 0, powerMul = 1): void {
+  private releaseShot(): void {
     const sim = this.sim;
     const s = sim.bal.shot;
-    let power = Math.max(s.minPower, (this.charge ?? 0) * powerMul);
-    let yaw = this.aimYaw + yawError;
+    let power = Math.max(s.minPower, this.charge ?? 0);
+    let yaw = this.aimYaw;
     let sideAccel = 0;
     const boost = this.superShot;
     if (boost) {
@@ -493,8 +470,7 @@ export class PlayerSim {
     const pos = this.pos;
     if (
       hole.waterLevel !== null &&
-      pos.y < hole.waterLevel - sim.bal.respawn.playerWaterDepth &&
-      !sim.isWaterFrozenAt(pos.x, pos.z)
+      pos.y < hole.waterLevel - sim.bal.respawn.playerWaterDepth
     ) {
       sim.onHazard(this.id, 'water', 'player');
     } else if (pos.y < hole.killY) {
@@ -528,24 +504,6 @@ export class PlayerSim {
   /** Im Golfcart? */
   get riding(): boolean {
     return this.mode === 'driving' || this.mode === 'passenger';
-  }
-
-  /**
-   * Frostbeule: einfrieren. Käseglocke und Unverwundbarkeit schützen. Liefert true, wenn es gewirkt hat.
-   */
-  freeze(seconds: number): boolean {
-    if (!this.targetable || this.shieldLeft > 0 || this.invulnerableLeft > 0) return false;
-    if (this.riding) this.sim.carts.eject(this);
-    this.cancelCharge();
-    this.reveal();
-    this.mode = 'frozen';
-    this.frozenLeft = Math.max(this.frozenLeft, seconds);
-    this.stunLeft = 0;
-    this.launched = false;
-    this.diveLeft = 0;
-    this.vel.x = this.vel.z = 0;
-    this.sim.emit({ type: 'freeze', playerId: this.id, seconds });
-    return true;
   }
 
   /** Weggeschubst (XXL-Brezel): Rückstoss ohne Stun. */
@@ -617,7 +575,6 @@ export class PlayerSim {
     this.mode = 'stunned';
     this.stunLeft = Math.max(this.stunLeft, stun * (this.hitCount === 2 ? prot.secondHitStunMul : 1));
     this.espressoLeft = 0; // der Rausch ist vorbei
-    this.frozenLeft = 0;
     this.launched = false;
     this.diveLeft = 0;
     const length = Math.hypot(dirX, dirZ);
@@ -678,7 +635,6 @@ export class PlayerSim {
   beginRespawn(delay: number): void {
     if (this.riding) this.sim.carts.eject(this, false);
     this.cancelCharge();
-    this.frozenLeft = 0;
     this.stunLeft = 0;
     this.launched = false;
     this.mode = 'respawning';

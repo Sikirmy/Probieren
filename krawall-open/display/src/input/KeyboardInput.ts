@@ -55,7 +55,6 @@ export class KeyboardInput {
   private diveQueued = false;
   private mouseTurn = 0;
   private mouseShot = false;
-  private sneak = false;
   private meleeQueued = false;
   private useQueued = false;
   private dropQueued = false;
@@ -94,9 +93,6 @@ export class KeyboardInput {
       case 'ShiftRight':
         this.diveQueued = true;
         break;
-      case 'KeyC':
-        this.sneak = !this.sneak;
-        break;
       case 'KeyV':
         this.meleeQueued = true;
         break;
@@ -107,7 +103,7 @@ export class KeyboardInput {
         this.dropQueued = true;
         break;
       case 'KeyE':
-        // Kontext: ins Cart ein-/aussteigen, Mine entschärfen (schleichend).
+        // Kontext: ins Cart ein-/aussteigen.
         this.interactQueued = true;
         break;
       case 'Tab':
@@ -153,10 +149,6 @@ export class KeyboardInput {
     if (this.pointerLocked) this.mouseTurn -= e.movementX * MOUSE_SENSITIVITY;
   };
 
-  get sneaking(): boolean {
-    return this.sneak;
-  }
-
   /** Intent für einen Simulationsschritt der Länge dt. Flanken (Sprung, Hechtsprung) werden dabei verbraucht. */
   sample(dt: number, fineAim: boolean): PlayerIntent {
     const k = this.keys;
@@ -169,7 +161,6 @@ export class KeyboardInput {
       jump: this.jumpQueued,
       dive: this.diveQueued,
       shotHeld: k.has('KeyF') || this.mouseShot,
-      sneak: this.sneak,
       angleIndex: this.angleIndex,
       melee: this.meleeQueued,
       useItem: this.useQueued,

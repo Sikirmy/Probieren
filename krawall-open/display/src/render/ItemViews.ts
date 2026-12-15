@@ -1,5 +1,5 @@
 // Sichtbare Teile des Item-Systems: Koffer an den Spawnpunkten, fliegende Suchdackel, Schusslinien,
-// Golfcarts, Minen, Frostbeulen, Eisplatten, Luftschläge, Gewitterwolken und die Ziel-Vorschau,
+// Golfcarts, Luftschläge, Gewitterwolken und die Ziel-Vorschau,
 // solange jemand die Item-Karte hält. Platzhalter-Grafik aus Primitives.
 
 import * as THREE from 'three';
@@ -142,11 +142,8 @@ export class ItemViews {
   private alpha = 1;
   private readonly beams: Beam[] = [];
   private readonly carts: EntityMeshes<Cart>;
-  private readonly mines: EntityMeshes<ItemSystem['mines'][number]>;
-  private readonly frost: EntityMeshes<ItemSystem['frostBombs'][number]>;
   private readonly strikes: EntityMeshes<ItemSystem['strikes'][number]>;
   private readonly clouds: EntityMeshes<ItemSystem['clouds'][number]>;
-  private readonly ice: EntityMeshes<{ id: number; x: number; z: number; radius: number; left: number }>;
 
   constructor(private readonly items: ItemSystem) {
     const sim = items.sim;
@@ -161,23 +158,12 @@ export class ItemViews {
       if (dy > Math.PI) dy -= Math.PI * 2;
       if (dy < -Math.PI) dy += Math.PI * 2;
       mesh.rotation.y = cart.prevYaw + dy * a;
-      // Räder drehen, Lenkrad dreht mit, Eis wenn eingefroren, Blinken kurz vor dem Verschwinden.
+      // Räder drehen, Lenkrad dreht mit, Blinken kurz vor dem Verschwinden.
       const wheels = mesh.userData.wheels as THREE.Object3D[];
       for (const wheel of wheels) wheel.rotation.x += cart.speed * 0.016 * 2.5;
       (mesh.userData.wheel as THREE.Object3D).rotation.z = -cart.steer * 0.8;
-      (mesh.userData.ice as THREE.Object3D).visible = cart.frozenLeft > 0;
       const left = (ITEMS_BY_ID.get('caddykarre')?.params.lifetime ?? 45) - cart.age;
       mesh.visible = left > 3 || Math.floor(this.time * 8) % 2 === 0;
-    });
-    this.mines = new EntityMeshes(this.root, () => buildMine(), (mesh, mine) => {
-      mesh.position.set(mine.pos.x, mine.pos.y, mine.pos.z);
-      const light = mesh.userData.light as THREE.Mesh;
-      const armed = mine.armLeft <= 0;
-      (light.material as THREE.MeshBasicMaterial).color.setHex(armed ? (Math.floor(this.time * 3) % 2 === 0 ? 0xff2d3a : 0x5a1010) : 0x3cff6a);
-    });
-    this.frost = new EntityMeshes(this.root, () => buildFrostBomb(), (mesh, bomb) => {
-      mesh.position.set(bomb.pos.x, bomb.pos.y, bomb.pos.z);
-      mesh.rotation.set(this.time * 7, this.time * 5, 0);
     });
     this.strikes = new EntityMeshes(this.root, () => new THREE.Group(), (mesh, strike) => {
       // Warnung: der Kreis wird mit GroundPatch gezeichnet (siehe drawStrikes); hier nur ein Marker-Stab.
@@ -189,13 +175,6 @@ export class ItemViews {
       const flash = mesh.userData.flash as THREE.MeshBasicMaterial;
       flash.opacity = Math.max(0, flash.opacity - 0.06);
     });
-    this.ice = new EntityMeshes(this.root, (zone) => buildIce(zone.radius), (mesh, zone) => {
-      mesh.position.set(zone.x, (sim.hole.waterLevel ?? 0) + 0.09, zone.z);
-      // Taut: wird durchsichtiger und bekommt Risse (blinkt) in der letzten Sekunde.
-      const mat = (mesh as THREE.Mesh).material as THREE.MeshLambertMaterial;
-      mat.opacity = zone.left < 1.5 ? 0.35 + 0.3 * (zone.left / 1.5) : 0.8;
-    });
-
     const body = new THREE.MeshLambertMaterial({ color: 0xffc533 });
     const band = new THREE.MeshLambertMaterial({ color: 0x7a3df0 });
     const handle = new THREE.MeshLambertMaterial({ color: 0x40454f });
@@ -363,18 +342,9 @@ export class ItemViews {
         this.patch().set(ring(lx, lz, 1.6, 2.0), height, 0xffffff, 0.7);
         break;
       }
-      case 'throw': {
-        // Wurfbahn (gestrichelt) und der Kreis, in dem alles einfriert.
-        const lx = px + sin * preview.range;
-        const lz = pz + cos * preview.range;
-        for (let d = 1; d < preview.range - preview.radius; d += 2.2) this.patch().set(band(d, d + 1.1, 0.3), height, color, 0.5);
-        this.patch().set(ring(lx, lz, 0, preview.radius), height, color, 0.18 + 0.12 * pulse);
-        this.patch().set(ring(lx, lz, preview.radius - 0.35, preview.radius), height, 0xffffff, 0.75);
-        break;
-      }
       case 'place': {
-        // Wird direkt vor bzw. hinter dem Spieler abgelegt.
-        const back = preview.itemId === 'maulwurfshuegel' ? -0.6 : preview.range;
+        // Wird direkt vor dem Spieler abgestellt.
+        const back = preview.range;
         const cx = px + sin * back;
         const cz = pz + cos * back;
         this.patch().set(ring(cx, cz, 0.5, 0.8 + 0.2 * pulse), height, color, 0.7);
@@ -407,14 +377,8 @@ export class ItemViews {
     this.alpha = alpha;
     const sim = this.items.sim;
     this.carts.sync(sim.carts.carts);
-    this.mines.sync(this.items.mines);
-    this.frost.sync(this.items.frostBombs);
     this.strikes.sync(this.items.strikes);
     this.clouds.sync(this.items.clouds);
-    this.ice.sync(sim.ice);
-    for (const bomb of this.items.frostBombs) {
-      particles.burst(bomb.pos.x, bomb.pos.y, bomb.pos.z, { count: 1, colors: [0xffffff, 0xbfeaff], speed: 0.4, up: 0.2, life: 0.4, gravity: 1 });
-    }
     // Regen unter den Wolken.
     for (const cloud of this.items.clouds) {
       if (Math.random() < dt * 30) {
@@ -527,7 +491,7 @@ export class ItemViews {
     this.rockets.clear();
     this.tracers.length = 0;
     this.beams.length = 0;
-    for (const set of [this.carts, this.mines, this.frost, this.strikes, this.clouds, this.ice]) set.clear();
+    for (const set of [this.carts, this.strikes, this.clouds]) set.clear();
   }
 }
 
@@ -580,39 +544,7 @@ function buildCart(): THREE.Group {
   steering.position.set(0.42, 1.3, 0.62);
   steering.rotation.x = -0.9;
   group.add(steering);
-  // Eis, wenn eingefroren.
-  const ice = new THREE.Mesh(
-    new THREE.BoxGeometry(2.0, 1.6, 3.3),
-    new THREE.MeshLambertMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.5, depthWrite: false, emissive: 0x3f7fa0 }),
-  );
-  ice.position.y = 0.8;
-  ice.visible = false;
-  group.add(ice);
-  group.userData = { wheels, wheel: ring, ice };
-  return group;
-}
-
-/** Maulwurfshügel: Erdhaufen mit Lämpchen (grün = noch nicht scharf, rot blinkend = scharf). */
-function buildMine(): THREE.Group {
-  const group = new THREE.Group();
-  const mound = new THREE.Mesh(
-    new THREE.SphereGeometry(0.45, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: 0x6b4a2b }),
-  );
-  mound.scale.y = 0.55;
-  const light = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0x3cff6a }));
-  light.position.y = 0.26;
-  group.add(mound, light);
-  group.userData = { light };
-  return group;
-}
-
-/** Frostbeule: eisblaue Kugel mit Zacken. */
-function buildFrostBomb(): THREE.Group {
-  const group = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshLambertMaterial({ color: 0x9fe3ff, emissive: 0x2a6f9a }));
-  const spikes = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
-  group.add(core, spikes);
+  group.userData = { wheels, wheel: ring };
   return group;
 }
 
@@ -630,14 +562,4 @@ function buildCloud(): THREE.Group {
   group.add(glow);
   group.userData = { flash };
   return group;
-}
-
-/** Eisplatte auf dem Wasser. */
-function buildIce(radius: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, 0.18, 28),
-    new THREE.MeshLambertMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.8, emissive: 0x29506a }),
-  );
-  mesh.receiveShadow = true;
-  return mesh;
 }
