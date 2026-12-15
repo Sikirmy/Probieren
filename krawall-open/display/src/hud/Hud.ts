@@ -73,6 +73,7 @@ export interface TileItem {
 /** Womit die Kachel gesteuert wird – bestimmt Hinweise und die Verbindungsanzeige. */
 export type TileLink =
   | { kind: 'keyboard' }
+  | { kind: 'gamepad' }
   | { kind: 'bot' }
   | { kind: 'phone'; connected: boolean; rtt: number; /** Restsekunden, die der Platz noch reserviert ist. */ graceLeft: number };
 
@@ -233,6 +234,9 @@ export class TileHud {
     if (link.kind === 'keyboard') {
       chip = '⌨';
       this.shotHint = 'F halten = aufladen · loslassen = Schlag';
+    } else if (link.kind === 'gamepad') {
+      chip = '🎮';
+      this.shotHint = 'RT halten = aufladen · loslassen = Schlag';
     } else if (link.kind === 'bot') {
       chip = '🤖';
       this.shotHint = '';

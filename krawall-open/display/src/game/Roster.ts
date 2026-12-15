@@ -4,8 +4,8 @@
 import { CHARACTERS, DEFAULT_SETTINGS, GAME_MODES, HOLE_COUNTS, ITEMS_BY_ID, ITEM_RESPAWNS, MAX_PLAYERS, PLAYER_COLORS, TIME_SCALES, cleanCosmetics, isCourseChoice } from '@krawall/shared';
 import type { Cosmetics, LobbyState, MatchSettings, PlayerId, PlayerProfile } from '@krawall/shared';
 
-/** phone = Handy · keyboard = Tastatur am Display (Dev-Hilfe) · bot = vom Display gesteuerter Mitspieler. */
-export type SeatKind = 'phone' | 'keyboard' | 'bot';
+/** phone = Handy · keyboard = Tastatur am Display (Dev-Hilfe) · gamepad = Controller am Display · bot = vom Display gesteuerter Mitspieler. */
+export type SeatKind = 'phone' | 'keyboard' | 'gamepad' | 'bot';
 
 export interface Seat {
   id: PlayerId;

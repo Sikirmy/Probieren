@@ -68,7 +68,7 @@ export class LobbyScreen {
       const status = el('div', 'lc-status', root);
       this.cards.push({ root, crown, name, character, team, status, key: '' });
     }
-    el('div', 'lobby-keys', this.root, 'Am Bildschirm:  G = Bot dazu · ⌫ = Bot weg · T = Tastatur-Spieler · Enter = Start');
+    el('div', 'lobby-keys', this.root, 'Am Bildschirm:  G = Bot dazu · ⌫ = Bot weg · T = Tastatur-Spieler · Enter = Start · 🎮 Start = Gamepad mitspielen');
   }
 
   setVisible(visible: boolean): void {

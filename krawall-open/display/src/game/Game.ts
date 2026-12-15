@@ -53,6 +53,8 @@ import type { OverviewPlayer } from '../hud/OverviewHud';
 import type { LobbyCard } from '../hud/LobbyScreen';
 import { KeyboardInput } from '../input/KeyboardInput';
 import type { KeyCommand } from '../input/KeyboardInput';
+import { Gamepads } from '../input/GamepadInput';
+import type { PadCommand } from '../input/GamepadInput';
 import { renderMinimap } from '../net/minimap';
 import { RelayClient } from '../net/RelayClient';
 import { RemoteInput } from '../net/RemoteInput';
@@ -102,6 +104,8 @@ const RANKING_EVERY = SIM_TICK_RATE / 2;
 /** So lange jubelt ein eingelochter Spieler, bevor seine Kamera zum Zuschauen ans Loch wechselt. */
 const CELEBRATE_SECONDS = 2.5;
 const KEYBOARD_ID: PlayerId = 'tastatur';
+const padId = (index: number): PlayerId => `gamepad-${index}`;
+const padIndex = (id: PlayerId): number => Number(id.slice('gamepad-'.length));
 /** sessionStorage-Schlüssel für den VIP (überlebt das Neuladen des Displays). */
 const VIP_KEY = 'krawall.vip';
 const CONFETTI = [0xff4b4b, 0x3b8cff, 0xffd53b, 0xff8a1f, 0xa35bff, 0xff5fb7, 0x19d3c5, 0xffffff];
@@ -144,6 +148,7 @@ export class Game {
   private readonly stage: Stage;
   private readonly hud: Hud;
   private readonly input: KeyboardInput;
+  private readonly gamepads = new Gamepads(BALANCING.shot.angles.length, BALANCING.shot.defaultAngle);
   private readonly particles = new Particles();
   private readonly sound = new Sound();
   private readonly wireframe = new PhysicsWireframe();
@@ -204,6 +209,8 @@ export class Game {
     this.hud = new Hud(hudRoot);
     this.input = new KeyboardInput(canvas, BALANCING.shot.angles.length, BALANCING.shot.defaultAngle);
     this.input.onCommand = (command) => this.onCommand(command);
+    this.gamepads.onCommand = (index, command) => this.onPadCommand(index, command);
+    this.gamepads.onDisconnect = (index) => this.onPadDisconnect(index);
     this.stage.scene.add(this.particles.points, this.wireframe.lines, this.blobs.mesh);
     this.stage.shadows = this.roster.settings.shadows;
 
@@ -502,6 +509,7 @@ export class Game {
       let status = seat.ready ? '✔ Bereit' : 'wählt noch …';
       let state: LobbyCard['state'] = seat.ready ? 'ready' : 'waiting';
       if (seat.kind === 'keyboard') status = '⌨ Tastatur';
+      else if (seat.kind === 'gamepad') status = this.gamepads.pads.has(padIndex(seat.id)) ? '🎮 Start = los · ◀▶ Golfer' : '🎮 getrennt';
       else if (seat.kind === 'bot') status = '🤖 Bot';
       else if (!seat.connected) {
         status = `📵 getrennt · ${this.graceLeft(seat, now)} s`;
@@ -861,7 +869,10 @@ export class Game {
     // Simulation mit festem Zeitschritt; die Grafik interpoliert zwischen den letzten zwei Schritten.
     // Auch die Uhr des Matches läuft in diesen Schritten – Zeit und Spiel bleiben so immer beisammen.
     const t0 = performance.now();
+    this.gamepads.poll();
     if (this.phase === 'lobby') {
+      // In der Lobby gelten die Tasten der Lobby, nicht dem Golfer.
+      for (const pad of this.gamepads.pads.values()) pad.clearEdges();
       this.accumulator = 0;
     } else {
       this.accumulator += dt;
@@ -918,7 +929,9 @@ export class Game {
       const remote = this.remotes.get(seat.id);
       const bot = this.bots.get(seat.id);
       let intent: PlayerIntent;
+      const pad = seat.kind === 'gamepad' ? this.gamepads.pads.get(padIndex(seat.id)) : undefined;
       if (seat.kind === 'keyboard') intent = this.input.sample(TICK, view.player.inShotRange);
+      else if (pad) intent = pad.sample(TICK, view.player.inShotRange);
       else if (bot) intent = bot.step(TICK);
       else if (remote && seat.connected) intent = remote.input.sample();
       else intent = idleIntent(view.player.angleIndex);
@@ -1196,6 +1209,7 @@ export class Game {
 
   private tileLink(seat: Seat, now: number): TileLink {
     if (seat.kind === 'keyboard') return { kind: 'keyboard' };
+    if (seat.kind === 'gamepad') return { kind: 'gamepad' };
     if (seat.kind === 'bot') return { kind: 'bot' };
     return { kind: 'phone', connected: seat.connected, rtt: this.remotes.get(seat.id)?.rtt ?? 0, graceLeft: this.graceLeft(seat, now) };
   }
@@ -1543,6 +1557,63 @@ export class Game {
         break;
       case 'immune':
         break;
+    }
+  }
+
+  // ───────────────────────── Gamepads am Display ─────────────────────────
+
+  /**
+   * Gamepad-Tasten ausserhalb des Golfers: Start tritt bei bzw. bestätigt (Match starten, Ergebnis weiter),
+   * Back verlässt die Lobby, das Steuerkreuz wählt in der Lobby Golfer (◀▶) und Farbe (▲▼).
+   */
+  private onPadCommand(index: number, command: PadCommand): void {
+    const id = padId(index);
+    const seat = this.roster.get(id);
+    const match = this.match;
+    if (!seat) {
+      if (this.phase === 'lobby' && (command === 'start' || command === 'a')) this.joinGamepad(index);
+      return;
+    }
+    if (command === 'start') {
+      if (!match) {
+        if (this.roster.canStart) this.startMatch();
+      } else if (match.phase === 'holeResult') this.handleMatchEvents(match.skipResult());
+      else if (match.phase === 'matchResult') this.startMatch();
+      return;
+    }
+    if (this.phase !== 'lobby') return;
+    if (command === 'back') {
+      this.roster.remove(id, performance.now());
+      this.rosterChanged();
+    } else if (command === 'left' || command === 'right') {
+      const step = command === 'right' ? 1 : -1;
+      const character = CHARACTERS[(seat.character + step + CHARACTERS.length) % CHARACTERS.length].id;
+      if (this.roster.setProfile(id, { character }, true)) this.rosterChanged();
+    } else if (command === 'up' || command === 'down') {
+      // Nächste freie Farbe in diese Richtung.
+      const step = command === 'up' ? 1 : -1;
+      for (let k = 1; k < PLAYER_COLORS.length; k++) {
+        const color = (seat.color + step * k + PLAYER_COLORS.length * 2) % PLAYER_COLORS.length;
+        if (this.roster.setProfile(id, { color }, true)) break;
+      }
+      this.rosterChanged();
+    }
+  }
+
+  private joinGamepad(index: number): void {
+    if (!this.roster.hasFreeSeat) return;
+    const taken = new Set(this.roster.players.map((s) => s.character));
+    const character = CHARACTERS.findIndex((_, i) => !taken.has(i));
+    this.roster.add(padId(index), 'gamepad', 'player', { name: `Gamepad ${index + 1}`, color: index * 2, character: CHARACTERS[Math.max(0, character)].id }, performance.now());
+    this.sound.readyBlip();
+    this.rosterChanged();
+  }
+
+  /** Abgezogenes Gamepad: In der Lobby ist der Platz frei, im Match bleibt der Golfer stehen. */
+  private onPadDisconnect(index: number): void {
+    if (this.phase === 'lobby' && this.roster.get(padId(index))) {
+      this.roster.remove(padId(index), performance.now());
+      this.rosterChanged();
     }
   }
 
@@ -1903,7 +1974,7 @@ export class Game {
   private interactText(view: PlayerView): string {
     const kind = this.sim.interactKind(view.player);
     if (!kind) return '';
-    const key = view.seat.kind === 'keyboard' ? 'E' : '📱';
+    const key = view.seat.kind === 'keyboard' ? 'E' : view.seat.kind === 'gamepad' ? 'Y' : '📱';
     return `${key} · ${{ cartEnter: '🛺 Einsteigen', cartExit: '🛺 Aussteigen', defuse: '🔧 Mine entschärfen' }[kind]}`;
   }
 
