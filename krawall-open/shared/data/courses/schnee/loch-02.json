@@ -1,0 +1,56 @@
+{
+  "id": "schnee-02",
+  "name": "Gletscherspalte",
+  "biome": "schnee",
+  "par": 3,
+  "bounds": { "minX": -58, "maxX": 58, "minZ": -24, "maxZ": 136 },
+  "cell": 2,
+  "waterLevel": null,
+  "killY": -12,
+  "base": { "height": 1.8, "surface": "rough" },
+  "border": { "width": 14, "height": 10 },
+  "shore": { "surface": "sand", "height": 0.4 },
+  "terrain": [
+    { "op": "noise", "amp": 0.9, "scale": 18, "seed": 91 },
+    { "op": "noise", "amp": 0.25, "scale": 6, "seed": 92 },
+
+    { "op": "ellipse", "x": 0, "z": -4, "rx": 10, "rz": 7, "h": 3.2, "blend": 6, "surface": "fairway" },
+    { "op": "path", "pts": [[0, 2, 3.0], [8, 26, 2.2], [14, 40, 2.0]], "w": 15, "blend": 5, "surface": "fairway" },
+    { "op": "path", "pts": [[14, 52, 2.0], [0, 66, 2.0], [-12, 78, 2.0]], "w": 14, "blend": 5, "surface": "fairway" },
+    { "op": "path", "pts": [[-12, 92, 2.0], [-4, 102, 2.8]], "w": 13, "blend": 5, "surface": "fairway" },
+
+    { "op": "ellipse", "x": 0, "z": 110, "rx": 14, "rz": 10, "h": 3.0, "blend": 5, "slope": [0.012, 0.014], "surface": "green" },
+
+    { "op": "rect", "x": 0, "z": 46, "w": 220, "d": 6, "rot": -0.18, "h": -22, "blend": 1.5, "surface": "ice" },
+    { "op": "rect", "x": 0, "z": 85, "w": 220, "d": 6, "rot": 0.15, "h": -22, "blend": 1.5, "surface": "ice" },
+
+    { "op": "ellipse", "x": 16, "z": 102, "rx": 5, "rz": 3.5, "rot": 30, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -14, "z": 118, "rx": 5.5, "rz": 3.5, "rot": -15, "dh": -0.7, "blend": 3, "surface": "sand" }
+  ],
+  "props": [
+    { "type": "box", "x": 14, "z": 44.9, "y": 1.8, "size": [3.2, 0.4, 16], "rot": -0.18, "surface": "wood" },
+    { "type": "box", "x": -12, "z": 86.6, "y": 1.8, "size": [3.2, 0.4, 16], "rot": 0.15, "surface": "wood" },
+    { "type": "cylinder", "x": 30, "z": 70, "size": [2.0, 3.2], "surface": "rock" },
+    { "type": "cylinder", "x": -32, "z": 24, "size": [1.8, 2.8], "surface": "rock" }
+  ],
+  "scatter": [
+    { "kind": "tree", "count": 80, "seed": 93, "surfaces": ["rough"], "clearance": 5, "minSpacing": 5, "scale": [0.8, 1.5] },
+    { "kind": "rock", "count": 18, "seed": 94, "surfaces": ["rough", "sand"], "clearance": 3, "minSpacing": 9, "scale": [0.6, 1.4] }
+  ],
+  "tee": { "x": 0, "z": -4, "yaw": 0, "spacing": 2.1 },
+  "hole": { "x": 2, "z": 112 },
+  "checkpoints": [
+    { "x": 10, "z": 30 },
+    { "x": -6, "z": 70 }
+  ],
+  "itemSpawns": [
+    { "x": -6, "z": 16 },
+    { "x": 16, "z": 24 },
+    { "x": 8, "z": 60 },
+    { "x": -14, "z": 72 },
+    { "x": -12, "z": 98 },
+    { "x": 16, "z": 116 }
+  ],
+  "hazards": [],
+  "wind": { "min": 1, "max": 3 }
+}

@@ -1,0 +1,6 @@
+{
+  "id": "schnee",
+  "name": "Frostspitz",
+  "biome": "schnee",
+  "holes": ["schnee-01", "schnee-02", "schnee-03"]
+}
