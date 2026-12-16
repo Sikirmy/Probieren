@@ -920,7 +920,7 @@ export class Game {
 
     if (this.phase === 'lobby') this.updateLobby(dt);
     else this.updateViews(dt, this.accumulator / TICK);
-    this.course.update(dt);
+    this.course.update(dt, this.accumulator / TICK);
     this.stage.sky.update(dt);
     this.itemViews?.update(dt, this.particles, this.accumulator / TICK);
     if (this.phase !== 'lobby') this.itemViews?.updatePreviews(this.sim.players);

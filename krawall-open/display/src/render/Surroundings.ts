@@ -8,6 +8,8 @@ import { clamp, hash2, lerp, smoothstep, valueNoise2D } from '@krawall/shared';
 import type { Terrain } from '@krawall/shared';
 import type { BiomeTheme } from './biome';
 import { plantTrees, type TreeSpot } from './trees';
+import { buildIsland } from './islands';
+import { toy } from './toon';
 
 /** Wie weit die Landschaft über den Platz hinaus reicht (m). */
 const EXTENT = 420;
@@ -20,16 +22,10 @@ function outside(t: Terrain, x: number, z: number): number {
   return Math.hypot(dx, dz);
 }
 
-export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: BiomeTheme): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'surroundings';
-  const minX = t.minX - EXTENT;
-  const minZ = t.minZ - EXTENT;
-  const nx = Math.ceil((t.maxX - t.minX + EXTENT * 2) / CELL);
-  const nz = Math.ceil((t.maxZ - t.minZ + EXTENT * 2) / CELL);
+/** Höhe der Landschaft rund um den Platz (auf dem Platz: Rand des Geländes). */
+export function surroundingsHeight(t: Terrain, waterLevel: number | null, theme: BiomeTheme): (x: number, z: number) => number {
   const floor = (waterLevel ?? -Infinity) + 0.6;
-
-  const height = (x: number, z: number): number => {
+  return (x: number, z: number): number => {
     const d = outside(t, x, z);
     const edge = t.heightAt(clamp(x, t.minX, t.maxX), clamp(z, t.minZ, t.maxZ));
     const base = Math.max(edge, floor);
@@ -39,6 +35,23 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
     const far = smoothstep(120, EXTENT, d) * 38;
     return lerp(d < 0.01 ? edge : base, base + hills + far, rise);
   };
+}
+
+/** Freizuhaltende Kreise (Wahrzeichen) für den Wald rund um den Platz. */
+export interface KeepOut {
+  x: number;
+  z: number;
+  r: number;
+}
+
+export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: BiomeTheme, keepOut: readonly KeepOut[] = []): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'surroundings';
+  const minX = t.minX - EXTENT;
+  const minZ = t.minZ - EXTENT;
+  const nx = Math.ceil((t.maxX - t.minX + EXTENT * 2) / CELL);
+  const nz = Math.ceil((t.maxZ - t.minZ + EXTENT * 2) / CELL);
+  const height = surroundingsHeight(t, waterLevel, theme);
 
   // Gitter ohne die Zellen, die ganz auf dem Platz liegen (ein Rand bleibt, damit keine Lücke entsteht).
   const positions: number[] = [];
@@ -95,6 +108,7 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
     const z = minZ + hash2(k, 2, 77) * (nz * CELL);
     const d = outside(t, x, z);
     if (d < 14 || d > EXTENT - 40) continue;
+    if (keepOut.some((k) => (x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r)) continue;
     const density = smoothstep(14, 40, d) * (1 - smoothstep(200, EXTENT, d) * 0.7);
     if (valueNoise2D(x / 40, z / 40, 9) * 0.5 + 0.5 > density + 0.25) continue;
     spots.push({ x, y: height(x, z), z, s: 1.1 + hash2(k, 3, 77) * 0.9, r: hash2(k, 4, 77) * Math.PI * 2 });
@@ -129,6 +143,40 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
   );
   mountains.name = 'mountains';
   group.add(mountains);
+
+  // Schwebende Inseln am Himmel rund um den Platz, manche mit Wasserfall.
+  const fall = new THREE.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  const bushMat = toy(theme.trees.kinds[0] === 'cactus' ? 0x4caf50 : 0x4fb43c, { rim: 0.3 });
+  for (let i = 0, placed = 0; placed < 9 && i < 80; i++) {
+    const a = hash2(i, 1, 41) * Math.PI * 2;
+    const reach = Math.max(t.maxX - t.minX, t.maxZ - t.minZ) / 2;
+    const r = reach * 0.6 + 40 + hash2(i, 2, 41) * 140;
+    const x = cxm + Math.cos(a) * r;
+    const z = czm + Math.sin(a) * r;
+    if (outside(t, x, z) < 30) continue;
+    if (keepOut.some((k) => (x - k.x) ** 2 + (z - k.z) ** 2 < (k.r + 15) ** 2)) continue;
+    placed++;
+    const radius = 5 + hash2(i, 3, 41) * 9;
+    const island = buildIsland(radius, 2, theme, 'rough', i * 7 + 3);
+    const y = height(x, z) + 26 + hash2(i, 4, 41) * 40;
+    island.position.set(x, y, z);
+    island.rotation.y = hash2(i, 5, 41) * Math.PI * 2;
+    for (let b = 0; b < 3; b++) {
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(radius * (0.18 + hash2(i, b, 6) * 0.12), 14, 10), bushMat);
+      const ba = b * 2.1 + hash2(i, b, 7);
+      bush.position.set(Math.cos(ba) * radius * 0.5, 1, Math.sin(ba) * radius * 0.5);
+      island.add(bush);
+    }
+    if (i % 3 === 0) {
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(radius * 0.3, 40), fall);
+      sheet.position.set(radius * 0.92, -19, 0);
+      sheet.rotation.y = Math.PI / 2;
+      island.add(sheet);
+    }
+    island.traverse((o) => (o.castShadow = false));
+    island.name = 'sky-island';
+    group.add(island);
+  }
   return group;
 }
 

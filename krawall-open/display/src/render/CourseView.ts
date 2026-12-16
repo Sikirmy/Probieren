@@ -6,7 +6,9 @@ import { DEG2RAD, SURFACE_TYPES, hash2, teePosition, valueNoise2D } from '@krawa
 import type { HoleDef } from '@krawall/shared';
 import type { SimWorld } from '../sim/SimWorld';
 import { disposeObject } from './dispose';
-import { buildSurroundings } from './Surroundings';
+import { buildSurroundings, surroundingsHeight } from './Surroundings';
+import { buildIsland, buildMover } from './islands';
+import { buildLandmark, type Landmark } from './landmarks';
 import { buildWaterMaterial } from './water';
 import { buildVegetation } from './vegetation';
 import { plantTrees, windUniforms } from './trees';
@@ -20,6 +22,8 @@ export class CourseView {
   private readonly checkpointMarkers: { group: THREE.Group; material: THREE.MeshBasicMaterial; baseY: number }[] = [];
   private readonly flag: THREE.Mesh;
   private readonly pads = new Map<number, { squash: THREE.Group; scale: number; speed: number }>();
+  private readonly movers: THREE.Group[] = [];
+  private landmark: Landmark | null = null;
   private time = 0;
   private detail = true;
   readonly theme: BiomeTheme;
@@ -27,7 +31,22 @@ export class CourseView {
   constructor(private readonly sim: SimWorld) {
     this.theme = biomeTheme(sim.hole.biome);
     this.root.add(this.buildTerrain());
-    this.root.add(buildSurroundings(sim.terrain, sim.hole.waterLevel, this.theme));
+    const lm = sim.hole.landmark;
+    this.root.add(
+      buildSurroundings(sim.terrain, sim.hole.waterLevel, this.theme, lm ? [{ x: lm.x, z: lm.z, r: 38 * (lm.scale ?? 1) }] : []),
+    );
+    if (lm) {
+      // Wahrzeichen am Rand: steht auf der Landschaft, ein Sockel versinkt im Boden.
+      const ground = surroundingsHeight(sim.terrain, sim.hole.waterLevel, this.theme);
+      this.landmark = buildLandmark(lm.kind);
+      const root = this.landmark.root;
+      root.position.set(lm.x, ground(lm.x, lm.z) - 0.6, lm.z);
+      root.rotation.y = (lm.rot ?? 0) * DEG2RAD;
+      root.scale.setScalar(lm.scale ?? 1);
+      root.name = 'landmark';
+      this.root.add(root);
+    }
+    this.buildMovers();
     const tee = teePosition(sim.hole, sim.terrain, 3, 8);
     this.root.add(
       buildVegetation(
@@ -122,6 +141,13 @@ export class CourseView {
         group.add(this.buildPad(prop, index));
         continue;
       }
+      if (prop.type === 'island') {
+        const island = buildIsland(prop.size[0], prop.size[1], this.theme, prop.surface, index * 11 + 1);
+        island.position.set(prop.x, this.sim.propCenterY(prop), prop.z);
+        island.rotation.y = (prop.rot ?? 0) * DEG2RAD;
+        group.add(island);
+        continue;
+      }
       const mesh = buildProp(prop, index, this.theme);
       mesh.position.set(prop.x, this.sim.propCenterY(prop), prop.z);
       mesh.rotation.set((prop.pitch ?? 0) * DEG2RAD, (prop.rot ?? 0) * DEG2RAD, 0, 'YXZ');
@@ -188,6 +214,17 @@ export class CourseView {
     });
     this.pads.set(index, { squash, scale: 1, speed: 0 });
     return pad;
+  }
+
+  /** Bewegliche Plattformen: Grafik folgt der Simulation (siehe update). */
+  private buildMovers(): void {
+    for (const mover of this.sim.movers) {
+      const mesh = buildMover(mover.def, this.theme, mover.index * 5 + 2);
+      mesh.position.set(mover.pos.x, mover.pos.y, mover.pos.z);
+      mesh.name = 'mover';
+      this.root.add(mesh);
+      this.movers.push(mesh);
+    }
   }
 
   /** Sprungpilz federt (Spieler oder Ball hat ihn ausgelöst). */
@@ -373,8 +410,18 @@ export class CourseView {
     this.checkpointMarkers.forEach((m, i) => m.material.color.setHex(i === index ? CHECKPOINT_ACTIVE : CHECKPOINT_INACTIVE));
   }
 
-  update(dt: number): void {
+  /** `alpha` = Anteil des laufenden Simulationsschritts (zum Glätten der Plattformen). */
+  update(dt: number, alpha = 1): void {
     this.time += dt;
+    this.landmark?.update(dt, this.time);
+    for (let i = 0; i < this.movers.length; i++) {
+      const m = this.sim.movers[i];
+      this.movers[i].position.set(
+        m.prev.x + (m.pos.x - m.prev.x) * alpha,
+        m.prev.y + (m.pos.y - m.prev.y) * alpha,
+        m.prev.z + (m.pos.z - m.prev.z) * alpha,
+      );
+    }
     windUniforms.uTime.value = this.time;
     for (let i = 0; i < this.checkpointMarkers.length; i++) {
       const m = this.checkpointMarkers[i];

@@ -5,7 +5,7 @@
 import { DEG2RAD, clamp, lerp, mulberry32, smoothstep, valueNoise2D } from './math';
 import type { Vec3 } from './math';
 import { SURFACE_TYPES } from './models';
-import type { HoleDef, ScatterDef, SurfaceType, TerrainOp } from './models';
+import type { HoleDef, MoverDef, ScatterDef, SurfaceType, TerrainOp } from './models';
 
 const SURFACE_INDEX = new Map<SurfaceType, number>(SURFACE_TYPES.map((s, i) => [s, i]));
 
@@ -336,7 +336,11 @@ export function generateScatter(hole: HoleDef, terrain: Terrain): ScatterInstanc
     { x: hole.hole.x, z: hole.hole.z, r: 8 },
     ...hole.checkpoints.map((p) => ({ x: p.x, z: p.z, r: 5 })),
     ...hole.itemSpawns.map((p) => ({ x: p.x, z: p.z, r: 3 })),
-    ...hole.props.map((p) => ({ x: p.x, z: p.z, r: Math.max(p.size[0], p.size[p.size.length - 1]) / 2 + 2 })),
+    ...hole.props.map((p) => ({ x: p.x, z: p.z, r: p.type === 'island' ? p.size[0] + 3 : Math.max(p.size[0], p.size[p.size.length - 1]) / 2 + 2 })),
+    // Unter beweglichen Plattformen bleibt der Weg frei (Anfang, Mitte, Ende).
+    ...(hole.movers ?? []).flatMap((m) =>
+      [0, 0.5, 1].map((f) => ({ x: m.x + m.path[0] * f, z: m.z + m.path[2] * f, r: Math.max(m.size[0], m.size[2]) / 2 + 2 })),
+    ),
   ];
 
   for (const rule of hole.scatter) {
@@ -374,4 +378,19 @@ export function generateScatter(hole: HoleDef, terrain: Terrain): ScatterInstanc
     }
   }
   return out;
+}
+
+/**
+ * Stand einer beweglichen Plattform zur Zeit t: 0 = Start, 1 = anderes Ende. Weiche Pendelbewegung
+ * (Kosinus), damit sie an den Enden kurz verweilt – dort steigt man ein und aus.
+ */
+export function moverFraction(mover: MoverDef, t: number): number {
+  const cycle = t / mover.period + (mover.phase ?? 0);
+  return 0.5 - 0.5 * Math.cos(cycle * Math.PI * 2);
+}
+
+/** Mitte der Plattform zur Zeit t. */
+export function moverPosition(mover: MoverDef, t: number): Vec3 {
+  const f = moverFraction(mover, t);
+  return { x: mover.x + mover.path[0] * f, y: mover.y + mover.path[1] * f, z: mover.z + mover.path[2] * f };
 }

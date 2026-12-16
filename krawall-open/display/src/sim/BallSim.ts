@@ -9,6 +9,8 @@ import type { SimWorld } from './SimWorld';
 /** Ab diesem Tempo gilt ein ruhender Ball als angestossen. */
 const WAKE_SPEED = 0.6;
 
+const ZERO = { x: 0, y: 0, z: 0 } as const;
+
 export class BallSim {
   readonly radius: number;
   readonly pos: Vec3;
@@ -177,6 +179,16 @@ export class BallSim {
     if (this.phase === 'holed' || this.phase === 'respawning') return;
 
     if (this.phase === 'resting') {
+      // Auf einer beweglichen Plattform fährt der liegende Ball mit.
+      if (sim.movers.length > 0) {
+        const mover = sim.moverUnder(pos.x, pos.y - this.radius, pos.z);
+        if (mover) {
+          pos.x += mover.delta.x;
+          pos.y += mover.delta.y;
+          pos.z += mover.delta.z;
+          this.body.setTranslation(pos, false);
+        }
+      }
       if (this.body.isSleeping()) return;
       // Rapier weckt Körper auch nach blossem Umsetzen. Nur ein echter Stoss (anderer Ball, Cart)
       // bringt den Ball wieder ins Rollen; alles andere legen wir sofort wieder schlafen.
@@ -227,6 +239,12 @@ export class BallSim {
         changed = true;
         sim.emit({ type: 'bounce', playerId: this.ownerId, surface: hit.surface, speed: -vnBefore, pos: { ...pos } });
       } else {
+        // Rollen auf einer beweglichen Plattform: Reibung wirkt relativ zur Plattform.
+        const mover = sim.movers.length > 0 ? sim.moverUnder(pos.x, pos.y - this.radius, pos.z) : null;
+        const mv = mover ? mover.vel : ZERO;
+        v.x -= mv.x;
+        v.y -= mv.y;
+        v.z -= mv.z;
         const vn = v.x * n.x + v.y * n.y + v.z * n.z;
         if (vn < 0.5) {
           // Rollen: konstante + tempoabhängige Verzögerung entlang der Bodenfläche.
@@ -255,6 +273,10 @@ export class BallSim {
           if (s2 < b.restSpeed && slopeAccel < surf.rollDecel) this.restTimer += dt;
           else this.restTimer = 0;
         }
+        v.x += mv.x;
+        v.y += mv.y;
+        v.z += mv.z;
+        if (mover) changed = true;
       }
     } else {
       this.restTimer = 0;

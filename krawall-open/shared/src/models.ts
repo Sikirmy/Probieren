@@ -260,12 +260,13 @@ export type TerrainOp = TerrainEllipse | TerrainRect | TerrainPath | TerrainNois
 
 /** Festes Objekt mit Kollision (Brücke, Mauer, Fels, Rampe) oder ein Sprungpilz (`pad`). */
 export interface PropDef {
-  type: 'box' | 'cylinder' | 'pad';
+  /** island = schwebende Insel (Kollision wie cylinder: [radius, dicke], `y` = Mitte). */
+  type: 'box' | 'cylinder' | 'pad' | 'island';
   x: number;
   z: number;
   /** Absolute Höhe der Objektmitte. Fehlt sie, steht das Objekt auf dem Terrain. */
   y?: number;
-  /** box: Kantenlängen [x, y, z]; cylinder und pad: [radius, höhe]. */
+  /** box: Kantenlängen [x, y, z]; cylinder, pad und island: [radius, höhe]. */
   size: number[];
   /** Drehung um Y in Grad (pad: Richtung, in die er schleudert; 0 = +Z). */
   rot?: number;
@@ -288,6 +289,48 @@ export interface ScatterDef {
   clearance: number;
   minSpacing: number;
   scale: [number, number];
+}
+
+/** Bewegliche Plattform: pendelt weich zwischen Start und Start + `path` hin und her. */
+export interface MoverDef {
+  /** Mitte der Plattform am Start. */
+  x: number;
+  y: number;
+  z: number;
+  /** Kantenlängen [x, y, z]. */
+  size: [number, number, number];
+  /** Weg zum anderen Ende [dx, dy, dz]. */
+  path: [number, number, number];
+  /** Sekunden für einmal hin und zurück. */
+  period: number;
+  /** Startversatz im Takt (0–1). */
+  phase?: number;
+  /** Drehung um Y in Grad. */
+  rot?: number;
+  surface: SurfaceType;
+  /** Aussehen: Holzfloss, schwebende Grasinsel, Eisscholle oder Sandsteinplatte. */
+  look: 'floss' | 'insel' | 'scholle' | 'platte';
+}
+
+/** Grosses Wahrzeichen am Rand des Lochs – nur Grafik, keine Kollision. */
+export type LandmarkKind =
+  | 'windmuehle'
+  | 'pilzhaus'
+  | 'baumriese'
+  | 'riesenkaktus'
+  | 'felsbogen'
+  | 'sonnentempel'
+  | 'schneemann'
+  | 'eisschloss'
+  | 'seilbahn';
+
+export interface LandmarkDef {
+  kind: LandmarkKind;
+  x: number;
+  z: number;
+  /** Drehung um Y in Grad (0 = Vorderseite schaut nach -Z, zum Abschlag). */
+  rot?: number;
+  scale?: number;
 }
 
 export type HazardKind = 'abyss' | 'water' | 'traffic';
@@ -344,6 +387,10 @@ export interface HoleDef {
    */
   itemRows?: ItemRow[];
   hazards: HazardVolume[];
+  /** Bewegliche Plattformen (Flösse, schwebende Platten). */
+  movers?: MoverDef[];
+  /** Wahrzeichen des Lochs. */
+  landmark?: LandmarkDef;
   /** Windstärke 0–3; pro Loch wird ein Wert aus dem Bereich gewürfelt. */
   wind: { min: number; max: number };
 }

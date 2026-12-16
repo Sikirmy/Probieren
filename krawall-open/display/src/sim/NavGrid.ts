@@ -51,7 +51,7 @@ export class NavGrid {
       for (let i = 0; i < this.nx; i++) {
         const x = this.minX + (i + 0.5) * CELL;
         const z = this.minZ + (j + 0.5) * CELL;
-        const y = sim.groundY(x, z);
+        const y = sim.groundY(x, z, true);
         const index = j * this.nx + i;
         this.height[index] = y;
         this.walkable[index] = t.inBounds(x, z, 2) && (water === null || y > water + 0.3) && y > sim.hole.killY + 1 ? 1 : 0;

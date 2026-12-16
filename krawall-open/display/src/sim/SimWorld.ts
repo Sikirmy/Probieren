@@ -1,8 +1,8 @@
 // Die Simulation eines Lochs: Physikwelt, Terrain, Objekte, Spieler und Bälle.
 // Host-autoritativ und ohne Grafik – läuft im Browser genauso wie im Node-Test.
 
-import { DEG2RAD, angleDiff as angleOf, buildTerrain, generateScatter, mulberry32, teePosition } from '@krawall/shared';
-import type { Balancing, HoleDef, InteractKind, PlayerId, ScatterInstance, SurfaceType, Terrain, Vec3, WindState } from '@krawall/shared';
+import { DEG2RAD, angleDiff as angleOf, buildTerrain, generateScatter, moverPosition, mulberry32, teePosition } from '@krawall/shared';
+import type { Balancing, HoleDef, InteractKind, MoverDef, PlayerId, ScatterInstance, SurfaceType, Terrain, Vec3, WindState } from '@krawall/shared';
 import { BallSim } from './BallSim';
 import { CartSystem } from './CartSystem';
 import { ItemSystem } from './ItemSystem';
@@ -29,6 +29,22 @@ export function koLevel(value: number | undefined): KoLevel {
 /** Abstand Spieler -> Ball beim Abschlag und nach einem Reset. */
 const BALL_AHEAD = 1.3;
 
+/** Bewegliche Plattform zur Laufzeit. `prev` = Lage vor diesem Schritt (dort steht der Kollider noch). */
+export interface MoverInstance {
+  index: number;
+  def: MoverDef;
+  body: RAPIER.RigidBody;
+  prev: Vec3;
+  pos: Vec3;
+  /** Weg in diesem Schritt (m) und Tempo (m/s). */
+  delta: Vec3;
+  vel: Vec3;
+  /** Halbe Kantenlängen und Drehung. */
+  half: Vec3;
+  cos: number;
+  sin: number;
+}
+
 export interface PadInstance {
   /** Index in hole.props (für die Grafik). */
   index: number;
@@ -52,6 +68,14 @@ export class SimWorld {
   readonly checkpoints: Vec3[];
   /** Sprungpilze des Lochs: Oberkante, Radius und Abwurf (Richtung schon als Vektor). */
   readonly pads: PadInstance[] = [];
+  /** Bewegliche Plattformen (Flösse, schwebende Platten). */
+  readonly movers: MoverInstance[] = [];
+  /** Kollider, die Bots und Rettungs-Checks nicht als festen Boden zählen (Plattformen, Inseln). */
+  private readonly floatingColliders = new Set<number>();
+  /** Plattform-Kollider: für den Charakter-Controller unsichtbar – das Tragen übernimmt moverSupport(). */
+  private readonly moverColliders = new Set<number>();
+  /** Filter für den Charakter-Controller: alles ausser Plattformen. */
+  readonly kccFilter = (collider: RAPIER.Collider): boolean => !this.moverColliders.has(collider.handle);
   readonly players: PlayerSim[] = [];
   readonly balls: BallSim[] = [];
   /** Ereignisse seit dem letzten Leeren; der Aufrufer holt sie mit drainEvents(). */
@@ -132,7 +156,41 @@ export class SimWorld {
         .setRotation({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx })
         .setRestitution(bal.ball.wallRestitution)
         .setCollisionGroups(STATIC_GROUPS);
-      this.surfaceByCollider.set(this.world.createCollider(desc).handle, prop.surface);
+      const collider = this.world.createCollider(desc);
+      this.surfaceByCollider.set(collider.handle, prop.surface);
+      if (prop.type === 'island') this.floatingColliders.add(collider.handle);
+    }
+
+    // Bewegliche Plattformen: kinematische Körper, die jeden Schritt auf ihre Bahn gesetzt werden.
+    for (const [index, def] of (hole.movers ?? []).entries()) {
+      const start = moverPosition(def, 0);
+      const yaw = (def.rot ?? 0) * DEG2RAD;
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased()
+          .setTranslation(start.x, start.y, start.z)
+          .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }),
+      );
+      const collider = this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(def.size[0] / 2, def.size[1] / 2, def.size[2] / 2)
+          .setRestitution(bal.ball.wallRestitution)
+          .setCollisionGroups(STATIC_GROUPS),
+        body,
+      );
+      this.surfaceByCollider.set(collider.handle, def.surface);
+      this.floatingColliders.add(collider.handle);
+      this.moverColliders.add(collider.handle);
+      this.movers.push({
+        index,
+        def,
+        body,
+        prev: { ...start },
+        pos: { ...start },
+        delta: { x: 0, y: 0, z: 0 },
+        vel: { x: 0, y: 0, z: 0 },
+        half: { x: def.size[0] / 2, y: def.size[1] / 2, z: def.size[2] / 2 },
+        cos: Math.cos(yaw),
+        sin: Math.sin(yaw),
+      });
     }
 
     this.scatter = generateScatter(hole, this.terrain);
@@ -161,6 +219,61 @@ export class SimWorld {
     this.checkpoints = hole.checkpoints.map((c) => ({ x: c.x, y: this.groundY(c.x, c.z), z: c.z }));
     this.items = new ItemSystem(this);
     this.carts = new CartSystem(this);
+  }
+
+  /** Plattformen auf ihre Bahn setzen; Spieler und ruhende Bälle darauf fahren mit (über `delta`). */
+  private moveMovers(dt: number): void {
+    for (const m of this.movers) {
+      m.prev.x = m.pos.x;
+      m.prev.y = m.pos.y;
+      m.prev.z = m.pos.z;
+      const next = moverPosition(m.def, this.time);
+      m.pos.x = next.x;
+      m.pos.y = next.y;
+      m.pos.z = next.z;
+      m.delta.x = next.x - m.prev.x;
+      m.delta.y = next.y - m.prev.y;
+      m.delta.z = next.z - m.prev.z;
+      m.vel.x = m.delta.x / dt;
+      m.vel.y = m.delta.y / dt;
+      m.vel.z = m.delta.z / dt;
+      m.body.setNextKinematicTranslation(next);
+    }
+  }
+
+  /**
+   * Plattform, auf der dieser Punkt (Füsse bzw. Ballunterkante) gerade steht – gemessen an ihrer Lage vor dem
+   * laufenden Schritt, also dort, wo ihr Kollider noch ist. Sonst null.
+   */
+  moverUnder(x: number, y: number, z: number): MoverInstance | null {
+    for (const m of this.movers) {
+      const top = m.prev.y + m.half.y;
+      if (y < top - 0.35 || y > top + 0.45) continue;
+      const dx = x - m.prev.x;
+      const dz = z - m.prev.z;
+      // In die Plattform drehen (Yaw um Y: lokales x = cos·dx − sin·dz).
+      const lx = m.cos * dx - m.sin * dz;
+      const lz = m.sin * dx + m.cos * dz;
+      if (Math.abs(lx) <= m.half.x + 0.2 && Math.abs(lz) <= m.half.z + 0.2) return m;
+    }
+    return null;
+  }
+
+  /**
+   * Plattform, die Füsse auffängt, die sich in diesem Schritt von yStart nach yEnd bewegt haben (auch schnelles
+   * Fallen rutscht nicht durch die Platte). Gemessen an der Lage vor dem Schritt. Sonst null.
+   */
+  moverSupport(x: number, yStart: number, yEnd: number, z: number): MoverInstance | null {
+    for (const m of this.movers) {
+      const top = m.prev.y + m.half.y;
+      if (yStart < top - 0.35 || yEnd > top + 0.45) continue;
+      const dx = x - m.prev.x;
+      const dz = z - m.prev.z;
+      const lx = m.cos * dx - m.sin * dz;
+      const lz = m.sin * dx + m.cos * dz;
+      if (Math.abs(lx) <= m.half.x + 0.2 && Math.abs(lz) <= m.half.z + 0.2) return m;
+    }
+    return null;
   }
 
   /** Sprungpilz unter diesem Punkt (Füsse bzw. Ballunterkante), sonst null. */
@@ -213,6 +326,7 @@ export class SimWorld {
   /** Ein fester Simulationsschritt. */
   step(dt: number, intents: ReadonlyMap<PlayerId, PlayerIntent>): void {
     this.time += dt;
+    this.moveMovers(dt);
     this.carts.step(dt, intents);
     for (const player of this.players) player.step(dt, intents.get(player.id) ?? this.idle);
     for (const ball of this.balls) ball.preStep(dt);
@@ -368,12 +482,21 @@ export class SimWorld {
   }
 
   /** Strahl senkrecht nach unten gegen festen Boden (Terrain, Brücken, Felsen). */
-  probeGround(x: number, y: number, z: number, maxDist: number): GroundHit | null {
+  probeGround(x: number, y: number, z: number, maxDist: number, solidOnly = false): GroundHit | null {
     const ray = this.ray;
     ray.origin.x = x;
     ray.origin.y = y;
     ray.origin.z = z;
-    const hit = this.world.castRayAndGetNormal(ray, maxDist, true, undefined, GROUND_QUERY);
+    const hit = this.world.castRayAndGetNormal(
+      ray,
+      maxDist,
+      true,
+      undefined,
+      GROUND_QUERY,
+      undefined,
+      undefined,
+      solidOnly && this.floatingColliders.size > 0 ? (c) => !this.floatingColliders.has(c.handle) : undefined,
+    );
     if (!hit) return null;
     const handle = hit.collider.handle;
     const surface =
@@ -381,17 +504,20 @@ export class SimWorld {
     return { dist: hit.timeOfImpact, normal: hit.normal, surface };
   }
 
-  /** Höhe des obersten festen Bodens an (x, z) – berücksichtigt auch Brücken. */
-  groundY(x: number, z: number): number {
+  /**
+   * Höhe des obersten festen Bodens an (x, z) – berücksichtigt auch Brücken. `solidOnly`: schwebende Inseln
+   * und bewegliche Plattformen zählen nicht (für Bots und Rettungs-Checks).
+   */
+  groundY(x: number, z: number, solidOnly = false): number {
     const top = this.terrain.maxHeight + 30;
-    const hit = this.probeGround(x, top, z, top - this.hole.killY);
+    const hit = this.probeGround(x, top, z, top - this.hole.killY, solidOnly);
     return hit ? top - hit.dist : this.terrain.heightAt(x, z);
   }
 
   /** Kann ein Spieler von Höhe `fromY` gefahrlos nach (x, z) treten? (kein Wasser, keine Kante, im Feld) */
   isSafeGround(x: number, z: number, fromY: number): boolean {
     if (!this.terrain.inBounds(x, z, 1)) return false;
-    const y = this.groundY(x, z);
+    const y = this.groundY(x, z, true);
     if (Math.abs(y - fromY) > 0.8) return false;
     return this.hole.waterLevel === null || y > this.hole.waterLevel + 0.05;
   }

@@ -348,7 +348,9 @@ export class PlayerSim {
       { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt },
       undefined,
       PLAYER_GROUPS,
+      sim.kccFilter,
     );
+    const yStart = pos.y;
     const move = kcc.computedMovement();
     pos.x += move.x;
     pos.y += move.y;
@@ -360,6 +362,7 @@ export class PlayerSim {
       this.vel.y = 0;
       this.launched = false;
     }
+    if (!jumping) this.rideMover(sim, yStart);
     // Sprungpilz: schleudert hoch und in seine Richtung.
     this.padCooldown -= dt;
     if (this.grounded && this.mode === 'normal' && this.padCooldown <= 0) {
@@ -682,7 +685,14 @@ export class PlayerSim {
     const rising = this.vel.y > 0;
     if (rising) kcc.disableSnapToGround();
     else kcc.enableSnapToGround(0.3);
-    kcc.computeColliderMovement(this.collider, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, PLAYER_GROUPS);
+    kcc.computeColliderMovement(
+      this.collider,
+      { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt },
+      undefined,
+      PLAYER_GROUPS,
+      sim.kccFilter,
+    );
+    const yStart = this.pos.y;
     const move = kcc.computedMovement();
     // An Wänden, Bäumen und Felsen abprallen.
     if (this.koPhase === 'fly') {
@@ -708,6 +718,7 @@ export class PlayerSim {
     this.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + this.halfHeight + SKIN, z: pos.z });
     const fell = this.vel.y;
     this.grounded = kcc.computedGrounded() && !rising;
+    if (!rising) this.rideMover(sim, yStart);
     if (!this.grounded && rising && move.y < this.vel.y * dt * 0.5) this.vel.y = 0; // Kopf angestossen
 
     if (this.koPhase === 'fly' && this.grounded) {
@@ -846,4 +857,22 @@ export class PlayerSim {
     this.body.setTranslation({ x, y: y + this.halfHeight + SKIN, z }, true);
     this.body.setNextKinematicTranslation({ x, y: y + this.halfHeight + SKIN, z });
   }
+
+  /**
+   * Bewegliche Plattformen sind für den Charakter-Controller unsichtbar; hier wird man aufgefangen, auf die
+   * Oberkante gesetzt und mitgenommen. yStart: Fusshöhe vor der Bewegung dieses Schritts.
+   */
+  private rideMover(sim: SimWorld, yStart: number): void {
+    if (sim.movers.length === 0) return;
+    const mover = sim.moverSupport(this.pos.x, yStart, this.pos.y, this.pos.z);
+    if (!mover) return;
+    this.grounded = true;
+    this.launched = false;
+    if (this.vel.y < 0) this.vel.y = 0;
+    this.pos.x += mover.delta.x;
+    this.pos.y = mover.pos.y + mover.half.y;
+    this.pos.z += mover.delta.z;
+    this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + this.halfHeight + SKIN, z: this.pos.z });
+  }
+
 }

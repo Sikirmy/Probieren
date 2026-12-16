@@ -7,7 +7,7 @@
   "cell": 2,
   "waterLevel": null,
   "killY": -12,
-  "base": { "height": 2.0, "surface": "rough" },
+  "base": { "height": 2, "surface": "rough" },
   "border": { "width": 14, "height": 10 },
   "shore": { "surface": "sand", "height": 0.4 },
   "terrain": [
@@ -31,31 +31,21 @@
       "rx": 21.4,
       "rz": 14.2,
       "rot": -25,
-      "dh": 5.0,
+      "dh": 5,
       "blend": 14,
       "surface": "sand"
     },
-    {
-      "op": "ellipse",
-      "x": -30,
-      "z": 266.0,
-      "rx": 18.5,
-      "rz": 12.2,
-      "rot": 40,
-      "dh": 4.0,
-      "blend": 12,
-      "surface": "sand"
-    },
-    { "op": "ellipse", "x": 14, "z": 131.0, "rx": 9, "rz": 6, "rot": -20, "dh": 2.0, "blend": 8, "surface": "sand" },
+    { "op": "ellipse", "x": -30, "z": 266, "rx": 18.5, "rz": 12.2, "rot": 40, "dh": 4, "blend": 12, "surface": "sand" },
+    { "op": "ellipse", "x": 14, "z": 131, "rx": 9, "rz": 6, "rot": -20, "dh": 2, "blend": 8, "surface": "sand" },
     { "op": "ellipse", "x": 0, "z": -4, "rx": 10, "rz": 7, "h": 3.4, "blend": 6, "surface": "fairway" },
     {
       "op": "path",
       "pts": [
         [0, 4.1, 3.2],
-        [-16, 50.0, 2.6],
+        [-16, 50, 2.6],
         [-10, 101.3, 2.4],
         [18, 152.6, 2.8],
-        [22, 203.9, 3.0],
+        [22, 203.9, 3],
         [0, 252.5, 3.2],
         [-6, 290.3, 3.6]
       ],
@@ -69,7 +59,7 @@
       "op": "ellipse",
       "x": -4,
       "z": 303.8,
-      "rx": 15.0,
+      "rx": 15,
       "rz": 11,
       "h": 3.8,
       "blend": 5,
@@ -84,7 +74,7 @@
   "props": [
     { "type": "cylinder", "x": 36, "z": 141.8, "size": [2.6, 4.2], "surface": "rock" },
     { "type": "cylinder", "x": -36, "z": 163.4, "size": [2.2, 3.4], "surface": "rock" },
-    { "type": "cylinder", "x": 30, "z": 266.0, "size": [2.0, 3.2], "surface": "rock" },
+    { "type": "cylinder", "x": 30, "z": 266, "size": [2, 3.2], "surface": "rock" },
     { "type": "pad", "x": 41, "z": 196, "size": [1.6, 0.5], "rot": -20, "surface": "wood", "color": "#ff4f7b" },
     { "type": "pad", "x": -35, "z": 98, "size": [1.6, 0.5], "rot": 20, "surface": "wood", "color": "#ff4f7b" },
     { "type": "cylinder", "x": -4, "z": 44, "size": [1.6, 2.6], "surface": "rock" },
@@ -92,7 +82,32 @@
     { "type": "cylinder", "x": 16, "z": 206, "size": [1.5, 2.4], "surface": "rock" },
     { "type": "cylinder", "x": 2, "z": 262, "size": [1.5, 2.4], "surface": "rock" },
     { "type": "box", "x": 12, "z": 188, "size": [6, 1.1, 0.8], "rot": 10, "surface": "rock" },
-    { "type": "box", "x": -12, "z": 106, "size": [6, 1.1, 0.8], "rot": -10, "surface": "rock" }
+    { "type": "box", "x": -12, "z": 106, "size": [6, 1.1, 0.8], "rot": -10, "surface": "rock" },
+    { "type": "island", "x": 33, "z": 206, "y": 8, "size": [6, 2], "surface": "fairway" },
+    {
+      "type": "pad",
+      "x": 13,
+      "z": 192,
+      "size": [1.5, 0.5],
+      "rot": 54,
+      "surface": "wood",
+      "color": "#ff4f7b",
+      "launch": [23, 20]
+    },
+    { "type": "cylinder", "x": 13.8, "z": 188.7, "size": [1.5, 2.25], "surface": "rock" },
+    { "type": "cylinder", "x": 10.1, "z": 193.8, "size": [1.3, 1.9500000000000002], "surface": "rock" },
+    { "type": "cylinder", "x": 10.2, "z": 190, "size": [1.6, 2.4000000000000004], "surface": "rock" },
+    {
+      "type": "pad",
+      "x": 31,
+      "z": 210.5,
+      "size": [1.5, 0.5],
+      "rot": -32,
+      "surface": "wood",
+      "color": "#ff4f7b",
+      "y": 8.85,
+      "launch": [30.1, 14]
+    }
   ],
   "scatter": [
     {
@@ -127,7 +142,8 @@
     { "x": -6, "z": 271 },
     { "x": 10, "z": 290 },
     { "x": 42, "z": 186 },
-    { "x": -36, "z": 92 }
+    { "x": -36, "z": 92 },
+    { "x": 32, "z": 205 }
   ],
   "hazards": [],
   "wind": { "min": 2, "max": 4 },
@@ -137,5 +153,18 @@
     { "x": 20, "z": 160, "count": 4 },
     { "x": 8, "z": 238, "count": 4 },
     { "x": -6, "z": 280, "count": 3 }
+  ],
+  "landmark": { "kind": "sonnentempel", "x": 36, "z": 372, "rot": -10 },
+  "movers": [
+    {
+      "x": -46,
+      "y": 3.5,
+      "z": 258,
+      "size": [5, 1.2, 5],
+      "path": [30, -0.4, 0],
+      "period": 16,
+      "surface": "rock",
+      "look": "platte"
+    }
   ]
 }

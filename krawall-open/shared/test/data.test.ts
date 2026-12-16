@@ -51,7 +51,19 @@ describe('Items', () => {
 describe.each([...HOLES.values()])('Loch $id', (hole) => {
   const terrain = buildTerrain(hole);
   const water = hole.waterLevel ?? -Infinity;
-  const dry = (p: { x: number; z: number }) => terrain.heightAt(p.x, p.z) > water + 0.2;
+  // Trocken = Gelände über Wasser, oder getragen von einer schwebenden Insel bzw. einem Steg.
+  const carried = (p: { x: number; z: number }) =>
+    hole.props.some((prop) => {
+      if (prop.type === 'island') return Math.hypot(p.x - prop.x, p.z - prop.z) <= prop.size[0] - 0.5;
+      if (prop.type !== 'box' || prop.surface !== 'wood' || prop.y === undefined) return false;
+      const yaw = ((prop.rot ?? 0) * Math.PI) / 180;
+      const dx = p.x - prop.x;
+      const dz = p.z - prop.z;
+      const lx = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
+      const lz = Math.sin(yaw) * dx + Math.cos(yaw) * dz;
+      return Math.abs(lx) <= prop.size[0] / 2 && Math.abs(lz) <= prop.size[2] / 2;
+    });
+  const dry = (p: { x: number; z: number }) => terrain.heightAt(p.x, p.z) > water + 0.2 || carried(p);
 
   it('gehört zu einem Kurs', () => {
     expect([...COURSES.values()].some((c) => c.holes.includes(hole.id))).toBe(true);
@@ -83,6 +95,33 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     }
   });
 
+  it('hat eine Landmarke ausserhalb der Spielfläche', () => {
+    expect(hole.landmark, hole.id).toBeDefined();
+    const mark = hole.landmark!;
+    // Die Landmarke ist Kulisse: weit weg von Abschlag und Loch, aber im Blick.
+    expect(Math.hypot(mark.x - hole.hole.x, mark.z - hole.hole.z)).toBeGreaterThan(20);
+    expect(Math.hypot(mark.x - hole.tee.x, mark.z - hole.tee.z)).toBeGreaterThan(100);
+  });
+
+  it('hat schwebende Inseln über dem Gelände und Plattformen mit gültiger Bahn', () => {
+    for (const island of hole.props.filter((p) => p.type === 'island')) {
+      expect(island.y, JSON.stringify(island)).toBeDefined();
+      const bottom = island.y! - island.size[1] / 2;
+      expect(bottom, JSON.stringify(island)).toBeGreaterThan(terrain.heightAt(island.x, island.z));
+      expect(terrain.inBounds(island.x, island.z, 10)).toBe(true);
+    }
+    for (const mover of hole.movers ?? []) {
+      expect(mover.period).toBeGreaterThan(2);
+      expect(mover.size.every((v) => v > 0)).toBe(true);
+      expect(['floss', 'insel', 'scholle', 'platte']).toContain(mover.look);
+      for (const f of [0, 0.5, 1]) {
+        const x = mover.x + mover.path[0] * f;
+        const z = mover.z + mover.path[2] * f;
+        expect(terrain.inBounds(x, z, 5), `${hole.id} ${f}`).toBe(true);
+      }
+    }
+  });
+
   it('hat das Loch auf dem Grün und trocken', () => {
     expect(terrain.surfaceAt(hole.hole.x, hole.hole.z)).toBe('green');
     expect(dry(hole.hole)).toBe(true);
@@ -101,7 +140,7 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     for (const p of [...hole.checkpoints, ...itemBoxPositions(hole)]) {
       expect(terrain.inBounds(p.x, p.z, 10), JSON.stringify(p)).toBe(true);
       expect(dry(p), JSON.stringify(p)).toBe(true);
-      expect(terrain.surfaceAt(p.x, p.z), JSON.stringify(p)).not.toBe('water');
+      if (!carried(p)) expect(terrain.surfaceAt(p.x, p.z), JSON.stringify(p)).not.toBe('water');
     }
   });
 
