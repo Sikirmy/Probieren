@@ -149,6 +149,13 @@ export interface Balancing {
     tierWeights: Record<ItemTier, number>;
     /** Zuschlag auf die Gewichte für den Letzten (linear nach Distanz zum Loch). */
     rubberBand: { rareBonus: number; epicBonus: number };
+    /** Kürzer gehalten als das (s) = Antippen: sofort einsetzen, mit Zielhilfe auf den nächsten Gegner vor einem. */
+    tapHoldTime: number;
+    /** Zielhilfe beim Antippen: Gegner höchstens so weit (Grad) neben der Blickrichtung. */
+    tapAssistDeg: number;
+    /** Entfernung von Zielkreis und Sprungbogen beim Zielen: Startwert (0..1) und Änderung pro rad Ziehen. */
+    aimDistDefault: number;
+    aimDistRate: number;
   };
   wind: { accelPerStrength: number };
   match: {

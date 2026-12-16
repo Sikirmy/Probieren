@@ -59,7 +59,11 @@ export class BotBrain {
   /** Bedenkzeit bis zum nächsten Item-Einsatz. */
   private itemWait = 2;
   /** Item, für das der Bot erst zielen muss: Slot, Richtung und wie genau es sein muss. */
-  private itemAim: { slot: number; yaw: number; tolerance: number } | null = null;
+  /**
+   * Item, das erst gezielt wird: zur Richtung drehen, dann antippen. Mit `scope` (Adlerauge) wird gehalten:
+   * Fadenkreuz aufs Ziel führen, laden lassen, loslassen – oder nach `left` s aufgeben.
+   */
+  private itemAim: { slot: number; yaw: number; tolerance: number; scope?: { targetId: string; left: number } } | null = null;
   /** Gegner, der gerade in Schlägerreichweite steht, und ob der Bot ihn angreift (einmal pro Begegnung gewürfelt). */
   private nearId: string | null = null;
   private willSwing = false;
@@ -101,7 +105,8 @@ export class BotBrain {
       this.plan = null;
       this.walkTo(ball.pos, intent, dt);
       // Unterwegs ist die Zielrichtung frei: für Items, die gezielt werden müssen.
-      if (this.itemAim) {
+      if (this.itemAim?.scope) this.aimScope(dt, intent);
+      else if (this.itemAim) {
         const aim = this.itemAim;
         const off = angleDiff(player.aimYaw, aim.yaw);
         intent.aimDelta = clamp(off, -TURN_RATE * dt, TURN_RATE * dt);
@@ -140,6 +145,38 @@ export class BotBrain {
   }
 
   // ───────────────────────── Items und Nahkampf ─────────────────────────
+
+  /** Zielfernrohr halten, das Fadenkreuz aufs Ziel führen und nach dem Laden abdrücken. */
+  private aimScope(dt: number, intent: PlayerIntent): void {
+    const { sim, player } = this;
+    const aim = this.itemAim;
+    const scope = aim?.scope;
+    if (!aim || !scope) return;
+    const target = sim.getPlayer(scope.targetId);
+    scope.left -= dt;
+    if (!target || !sim.items.canTarget(target, player.id) || scope.left <= 0) {
+      // Aufgeben: loslassen ohne Schuss (zu früh losgelassen kostet nichts).
+      this.itemAim = null;
+      return;
+    }
+    intent.itemSlot = aim.slot;
+    intent.aimItem = true;
+    const ray = sim.items.scopeRay(player);
+    const dx = target.pos.x - ray.from.x;
+    const dz = target.pos.z - ray.from.z;
+    const yaw = Math.atan2(dx, dz);
+    const pitch = Math.atan2(target.pos.y + 1.1 - ray.from.y, Math.hypot(dx, dz));
+    const yawOff = angleDiff(player.aimYaw, yaw);
+    // Im Zielfernrohr dreht alles feiner – also kräftiger nachführen.
+    intent.aimDelta = clamp(yawOff * 6 * dt, -TURN_RATE * dt, TURN_RATE * dt) / Math.max(0.1, sim.items.scopeSensitivity(player));
+    intent.aimPitch = clamp((pitch - player.aimPitch) * 6 * dt, -1 * dt, 1 * dt) / Math.max(0.1, sim.items.scopeSensitivity(player));
+    const charge = ITEMS_BY_ID.get('adlerauge')?.params.charge ?? 0.8;
+    if (player.scoped && player.itemAimTime >= charge + 0.1 && ray.target === target) {
+      intent.aimItem = false;
+      intent.useItem = true;
+      this.itemAim = null;
+    }
+  }
 
   /**
    * Bots sind keine Schläger, aber auch keine Opfer: Kommt ihnen jemand in die Quere, schlagen sie manchmal zu,
@@ -257,9 +294,9 @@ export class BotBrain {
           break;
         }
         case 'adlerauge': {
-          const target = sim.items.nearestOpponent(player, params.range * 0.8);
+          const target = sim.items.nearestOpponent(player, 70);
           if (walking && target) {
-            this.itemAim = { slot, yaw: bearing(target), tolerance: params.assistDeg * DEG2RAD * 0.5 };
+            this.itemAim = { slot, yaw: bearing(target), tolerance: 0, scope: { targetId: target.id, left: 3.5 } };
             return;
           }
           break;

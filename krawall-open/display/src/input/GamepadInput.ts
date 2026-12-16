@@ -61,6 +61,8 @@ export class PadState {
   private use = false;
   private drop = false;
   private cycle = false;
+  /** B beim Zielen (RB gehalten): abbrechen, das Item bleibt. */
+  private itemCancelled = false;
 
   constructor(
     private readonly angleCount: number,
@@ -78,10 +80,14 @@ export class PadState {
     const pressed = (b: number) => (this.now[b] ?? 0) > 0.5 && (this.prev[b] ?? 0) <= 0.5;
     const released = (b: number) => (this.now[b] ?? 0) <= 0.5 && (this.prev[b] ?? 0) > 0.5;
     if (pressed(PAD.a)) this.jump = true;
-    if (pressed(PAD.b)) this.dive = true;
+    if (pressed(PAD.rb)) this.itemCancelled = false;
+    if (pressed(PAD.b)) {
+      if ((this.now[PAD.rb] ?? 0) > 0.5) this.itemCancelled = true;
+      else this.dive = true;
+    }
     if (pressed(PAD.x)) this.melee = true;
     if (pressed(PAD.y)) this.interact = true;
-    if (released(PAD.rb)) this.use = true;
+    if (released(PAD.rb) && !this.itemCancelled) this.use = true;
     if (pressed(PAD.right)) this.cycle = true;
     if (pressed(PAD.left)) this.drop = true;
     if (pressed(PAD.up)) this.angleIndex = clamp(this.angleIndex + 1, 0, this.angleCount - 1);
@@ -102,6 +108,7 @@ export class PadState {
     const move = stick(this.axes[0] ?? 0, this.axes[1] ?? 0);
     const look = stick(this.axes[2] ?? 0, this.axes[3] ?? 0);
     const held = (b: number) => (this.now[b] ?? 0) > TRIGGER;
+    const aiming = held(PAD.rb) && !this.itemCancelled;
     const intent: PlayerIntent = {
       moveX: move.x,
       moveY: -move.y,
@@ -115,8 +122,9 @@ export class PadState {
       dropItem: this.drop,
       itemSlot: -1,
       cycleItem: this.cycle,
-      aimItem: held(PAD.rb),
-      itemTarget: null,
+      aimItem: aiming,
+      // Rechter Stick hoch/runter: Zielfernrohr neigen bzw. Zielkreis verschieben.
+      aimPitch: aiming ? -look.y * TURN_RATE_FINE * dt : 0,
       interact: this.interact,
       gas: held(PAD.rt),
       brake: held(PAD.lt),

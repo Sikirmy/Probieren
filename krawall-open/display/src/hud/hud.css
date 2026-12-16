@@ -1185,6 +1185,85 @@ body {
 .tile .wind-line {
   color: #7fdcff;
 }
+/* Zielfernrohr des Adlerauges: schwarzer Rand, runde Linse, Fadenkreuz, Ladering. */
+.tile .scope-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  z-index: 4;
+}
+.tile .scope-overlay.show {
+  display: block;
+}
+.tile .scope-lens {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(78%, 132vh);
+  aspect-ratio: 1;
+  max-height: 92%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 200vmax rgba(8, 12, 18, 0.88), inset 0 0 40px 14px rgba(0, 0, 0, 0.75);
+}
+.tile .scope-cross {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#111, #111) center / 2px 100% no-repeat,
+    linear-gradient(#111, #111) center / 100% 2px no-repeat;
+  opacity: 0.8;
+}
+.tile .scope-cross::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #ff2d3a;
+  box-shadow: 0 0 8px #ff2d3a;
+}
+.tile .scope-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: conic-gradient(#ffd53b var(--p, 0%), rgba(255, 255, 255, 0.18) 0);
+  -webkit-mask: radial-gradient(circle, transparent 80%, #000 82%);
+  mask: radial-gradient(circle, transparent 80%, #000 82%);
+  opacity: 0.85;
+}
+.tile .scope-overlay.ready .scope-ring {
+  background: #7bd34f;
+}
+.tile .scope-overlay.on-target .scope-cross {
+  background:
+    linear-gradient(#ff2d3a, #ff2d3a) center / 2px 100% no-repeat,
+    linear-gradient(#ff2d3a, #ff2d3a) center / 100% 2px no-repeat;
+}
+.tile .scope-text {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: rgba(20, 32, 43, 0.85);
+  font-size: calc(16px * var(--s, 1));
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tile .scope-overlay.ready .scope-text {
+  color: #7bd34f;
+}
+
 .tile .blind-overlay {
   position: absolute;
   inset: 0;

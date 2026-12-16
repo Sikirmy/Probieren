@@ -214,7 +214,11 @@
     "rubberBand": {
       "rareBonus": 25,
       "epicBonus": 20
-    }
+    },
+    "tapHoldTime": 0.15,
+    "tapAssistDeg": 70,
+    "aimDistDefault": 0.45,
+    "aimDistRate": 1.4
   },
   "wind": {
     "accelPerStrength": 1.2

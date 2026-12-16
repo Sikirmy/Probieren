@@ -43,6 +43,11 @@ export interface TileState {
   aim: string;
   /** Ein Suchdackel hat diesen Spieler erfasst. */
   locked: boolean;
+  /** Ein fremder Sniper-Laser liegt auf diesem Spieler. */
+  lasered: boolean;
+  /** Zielfernrohr: Ladung 0..1, -1 = nicht im Anschlag. `scopeOnTarget` = Fadenkreuz auf einem Gegner. */
+  scope: number;
+  scopeOnTarget: boolean;
   /** Restzeiten der Effekte in s (0 = aus). */
   stun: number;
   shield: number;
@@ -134,6 +139,9 @@ export class TileHud {
   private readonly effectChip: HTMLDivElement;
   private readonly interactChip: HTMLDivElement;
   private readonly blindNode: HTMLDivElement;
+  private readonly scopeNode: HTMLDivElement;
+  private readonly scopeRing: HTMLDivElement;
+  private lastAlert = '';
   private readonly teamChip: HTMLSpanElement;
   private lastItems = '';
   private toastTimer = 0;
@@ -185,6 +193,9 @@ export class TileHud {
     this.alert = el('div', 'alert', this.root, '⚠ Suchdackel im Anflug – Hechtsprung!');
     this.aimNode = el('div', 'aim-hint', this.root);
     this.interactChip = el('div', 'interact card', this.root);
+    // Zielfernrohr: runder Ausschnitt, Fadenkreuz, Ladering.
+    this.scopeNode = el('div', 'scope-overlay', this.root, '<div class="scope-lens"><div class="scope-cross"></div><div class="scope-ring"></div></div><div class="scope-text"></div>');
+    this.scopeRing = this.scopeNode.querySelector('.scope-ring') as HTMLDivElement;
     // Blendung (Paparazzo) liegt über der ganzen Kachel.
     this.blindNode = el('div', 'blind-overlay', this.root, '<span>📸 Geblendet!</span>');
   }
@@ -290,7 +301,7 @@ export class TileHud {
       this.lastStats = stats;
     }
 
-    this.shot.classList.toggle('show', state.inShotRange && !state.finished);
+    this.shot.classList.toggle('show', state.inShotRange && !state.finished && state.scope < 0);
     this.angleNodes.forEach((node, i) => node.classList.toggle('active', i === state.angleIndex));
     const charge = state.charge ?? 0;
     this.fill.style.setProperty('--p', `${(charge / this.overchargeMax) * 100}%`);
@@ -318,8 +329,26 @@ export class TileHud {
     }
     if (this.aimNode.textContent !== state.aim) this.aimNode.textContent = state.aim;
     this.aimNode.classList.toggle('show', aiming && !state.finished);
-    this.alert.classList.toggle('show', state.locked && !state.finished);
-    this.root.classList.toggle('locked', state.locked && !state.finished);
+    const warn = (state.locked || state.lasered) && !state.finished;
+    const alertText = state.lasered ? '🔴 Sniper-Laser auf dir – weg da!' : '⚠ Suchdackel im Anflug – Hechtsprung!';
+    if (alertText !== this.lastAlert) {
+      this.alert.textContent = alertText;
+      this.lastAlert = alertText;
+    }
+    this.alert.classList.toggle('show', warn);
+    this.root.classList.toggle('locked', warn);
+
+    const scoped = state.scope >= 0 && !state.finished;
+    this.scopeNode.classList.toggle('show', scoped);
+    if (scoped) {
+      const ready = state.scope >= 1;
+      this.scopeRing.style.setProperty('--p', `${Math.round(Math.min(1, state.scope) * 100)}%`);
+      this.scopeNode.classList.toggle('ready', ready);
+      this.scopeNode.classList.toggle('on-target', state.scopeOnTarget);
+      const text = ready ? 'Bereit – loslassen = Schuss' : 'Lädt … zu früh loslassen bricht ab';
+      const node = this.scopeNode.lastElementChild as HTMLElement;
+      if (node.textContent !== text) node.textContent = text;
+    }
 
     const effects: string[] = [];
     if (state.stun > 0) effects.push(`💫 ${state.stun.toFixed(1)} s`);

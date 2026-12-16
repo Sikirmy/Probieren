@@ -60,6 +60,9 @@ export class KeyboardInput {
   private dropQueued = false;
   private cycleQueued = false;
   private interactQueued = false;
+  private mouseLift = 0;
+  /** C beim Zielen: Item-Taste gilt als abgebrochen, Loslassen setzt nichts ein. */
+  private itemCancelled = false;
   angleIndex: number;
   onCommand: (command: KeyCommand) => void = () => {};
 
@@ -97,7 +100,12 @@ export class KeyboardInput {
         this.meleeQueued = true;
         break;
       case 'KeyX':
-        // Halten zeigt die Vorschau, Loslassen setzt das Item ein (wie die Item-Karte am Handy).
+        // Antippen setzt sofort ein (Zielhilfe), Halten zielt, Loslassen feuert – wie die Item-Karte am Handy.
+        this.itemCancelled = false;
+        break;
+      case 'KeyC':
+        // Beim Zielen: abbrechen, das Item bleibt.
+        if (this.keys.has('KeyX')) this.itemCancelled = true;
         break;
       case 'KeyZ':
         this.dropQueued = true;
@@ -110,10 +118,11 @@ export class KeyboardInput {
         this.cycleQueued = true;
         break;
       case 'ArrowUp':
-        this.angleIndex = clamp(this.angleIndex + 1, 0, this.angleCount - 1);
+        // Beim Zielen mit einem Item heben/senken die Pfeile Zielfernrohr bzw. Zielkreis statt des Schlagwinkels.
+        if (!this.keys.has('KeyX')) this.angleIndex = clamp(this.angleIndex + 1, 0, this.angleCount - 1);
         break;
       case 'ArrowDown':
-        this.angleIndex = clamp(this.angleIndex - 1, 0, this.angleCount - 1);
+        if (!this.keys.has('KeyX')) this.angleIndex = clamp(this.angleIndex - 1, 0, this.angleCount - 1);
         break;
       default: {
         const digit = /^Digit([1-9])$/.exec(e.code);
@@ -125,7 +134,7 @@ export class KeyboardInput {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    if (e.code === 'KeyX' && this.keys.has('KeyX')) this.useQueued = true;
+    if (e.code === 'KeyX' && this.keys.has('KeyX') && !this.itemCancelled) this.useQueued = true;
     this.keys.delete(e.code);
   };
 
@@ -146,7 +155,10 @@ export class KeyboardInput {
   };
 
   private onMouseMove = (e: MouseEvent): void => {
-    if (this.pointerLocked) this.mouseTurn -= e.movementX * MOUSE_SENSITIVITY;
+    if (this.pointerLocked) {
+      this.mouseTurn -= e.movementX * MOUSE_SENSITIVITY;
+      this.mouseLift -= e.movementY * MOUSE_SENSITIVITY;
+    }
   };
 
   /** Intent für einen Simulationsschritt der Länge dt. Flanken (Sprung, Hechtsprung) werden dabei verbraucht. */
@@ -154,6 +166,8 @@ export class KeyboardInput {
     const k = this.keys;
     const axis = (plus: string, minus: string) => (k.has(plus) ? 1 : 0) - (k.has(minus) ? 1 : 0);
     const turnKeys = (k.has('ArrowLeft') || k.has('KeyQ') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
+    const aiming = k.has('KeyX') && !this.itemCancelled;
+    const liftKeys = aiming ? (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0) : 0;
     const intent: PlayerIntent = {
       moveX: axis('KeyD', 'KeyA'),
       moveY: axis('KeyW', 'KeyS'),
@@ -167,8 +181,8 @@ export class KeyboardInput {
       dropItem: this.dropQueued,
       itemSlot: -1,
       cycleItem: this.cycleQueued,
-      aimItem: k.has('KeyX'),
-      itemTarget: null,
+      aimItem: aiming,
+      aimPitch: liftKeys * TURN_RATE_FINE * dt + (aiming ? this.mouseLift : 0),
       interact: this.interactQueued,
       gas: false,
       brake: false,
@@ -181,6 +195,7 @@ export class KeyboardInput {
     this.dropQueued = false;
     this.cycleQueued = false;
     this.mouseTurn = 0;
+    this.mouseLift = 0;
     return intent;
   }
 

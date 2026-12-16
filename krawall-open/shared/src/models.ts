@@ -34,7 +34,8 @@ export type ItemCategory = 'angriff' | 'schutz' | 'bewegung' | 'schlag';
  * self = wirkt sofort auf dich · aim = in Blickrichtung (halten zeigt die Vorschau) · auto = sucht sich das Ziel
  * selbst · map = Zielpunkt auf der Minikarte · place = wird vor dir abgelegt.
  */
-export type ItemUse = 'self' | 'aim' | 'auto' | 'map' | 'place';
+/** self = wirkt auf einen selbst · aim = Linie/Kegel/Bogen · auto = sucht das Ziel · area = Zielkreis · place = vor die Füsse · scope = Zielfernrohr (Sniper). */
+export type ItemUse = 'self' | 'aim' | 'auto' | 'area' | 'place' | 'scope';
 
 // ───────────────────────── Spieler ─────────────────────────
 

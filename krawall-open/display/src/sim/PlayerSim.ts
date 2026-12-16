@@ -1,7 +1,7 @@
 // Golfer: kinematischer Charakter-Controller (Laufen, Springen, Hechtsprung)
 // und die Schlagmechanik (Aufladen, Overcharge, Abschlag).
 
-import { DEG2RAD, angleDiff, clamp, wrapAngle } from '@krawall/shared';
+import { DEG2RAD, ITEMS_BY_ID, angleDiff, clamp, wrapAngle } from '@krawall/shared';
 import type { PlayerId, PlayerMode, SurfaceType, Vec3 } from '@krawall/shared';
 import type { BallSim } from './BallSim';
 import { PLAYER_GROUPS, RAPIER } from './physics';
@@ -106,6 +106,16 @@ export class PlayerSim {
   selected = 0;
   /** Item-Taste/-Karte gehalten: Display zeigt, wen das gewählte Item treffen würde. */
   aimingItem = false;
+  /** Wie lange schon gezielt wird (s) – kürzer als `tapHoldTime` zählt als Antippen; Ladezeit des Zielfernrohrs. */
+  itemAimTime = 0;
+  /** Neigung des Zielfernrohrs (rad, + = nach oben). */
+  aimPitch = 0;
+  /** Entfernung von Zielkreis und Sprungbogen, 0 = so nah wie möglich, 1 = volle Reichweite. */
+  itemDist = 0.45;
+  /** Ein fremder Sniper-Laser liegt gerade auf diesem Spieler (setzt das Item-System jeden Schritt). */
+  lasered = false;
+  /** Faktor für Zieldrehung und Neigung (Zielfernrohr: fein, nahe an Gegnern noch feiner). */
+  private aimScale = 1;
 
   ball!: BallSim;
 
@@ -192,28 +202,31 @@ export class PlayerSim {
       this.prevShotHeld = intent.shotHeld;
       return;
     }
+    // Im Zielfernrohr dreht die Kamera feiner – und nahe an einem Gegner noch etwas feiner (kein Einrasten).
+    this.aimScale = this.scoped ? sim.items.scopeSensitivity(this) : 1;
     if (this.mode === 'driving' || this.mode === 'passenger') {
       // Im Cart: Das Cart bewegt den Spieler. Zielen, Items und Aussteigen gehen.
-      this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta);
+      this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta * this.aimScale);
       this.inShotRange = false;
       this.cancelCharge();
       this.prevShotHeld = intent.shotHeld;
-      this.aimingItem = false;
-      if (intent.interact) sim.interact(this);
-      else if (this.mode === 'driving' || this.mode === 'passenger') this.handleItems(intent);
+      if (intent.interact) {
+        this.aimingItem = false;
+        sim.interact(this);
+      } else if (this.mode === 'driving' || this.mode === 'passenger') this.handleItems(intent, dt);
       return;
     }
 
-    this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta);
+    this.aimYaw = wrapAngle(this.aimYaw + intent.aimDelta * this.aimScale);
     this.angleIndex = clamp(Math.round(intent.angleIndex), 0, bal.shot.angles.length - 1);
     const controllable = this.mode === 'normal';
 
     this.updateShot(dt, intent, controllable);
 
     // ── Items, Nahkampf, Kontext-Aktion ──
-    this.aimingItem = false;
+    if (!controllable) this.aimingItem = false;
     if (controllable) {
-      this.handleItems(intent);
+      this.handleItems(intent, dt);
       if (intent.melee && this.meleeCooldown <= 0 && this.mode === 'normal') sim.melee(this);
       if (intent.interact && this.mode === 'normal') sim.interact(this);
       // Ins Cart gestiegen: Den Rest dieses Schritts übernimmt das Cart.
@@ -349,7 +362,7 @@ export class PlayerSim {
     // ── Blickrichtung ──
     let targetYaw = this.yaw;
     if (stance) targetYaw = stance.yaw;
-    else if (this.charge !== null) targetYaw = this.aimYaw;
+    else if (this.charge !== null || this.aimingItem) targetYaw = this.aimYaw;
     else if (this.mode === 'normal' && wishLen > 0.1) targetYaw = Math.atan2(wishX, wishZ);
     this.yaw = wrapAngle(this.yaw + clamp(angleDiff(this.yaw, targetYaw), -p.turnRate * dt, p.turnRate * dt));
 
@@ -360,13 +373,38 @@ export class PlayerSim {
     this.checkHazards();
   }
 
-  /** Slot wählen, wegwerfen, einsetzen, zielen. */
-  private handleItems(intent: PlayerIntent): void {
+  /**
+   * Slot wählen, wegwerfen, zielen, einsetzen. Für alle Items gleich: Antippen setzt sofort ein (mit Zielhilfe),
+   * Halten zielt (man kann dabei weiterlaufen), Loslassen feuert. Wer abbricht, lässt los, ohne zu feuern.
+   */
+  private handleItems(intent: PlayerIntent, dt: number): void {
+    const bal = this.sim.bal.items;
     if (intent.itemSlot >= 0 && intent.itemSlot < this.items.length) this.selected = Math.floor(intent.itemSlot);
     if (intent.cycleItem) this.cycleItem();
     if (intent.dropItem) this.dropItem();
-    if (intent.useItem) this.sim.items.use(this, intent.itemTarget);
-    this.aimingItem = intent.aimItem && !intent.useItem && this.items[this.selected] !== null;
+    const item = this.items[this.selected];
+    const wasAiming = this.aimingItem;
+    const aiming = intent.aimItem && item !== null;
+    if (aiming && !wasAiming) {
+      this.itemAimTime = 0;
+      // Zielfernrohr: in Brusthöhe übers Gelände voraus anlegen (nicht auf einen Gegner).
+      this.aimPitch = item.id === 'adlerauge' ? this.sim.items.restPitch(this) : 0;
+      this.itemDist = bal.aimDistDefault;
+    }
+    if (aiming) {
+      this.itemAimTime += dt;
+      const lift = intent.aimPitch * this.aimScale;
+      this.aimPitch = clamp(this.aimPitch + lift, -0.6, 0.45);
+      this.itemDist = clamp(this.itemDist + intent.aimPitch * bal.aimDistRate, 0, 1);
+    }
+    if (intent.useItem && item) this.sim.items.release(this, !wasAiming || this.itemAimTime < bal.tapHoldTime);
+    this.aimingItem = aiming && !intent.useItem;
+    if (!this.aimingItem) this.aimPitch = 0;
+  }
+
+  /** Hält gerade das Zielfernrohr des Adlerauges im Anschlag. */
+  get scoped(): boolean {
+    return this.aimingItem && this.items[this.selected]?.id === 'adlerauge';
   }
 
   private updateShot(dt: number, intent: PlayerIntent, controllable: boolean): void {
@@ -490,7 +528,9 @@ export class PlayerSim {
     const melee = this.meleeBoostLeft > 0 ? this.sim.bal.melee.speedBoost : 0;
     const espresso = this.espressoLeft > 0 ? this.espressoBonus : 0;
     const giant = this.giantLeft > 0 ? this.giantBonus : 0;
-    return 1 + Math.max(melee, espresso, giant);
+    // Im Zielfernrohr geht man langsam.
+    const scope = this.scoped ? (ITEMS_BY_ID.get('adlerauge')?.params.scopeSpeed ?? 1) : 1;
+    return (1 + Math.max(melee, espresso, giant)) * scope;
   }
 
   /** Nebelkerze vorbei (Zeit um, geschlagen, angegriffen, getroffen). */

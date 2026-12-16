@@ -30,9 +30,10 @@ import { GYRO_LABELS, gyro, gyroAvailable, gyroMode, setGyroMode, type GyroMode 
 /** Ab so langem Halten (ms) oder so viel Bewegung (px) wird aus dem Tipp auf eine Item-Karte ein Zielen. */
 const ITEM_HOLD_MS = 180;
 const ITEM_MOVE_PX = 12;
-/** So weit nach oben ziehen wirft das Item weg, so weit nach unten bricht ab (px). */
-const ITEM_DROP_PX = 55;
-const ITEM_CANCEL_PX = 45;
+/** Fangbereich um die Felder ✕ (abbrechen) und 🗑 (wegwerfen), in px. */
+const ZONE_SLACK_PX = 14;
+/** Neigung bzw. Entfernung beim Zielen: rad pro Pixel hoch/runter ziehen. */
+const LIFT_SENSITIVITY = 0.006;
 /** Wie lange die Erklär-Karte nach dem Einsammeln steht (ms): beim ersten Mal länger. */
 const PICKUP_CARD_MS = 3200;
 const PICKUP_CARD_NEW_MS = 5500;
@@ -113,9 +114,9 @@ export class Pad {
   private readonly blindNode: HTMLElement;
   private readonly stickHint: HTMLElement;
   private readonly cartHint: HTMLElement;
-  /** Zielwahl auf der Karte (Luftschlag, Gewitter): Slot des Items oder null. */
-  private mapPick: number | null = null;
-  private readonly mapPickBar: HTMLElement;
+  /** Beim Zielen: Felder zum Abbrechen (Item bleibt) und Wegwerfen. */
+  private readonly cancelZone: HTMLElement;
+  private readonly dropZone: HTMLElement;
   /** Beim Halten einer Item-Karte: was das Item tut, wen es trifft, wie man es einsetzt oder wegwirft. */
   private readonly itemDetail: HTMLElement;
   private readonly detailHead: HTMLElement;
@@ -134,6 +135,8 @@ export class Pad {
   private mode: ControllerMode = 'run';
   /** Aufsummierte Zieldrehung in rad; das Display wertet die Differenz aus. */
   private aim = 0;
+  /** Aufsummierte Neigung (Zielfernrohr) bzw. Entfernung (Zielkreis) beim Zielen mit einem Item. */
+  private lift = 0;
   private held = 0;
   private seq = 0;
   private angleIndex = BALANCING.shot.defaultAngle;
@@ -195,7 +198,15 @@ export class Pad {
     const canvas = el('canvas', 'map', aimZone);
     this.minimap = new Minimap(canvas);
     this.hint = el('div', 'zone-hint', aimZone, '↔ Wischen = umsehen');
-    // Item-Karten: Tippen setzt ein, Halten zielt (Vorschau auf dem Display), nach oben ziehen wirft weg.
+    // Item-Karten: Antippen setzt sofort ein (Zielhilfe), Halten und Ziehen zielt, Loslassen feuert.
+    this.cancelZone = el('div', 'item-zone cancel', aimZone, '✕|Abbrechen');
+    this.dropZone = el('div', 'item-zone drop', aimZone, '🗑|Wegwerfen');
+    for (const zone of [this.cancelZone, this.dropZone]) {
+      const [icon, label] = (zone.textContent ?? '').split('|');
+      zone.textContent = '';
+      el('span', 'zone-icon', zone, icon);
+      el('span', 'zone-label', zone, label);
+    }
     const slots = el('div', 'slots', aimZone);
     for (let i = 0; i < BALANCING.items.slots; i++) this.slotButtons.push(this.bindSlot(el('button', 'slot', slots), i));
     this.itemDetail = el('div', 'item-detail', aimZone);
@@ -204,7 +215,6 @@ export class Pad {
     this.detailTarget = el('div', 'detail-target', this.itemDetail);
     this.detailGesture = el('div', 'detail-gesture', this.itemDetail);
     this.bindAim(aimZone);
-    this.bindMapPick(canvas);
     this.knownItems = new Set(readKnownItems());
 
     // ── Rechts: Aktionen (Laufen) ──
@@ -267,10 +277,7 @@ export class Pad {
     // Paparazzo: Das Handy wird weiss, solange man geblendet ist.
     this.blindNode = el('div', 'blind-veil', this.root, '📸 Geblendet!');
     // Zielwahl auf der Karte: Hinweis und Abbrechen.
-    this.mapPickBar = el('div', 'map-pick-bar', this.root);
-    el('span', '', this.mapPickBar, '🎯 Tippe auf die Karte: Ziel wählen');
-    const cancelPick = el('button', 'map-pick-cancel', this.mapPickBar, 'Abbrechen');
-    cancelPick.addEventListener('click', () => this.endMapPick());
+
 
     // ── Menü: Raum verlassen, als VIP die Runde beenden ──
     this.menu = el('div', 'menu', this.root);
@@ -357,21 +364,24 @@ export class Pad {
   }
 
   /**
-   * Item-Karte: kurz tippen = sofort einsetzen. Halten = zielen: Das Display zeigt Reichweite und Ziel, seitlich
-   * ziehen dreht die Zielrichtung, loslassen setzt ein. Nach oben ziehen und loslassen wirft das Item weg,
-   * nach unten ziehen bricht ab.
+   * Item-Karte – für alle Items gleich: Antippen = sofort einsetzen, mit Zielhilfe auf den nächsten Gegner vor
+   * dir. Halten und ziehen = zielen (seitlich drehen, hoch/runter: Zielfernrohr neigen bzw. Zielkreis
+   * verschieben), Loslassen = feuern. Auf ✕ ziehen bricht ab (das Item bleibt), auf 🗑 wirft es weg.
+   * Der Joystick bleibt frei: Beim Zielen läuft man weiter.
    */
   private bindSlot(button: HTMLButtonElement, index: number): HTMLButtonElement {
     let pointer: number | null = null;
     let startX = 0;
     let startY = 0;
     let lastX = 0;
+    let lastY = 0;
     let timer = 0;
     const startAiming = () => {
       const hold = this.holding;
       if (!hold || hold.aiming) return;
       hold.aiming = true;
       this.conn.send({ t: 'item', a: 'aim', slot: index });
+      buzz('tap');
       this.paintHolding();
     };
     button.addEventListener('pointerdown', (e) => {
@@ -381,7 +391,7 @@ export class Pad {
       pointer = e.pointerId;
       button.setPointerCapture(e.pointerId);
       startX = lastX = e.clientX;
-      startY = e.clientY;
+      startY = lastY = e.clientY;
       this.holding = { slot: index, action: 'use', aiming: false };
       timer = window.setTimeout(startAiming, ITEM_HOLD_MS);
       this.paintHolding();
@@ -389,13 +399,15 @@ export class Pad {
     button.addEventListener('pointermove', (e) => {
       const hold = this.holding;
       if (e.pointerId !== pointer || !hold) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      if (!hold.aiming && Math.hypot(dx, dy) > ITEM_MOVE_PX) startAiming();
-      // Seitlich ziehen zielt – wie das Wischen auf der Minikarte.
-      if (hold.aiming) this.aim -= (e.clientX - lastX) * (this.mode === 'shot' ? AIM_SENSITIVITY_SHOT : AIM_SENSITIVITY);
+      if (!hold.aiming && Math.hypot(e.clientX - startX, e.clientY - startY) > ITEM_MOVE_PX) startAiming();
+      const action = hold.aiming ? this.zoneAt(e.clientX, e.clientY) : 'use';
+      // Zielen nur ausserhalb der Felder – wer zum ✕ zieht, verdreht nicht das Ziel.
+      if (hold.aiming && action === 'use') {
+        this.aim -= (e.clientX - lastX) * (this.mode === 'shot' ? AIM_SENSITIVITY_SHOT : AIM_SENSITIVITY);
+        this.lift -= (e.clientY - lastY) * LIFT_SENSITIVITY;
+      }
       lastX = e.clientX;
-      const action = dy < -ITEM_DROP_PX ? 'drop' : dy > ITEM_CANCEL_PX ? 'cancel' : 'use';
+      lastY = e.clientY;
       if (action !== hold.action) {
         hold.action = action;
         if (action !== 'use') buzz('pickup');
@@ -410,19 +422,28 @@ export class Pad {
       this.holding = null;
       if (hold) {
         const action = cancelled ? 'cancel' : hold.action;
-        const id = this.you?.items[index];
-        const def = id ? ITEMS_BY_ID.get(id) : undefined;
-        if (action === 'use' && def?.use === 'map') {
-          // Karten-Items: Ziel auf der Minikarte antippen.
-          if (hold.aiming) this.conn.send({ t: 'item', a: 'cancel', slot: index });
-          this.startMapPick(index);
-        } else if (action !== 'cancel' || hold.aiming) this.conn.send({ t: 'item', a: action, slot: index });
+        if (action === 'use') {
+          buzz('tap');
+          this.conn.send({ t: 'item', a: 'use', slot: index });
+        } else if (action === 'drop') this.conn.send({ t: 'item', a: 'drop', slot: index });
+        else if (hold.aiming) this.conn.send({ t: 'item', a: 'cancel', slot: index });
       }
       this.paintHolding();
     };
     button.addEventListener('pointerup', (e) => finish(e, false));
     button.addEventListener('pointercancel', (e) => finish(e, true));
     return button;
+  }
+
+  /** Liegt der Finger auf ✕ oder 🗑? */
+  private zoneAt(x: number, y: number): 'use' | 'cancel' | 'drop' {
+    const inside = (node: HTMLElement) => {
+      const r = node.getBoundingClientRect();
+      return r.width > 0 && x >= r.left - ZONE_SLACK_PX && x <= r.right + ZONE_SLACK_PX && y >= r.top - ZONE_SLACK_PX && y <= r.bottom + ZONE_SLACK_PX;
+    };
+    if (inside(this.cancelZone)) return 'cancel';
+    if (inside(this.dropZone)) return 'drop';
+    return 'use';
   }
 
   /** Item-Karten neu zeichnen: Icon, Kurzbeschreibung, Ladungen, Farbe der Kategorie. */
@@ -457,6 +478,9 @@ export class Pad {
       button.classList.toggle('cancelling', mine && hold.action === 'cancel');
     });
     this.root.classList.toggle('item-held', hold !== null);
+    this.root.classList.toggle('item-aiming', hold !== null && hold.aiming);
+    this.cancelZone.classList.toggle('hot', hold !== null && hold.action === 'cancel');
+    this.dropZone.classList.toggle('hot', hold !== null && hold.action === 'drop');
     const show = hold !== null && item !== undefined && hold.aiming;
     this.itemDetail.classList.toggle('show', show);
     if (!show || !hold || !item) return;
@@ -472,20 +496,31 @@ export class Pad {
       hold.action === 'drop'
         ? '🗑 Loslassen = wegwerfen'
         : hold.action === 'cancel'
-          ? '✕ Loslassen = abbrechen'
-          : item.use === 'map'
-            ? 'Loslassen = Ziel auf der Karte wählen · ⬆ wegwerfen'
-            : item.use === 'aim'
-              ? 'Loslassen = einsetzen · ↔ zielen · ⬆ wegwerfen'
-              : 'Loslassen = einsetzen · ⬆ wegwerfen · ⬇ abbrechen';
+          ? '✕ Loslassen = abbrechen – das Item bleibt'
+          : item.use === 'scope'
+            ? '↔ ↕ Fadenkreuz · loslassen = Schuss (erst wenn geladen) · auf ✕ = abbrechen'
+            : item.use === 'area'
+              ? '↔ drehen · ↕ Entfernung · loslassen = einsetzen · auf ✕ = abbrechen'
+              : item.use === 'self' || item.use === 'place'
+                ? 'Loslassen = einsetzen · auf ✕ = abbrechen'
+                : item.id === 'flummitreter'
+                  ? '↔ Richtung · ↕ Weite · loslassen = springen · auf ✕ = abbrechen'
+                  : '↔ zielen · loslassen = einsetzen · auf ✕ = abbrechen';
     this.itemDetail.dataset.action = hold.action;
   }
 
   /** Wen das gehaltene Item treffen würde – kommt vom Display. */
   private targetLine(item: ItemDef): string {
     const targets = this.you?.aimTargets ?? [];
+    const scope = this.you?.scope ?? -1;
+    if (item.use === 'scope') {
+      if (scope < 0) return `🔭 ${ITEM_USE_HINTS.scope}`;
+      const state = scope >= 1 ? 'Geladen – loslassen = Schuss!' : `Lädt … ${Math.round(scope * 100)} %`;
+      return targets.length > 0 ? `🔭 ${state} · 🎯 ${targets.join(', ')}` : `🔭 ${state}`;
+    }
     if (item.use === 'self') return `✨ ${ITEM_USE_HINTS.self}`;
-    if (item.use === 'map' || item.use === 'place' || item.id === 'flummitreter') return `➜ ${ITEM_USE_HINTS[item.use]}`;
+    if (item.use === 'place' || item.id === 'flummitreter') return `➜ ${ITEM_USE_HINTS[item.use]}`;
+    if (item.use === 'area' && targets.length === 0) return `➜ ${ITEM_USE_HINTS.area}`;
     if (targets.length > 0) return `🎯 Trifft: ${targets.join(', ')}`;
     return item.use === 'auto' ? '🎯 Kein Gegner in Reichweite' : '🎯 Niemand im Visier – mit ↔ zielen';
   }
@@ -508,11 +543,11 @@ export class Pad {
     if (fresh) el('span', 'pickup-new', head, 'Neu!');
     el('div', 'pickup-text', body, item.description);
     const how =
-      item.use === 'aim'
-        ? 'Karte antippen = einsetzen · halten = zielen'
-        : item.use === 'map'
-          ? 'Karte antippen, dann Ziel auf der Minikarte tippen'
-          : 'Karte antippen = einsetzen';
+      item.use === 'scope'
+        ? 'Karte halten = Zielfernrohr · nach 0,8 s loslassen = Schuss'
+        : item.use === 'self'
+          ? 'Karte antippen = einsetzen'
+          : 'Antippen = sofort (Zielhilfe) · halten & ziehen = zielen · auf ✕ = abbrechen';
     el('div', 'pickup-how', body, how);
     card.classList.remove('show');
     void card.offsetWidth;
@@ -521,54 +556,11 @@ export class Pad {
     this.pickupTimer = window.setTimeout(() => card.classList.remove('show'), fresh ? PICKUP_CARD_NEW_MS : PICKUP_CARD_MS);
   }
 
-  // ───────────────────────── Zielwahl auf der Karte ─────────────────────────
-
-  private startMapPick(slot: number): void {
-    this.mapPick = slot;
-    this.root.classList.add('map-pick');
-    buzz('pickup');
-  }
-
-  private endMapPick(): void {
-    this.mapPick = null;
-    this.root.classList.remove('map-pick');
-    this.minimap.target = null;
-  }
-
-  /** Während der Zielwahl: Tippen auf die Karte setzt das Ziel und setzt das Item ein. */
-  private bindMapPick(canvas: HTMLCanvasElement): void {
-    const place = (e: PointerEvent) => {
-      const at = this.minimap.toWorld(e.clientX, e.clientY);
-      this.minimap.target = at;
-      return at;
-    };
-    canvas.addEventListener('pointerdown', (e) => {
-      if (this.mapPick === null) return;
-      e.preventDefault();
-      e.stopPropagation();
-      canvas.setPointerCapture(e.pointerId);
-      place(e);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (this.mapPick !== null && canvas.hasPointerCapture(e.pointerId)) place(e);
-    });
-    canvas.addEventListener('pointerup', (e) => {
-      if (this.mapPick === null) return;
-      const at = place(e);
-      const slot = this.mapPick;
-      this.endMapPick();
-      if (!at) return;
-      buzz('shot');
-      this.conn.send({ t: 'item', a: 'use', slot, target: { x: Number(at.x.toFixed(1)), z: Number(at.z.toFixed(1)) } });
-    });
-  }
-
   /** Wischen auf freier Fläche dreht Kamera und Zielrichtung. */
   private bindAim(zone: HTMLElement): void {
     let pointer: number | null = null;
     let lastX = 0;
     zone.addEventListener('pointerdown', (e) => {
-      if (this.mapPick !== null) return;
       if (pointer !== null || (e.target as HTMLElement).closest('button, .angles, .slots')) return;
       pointer = e.pointerId;
       lastX = e.clientX;
@@ -673,8 +665,12 @@ export class Pad {
           this.lastItems = items;
           this.paintSlots();
         } else if (this.holding) this.paintHolding();
-        this.lockAlert.classList.toggle('show', msg.lock);
-        this.root.classList.toggle('locked', msg.lock);
+        const warn = msg.lock || msg.laser;
+        const alertText = msg.laser ? '🔴 Sniper-Laser auf dir – weg da!' : '⚠ Suchdackel im Anflug – Hecht!';
+        if (this.lockAlert.textContent !== alertText) this.lockAlert.textContent = alertText;
+        this.lockAlert.classList.toggle('show', warn);
+        this.root.classList.toggle('locked', warn);
+        this.minimap.target = this.holding?.aiming ? msg.aimAt : null;
         if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💥 Weggeflogen! ${msg.stun.toFixed(1)} s`;
         this.paintInteract(msg.interact);
         this.paintEffects(msg);
@@ -689,7 +685,6 @@ export class Pad {
       }
       case 'hole':
         this.minimap.setHole(msg);
-        this.endMapPick();
         this.holeIndex = msg.index;
         this.holeTotal = msg.total;
         this.holeName.textContent = `${msg.index + 1}/${msg.total} ${msg.name} · Par ${msg.par}`;
@@ -803,7 +798,6 @@ export class Pad {
   private setMode(mode: ControllerMode): void {
     this.mode = mode;
     const canItem = mode === 'run' || mode === 'shot' || mode === 'cartDriver' || mode === 'cartPassenger';
-    if (!canItem) this.endMapPick();
     // Gestunnt, eingelocht, Reset: Eine gehaltene Item-Karte gilt als abgebrochen.
     if (!canItem && this.holding) {
       if (this.holding.aiming) this.conn.send({ t: 'item', a: 'cancel', slot: this.holding.slot });
@@ -917,6 +911,7 @@ export class Pad {
       mx: Number(this.joystick.x.toFixed(2)),
       my: Number(this.joystick.y.toFixed(2)),
       ay: Number(this.aim.toFixed(4)),
+      ap: Number(this.lift.toFixed(4)),
       h: this.held,
     });
   }

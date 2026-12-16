@@ -27,10 +27,13 @@ export interface PlayerIntent {
   itemSlot: number;
   /** Flanke: zum nächsten belegten Slot weiterschalten (Tastatur). */
   cycleItem: boolean;
-  /** Item-Taste/-Karte gehalten: Vorschau zeigen, wen das gewählte Item treffen würde. */
+  /**
+   * Item-Taste/-Karte gehalten = zielen (Vorschau, Zielfernrohr). Loslassen (useItem ohne aimItem) feuert;
+   * wer kürzer hält als `tapHoldTime`, hat nur angetippt: sofort einsetzen, mit Zielhilfe.
+   */
   aimItem: boolean;
-  /** Zielpunkt für Items mit Ziel auf der Karte (Luftschlag, Gewitter); null = vor dem Spieler. */
-  itemTarget: { x: number; z: number } | null;
+  /** Beim Zielen: Neigung (Zielfernrohr) bzw. Entfernung (Zielkreis, Sprungbogen) ändern, rad, + = hoch/weiter. */
+  aimPitch: number;
   /** Flanke: Kontext-Aktion (ins Cart ein-/aussteigen). */
   interact: boolean;
   /** Im Cart: Gas und Bremse gehalten (zusätzlich zum Joystick). */
@@ -53,7 +56,7 @@ export function idleIntent(angleIndex = 0): PlayerIntent {
     itemSlot: -1,
     cycleItem: false,
     aimItem: false,
-    itemTarget: null,
+    aimPitch: 0,
     interact: false,
     gas: false,
     brake: false,
@@ -100,8 +103,10 @@ export type SimEvent =
   | { type: 'melee'; playerId: PlayerId; hits: number }
   | { type: 'pickup'; playerId: PlayerId; itemId: string; pos: Vec3 }
   | { type: 'itemUse'; playerId: PlayerId; itemId: string; pos: Vec3 }
-  /** Schuss des Korkenknallers: Linie von `from` bis `to`. */
-  | { type: 'tracer'; playerId: PlayerId; from: Vec3; to: Vec3; hit: boolean }
+  /** Schuss (Korkenknaller, Adlerauge): Linie von `from` bis `to`. */
+  | { type: 'tracer'; playerId: PlayerId; from: Vec3; to: Vec3; hit: boolean; itemId: string }
+  /** Zielfernrohr zu früh losgelassen: kein Schuss, die Munition bleibt. */
+  | { type: 'scopeCancel'; playerId: PlayerId }
   /** Ein Suchdackel hat `playerId` als Ziel erfasst. */
   | { type: 'lockOn'; playerId: PlayerId; by: PlayerId }
   | { type: 'rocketEnd'; pos: Vec3; reason: 'hit' | 'obstacle' | 'expired' }
@@ -112,8 +117,8 @@ export type SimEvent =
   | { type: 'cart'; action: 'spawn' | 'enter' | 'exit' | 'ram' | 'gone' | 'sink'; cartId: number; playerId: PlayerId | null; pos: Vec3 }
   | { type: 'shove'; playerId: PlayerId; by: PlayerId; pos: Vec3 }
   | { type: 'reveal'; playerId: PlayerId }
-  /** Donnerbüchse: Schrot-Kegel. */
-  | { type: 'blastCone'; playerId: PlayerId; pos: Vec3; yaw: number; range: number; coneDeg: number };
+  /** Donnerbüchse: Schrot-Kegel; `hits` = wie viele weggeflogen sind, `air` = Schuss in der Luft (Sprung-Boost). */
+  | { type: 'blastCone'; playerId: PlayerId; pos: Vec3; yaw: number; range: number; coneDeg: number; hits: number; air: boolean };
 
 export interface GroundHit {
   /** Abstand vom Startpunkt des Strahls nach unten. */

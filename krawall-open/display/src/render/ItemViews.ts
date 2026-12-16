@@ -25,6 +25,8 @@ const PATCH_V = 10;
 /** So hoch schwebt die Vorschau über dem Boden. */
 const PATCH_LIFT = 0.14;
 const TARGET_COLOR = 0xff2d3a;
+/** Höchstzahl der Punkte aller Bögen zusammen. */
+const ARC_DOTS_MAX = 240;
 
 /**
  * Eine Fläche auf dem Gelände, die jedes Bild neu geformt wird: Kegel, Schusslinie, Ringe.
@@ -144,6 +146,15 @@ export class ItemViews {
   private readonly carts: EntityMeshes<Cart>;
   private readonly strikes: EntityMeshes<ItemSystem['strikes'][number]>;
   private readonly clouds: EntityMeshes<ItemSystem['clouds'][number]>;
+  /** Punkte des Sprungbogens (Vorschau Flummi-Treter). */
+  private readonly arcDots: THREE.InstancedMesh;
+  private arcCount = 0;
+  private readonly dotMatrix = new THREE.Matrix4();
+  private readonly dotColor = new THREE.Color();
+  /** Laser der Zielfernrohre: Strahl und Leuchtpunkt am Ende. */
+  private readonly lasers: { beam: THREE.Mesh; dot: THREE.Mesh }[] = [];
+  private readonly laserBeamMat = new THREE.MeshBasicMaterial({ color: TARGET_COLOR, transparent: true, opacity: 0.55, fog: false, depthWrite: false, blending: THREE.AdditiveBlending });
+  private readonly laserDotMat = new THREE.MeshBasicMaterial({ color: 0xff5060, transparent: true, opacity: 0.95, fog: false, depthWrite: false });
 
   constructor(private readonly items: ItemSystem) {
     const sim = items.sim;
@@ -175,6 +186,10 @@ export class ItemViews {
       const flash = mesh.userData.flash as THREE.MeshBasicMaterial;
       flash.opacity = Math.max(0, flash.opacity - 0.06);
     });
+    this.arcDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), ARC_DOTS_MAX);
+    this.arcDots.count = 0;
+    this.arcDots.frustumCulled = false;
+    this.root.add(this.arcDots);
     const body = new THREE.MeshLambertMaterial({ color: 0xffc533 });
     const band = new THREE.MeshLambertMaterial({ color: 0x7a3df0 });
     const handle = new THREE.MeshLambertMaterial({ color: 0x40454f });
@@ -194,11 +209,12 @@ export class ItemViews {
   }
 
   /** Schusslinie zeigen; sie verblasst von selbst. */
-  addTracer(from: Vec3, to: Vec3, hit: boolean): void {
+  addTracer(from: Vec3, to: Vec3, hit: boolean, heavy = false): void {
     const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     if (length < 0.01) return;
+    const width = heavy ? 0.11 : 0.05;
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, length, 5),
+      new THREE.CylinderGeometry(width, width, length, 5),
       new THREE.MeshBasicMaterial({ color: hit ? 0xfff2a8 : 0xffffff, transparent: true, opacity: 0.95, fog: false }),
     );
     mesh.position.set((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
@@ -215,13 +231,71 @@ export class ItemViews {
    */
   updatePreviews(players: readonly PlayerSim[]): void {
     this.patchCount = 0;
+    this.arcCount = 0;
+    const tapTime = this.items.sim.bal.items.tapHoldTime;
     for (const player of players) {
-      if (!player.aimingItem) continue;
+      // Erst nach der Antipp-Zeit: Ein kurzer Tipp soll nicht aufblitzen.
+      if (!player.aimingItem || player.itemAimTime < tapTime) continue;
       const preview = this.items.preview(player);
       if (preview) this.drawPreview(player, preview);
     }
     this.drawStrikes();
+    this.drawLasers();
     for (let i = this.patchCount; i < this.patches.length; i++) this.patches[i].mesh.visible = false;
+    this.arcDots.count = this.arcCount;
+    this.arcDots.instanceMatrix.needsUpdate = true;
+    if (this.arcDots.instanceColor) this.arcDots.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * Laser aller Zielfernrohre – in der gemeinsamen Szene, also auch in der Kachel des Ziels: Wer den roten
+   * Strahl auf sich sieht, kann ausweichen. Geladen wird er heller und dicker.
+   */
+  private drawLasers(): void {
+    const lasers = this.items.lasers;
+    while (this.lasers.length < lasers.length) {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), this.laserBeamMat);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), this.laserDotMat);
+      beam.frustumCulled = dot.frustumCulled = false;
+      this.root.add(beam, dot);
+      this.lasers.push({ beam, dot });
+    }
+    this.lasers.forEach((mesh, i) => {
+      const laser = lasers[i];
+      mesh.beam.visible = mesh.dot.visible = laser !== undefined;
+      if (!laser) return;
+      const { from, to } = laser;
+      const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+      // Erst ab etwas vor dem Lauf zeichnen, damit der Strahl nicht im eigenen Bild klebt.
+      const start = Math.min(1.2, length * 0.5);
+      this.dir.set(to.x - from.x, to.y - from.y, to.z - from.z).normalize();
+      const visible = length - start;
+      const ready = laser.charge >= 1;
+      const width = ready ? 0.035 : 0.02;
+      mesh.beam.scale.set(width, visible, width);
+      mesh.beam.position.set(from.x + this.dir.x * (start + visible / 2), from.y + this.dir.y * (start + visible / 2), from.z + this.dir.z * (start + visible / 2));
+      mesh.beam.quaternion.setFromUnitVectors(UP, this.dir);
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * (ready ? 22 : 10));
+      mesh.dot.position.set(to.x - this.dir.x * 0.05, to.y - this.dir.y * 0.05, to.z - this.dir.z * 0.05);
+      mesh.dot.scale.setScalar((ready ? 0.16 : 0.11) + 0.05 * pulse);
+    });
+    this.laserBeamMat.opacity = lasers.some((l) => l.charge >= 1) ? 0.8 : 0.5;
+  }
+
+  /** Gepunkteter Bogen von (x0, y0, z0) nach (x1, y1, z1) mit Scheitel `height` über dem Start. */
+  private drawArc(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, height: number, color: number): void {
+    const n = 18;
+    this.dotColor.setHex(color);
+    for (let i = 1; i <= n && this.arcCount < ARC_DOTS_MAX; i++) {
+      // Punkte laufen langsam nach vorn – so liest man die Flugrichtung.
+      const t = Math.min(1, (i - 1 + ((this.time * 2) % 1)) / n);
+      const y = y0 + (y1 - y0) * t + 4 * height * t * (1 - t);
+      const scale = i === n ? 1.6 : 1;
+      this.dotMatrix.makeScale(scale, scale, scale).setPosition(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t);
+      this.arcDots.setMatrixAt(this.arcCount, this.dotMatrix);
+      this.arcDots.setColorAt(this.arcCount, this.dotColor);
+      this.arcCount++;
+    }
   }
 
   private patch(): GroundPatch {
@@ -333,15 +407,20 @@ export class ItemViews {
           }, height, TARGET_COLOR, 0.45);
         }
         break;
-      case 'jump': {
-        // Flugweg und Landepunkt.
-        this.patch().set(band(0.8, preview.range, 0.3), height, color, 0.35);
-        const lx = px + sin * preview.range;
-        const lz = pz + cos * preview.range;
+      case 'arc': {
+        // Sprungbogen und Landepunkt.
+        if (!preview.at) break;
+        const { x: lx, y: ly, z: lz } = preview.at;
+        const params = def?.params;
+        this.drawArc(px, player.pos.y + 0.5, pz, lx, ly + 0.3, lz, params?.height ?? 6, 0xffffff);
         this.patch().set(ring(lx, lz, 0, 1.6), height, color, 0.3 + 0.25 * pulse);
         this.patch().set(ring(lx, lz, 1.6, 2.0), height, 0xffffff, 0.7);
         break;
       }
+      case 'scope':
+        // Der Laser kommt aus drawLasers; am Boden nur ein kleiner Ring, wo man steht.
+        this.patch().set(ring(px, pz, 0.7, 0.9), height, TARGET_COLOR, 0.5);
+        break;
       case 'place': {
         // Wird direkt vor dem Spieler abgestellt.
         const back = preview.range;
@@ -352,7 +431,10 @@ export class ItemViews {
       }
       case 'area': {
         if (!preview.at) break;
-        const { x: ax, z: az } = preview.at;
+        const { x: ax, y: ay, z: az } = preview.at;
+        // Wurfbogen vom Spieler zum Zielkreis – so sieht man auch auf grosse Entfernung, wohin es geht.
+        const dist = Math.hypot(ax - px, az - pz);
+        this.drawArc(px, player.pos.y + 1.4, pz, ax, ay + 0.3, az, Math.min(14, 2 + dist * 0.25), color);
         this.patch().set(ring(ax, az, 0, preview.radius), height, color, 0.15 + 0.15 * pulse);
         this.patch().set(ring(ax, az, preview.radius - 0.4, preview.radius), height, color, 0.85);
         // Fadenkreuz in der Mitte.

@@ -7,7 +7,7 @@
     "tier": "rare",
     "category": "angriff",
     "use": "auto",
-    "description": "Fliegt von selbst zum nächsten Gegner in 60 m und stunnt ihn 2,5 s. Bäume geben Deckung, ein Hechtsprung weicht aus.",
+    "description": "Fliegt von selbst zum Gegner, den du anvisierst (Antippen: der nächste vor dir) und schleudert ihn rund 15 m weit. Bäume geben Deckung, ein Hechtsprung weicht aus.",
     "combat": true,
     "targeted": false,
     "params": {
@@ -28,12 +28,13 @@
     "tier": "common",
     "category": "bewegung",
     "use": "aim",
-    "description": "Riesensprung in Blickrichtung: rund 25 m weit und 8 m hoch – über Wasser und Hindernisse hinweg.",
+    "description": "Riesensprung in Blickrichtung: 10 bis 25 m weit und 8 m hoch – über Wasser und Hindernisse hinweg. Beim Zielen zeigt ein Bogen, wo du landest.",
     "combat": false,
     "targeted": false,
     "params": {
       "charges": 1,
       "distance": 25,
+      "minDistance": 10,
       "height": 8
     }
   },
@@ -45,7 +46,7 @@
     "tier": "common",
     "category": "angriff",
     "use": "aim",
-    "description": "Ein Schuss in Blickrichtung, trifft sofort bis 40 m weit (mit Zielhilfe). 1,5 s Stun, sprengt auch Maulwurfshügel.",
+    "description": "Ein Schuss, trifft sofort bis 40 m weit (mit Zielhilfe) und schleudert den Gegner rund 15 m weg.",
     "combat": true,
     "targeted": false,
     "params": {
@@ -116,35 +117,36 @@
     "icon": "🛰️",
     "tier": "epic",
     "category": "angriff",
-    "use": "map",
-    "description": "Tippe auf die Minikarte: 2,5 s später schlägt ein Paket vom Himmel ein (8 m Radius, 3 s Stun). Nur die Käseglocke hält es auf.",
+    "use": "area",
+    "description": "Luftschlag mit Vorwarnung: Antippen zielt auf den nächsten Gegner vor dir, beim Zielen schiebst du den Zielkreis. Wer drinsteht, fliegt rund 30 m weit.",
     "combat": true,
     "targeted": true,
     "params": {
       "range": 150,
       "warning": 2.5,
       "radius": 8,
-      "ko": 3
+      "ko": 3,
+      "minDistance": 6
     }
   },
   {
     "id": "donnerbuechse",
     "name": "Omas Donnerbüchse",
-    "short": "Schrot · 2 Schuss",
+    "short": "Schrot · 12 m",
     "icon": "💥",
     "tier": "rare",
     "category": "angriff",
     "use": "aim",
-    "description": "Zwei Schüsse mit breiter Streuung (18 m, 2,5 s Stun). Der Rückstoss schleudert dich nach hinten – in der Luft sogar nach oben.",
+    "description": "Omas Schrotflinte für die Nähe: breiter Kegel bis 12 m, trifft alle darin – je näher, desto weiter fliegen sie. 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost.",
     "combat": true,
     "targeted": false,
     "params": {
       "shots": 2,
-      "range": 18,
-      "coneDeg": 25,
-      "stun": 2.5,
-      "knockback": 9,
-      "recoil": 11
+      "range": 12,
+      "coneDeg": 60,
+      "recoil": 8,
+      "airBoost": 10,
+      "hitstop": 0.06
     }
   },
   {
@@ -216,18 +218,23 @@
   {
     "id": "adlerauge",
     "name": "Adlerauge",
-    "short": "Fernrohr-Schuss",
+    "short": "Sniper · 150 m",
     "icon": "🔭",
     "tier": "epic",
     "category": "angriff",
-    "use": "aim",
-    "description": "Halten zoomt durchs Fernrohr, loslassen schiesst: trifft bis 150 m weit, 2,5 s Stun – und der Getroffene fliegt weit weg.",
+    "use": "scope",
+    "description": "Präzisionsgewehr: Halten öffnet das Zielfernrohr, nach 0,8 s ist der Schuss geladen, Loslassen feuert – genau aufs Fadenkreuz. Zu früh loslassen bricht ab, ohne Munition. Wände blocken, und das Ziel sieht deinen Laser.",
     "combat": true,
     "targeted": false,
     "params": {
+      "shots": 2,
       "range": 150,
-      "assistDeg": 2.5,
       "zoom": 3.2,
+      "charge": 0.8,
+      "scopeSpeed": 0.35,
+      "sensitivity": 0.4,
+      "friction": 0.45,
+      "hitRadius": 0.6,
       "ko": 3
     }
   },
@@ -238,8 +245,8 @@
     "icon": "⛈️",
     "tier": "epic",
     "category": "angriff",
-    "use": "map",
-    "description": "Tippe auf die Minikarte: Eine Gewitterwolke zieht 10 s lang dem nächsten Gegner nach und blitzt alle 1,5 s.",
+    "use": "area",
+    "description": "Setzt eine Gewitterwolke, die Gegnern folgt und alle 1,5 s einen Blitz schickt. Antippen: über dem nächsten Gegner, beim Zielen schiebst du den Zielkreis.",
     "combat": true,
     "targeted": true,
     "params": {
@@ -248,7 +255,8 @@
       "interval": 1.5,
       "radius": 3.5,
       "drift": 3,
-      "ko": 2
+      "ko": 2,
+      "minDistance": 6
     }
   }
 ]

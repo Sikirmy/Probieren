@@ -45,6 +45,20 @@ describe('Gamepad', () => {
     expect(intent.useItem).toBe(true);
   });
 
+  it('RB gehalten: rechter Stick hoch neigt, B bricht ab (kein Einsatz, kein Hechtsprung)', () => {
+    const pad = new PadState(5, 2);
+    pad.update(snap([PAD.rb], [0, 0, 0, -1]));
+    let intent = pad.sample(1 / 60, false);
+    expect(intent.aimItem).toBe(true);
+    expect(intent.aimPitch).toBeGreaterThan(0);
+    pad.update(snap([PAD.rb, PAD.b]));
+    intent = pad.sample(1 / 60, false);
+    expect(intent.aimItem).toBe(false);
+    expect(intent.dive).toBe(false);
+    pad.update(snap([]));
+    expect(pad.sample(1 / 60, false).useItem).toBe(false);
+  });
+
   it('meldet Start und Steuerkreuz als Befehle', () => {
     const pad = new PadState(5, 2);
     expect(pad.update(snap([PAD.start, PAD.left]))).toEqual(['start', 'left']);

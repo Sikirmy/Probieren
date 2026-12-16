@@ -346,6 +346,52 @@ export class Sound {
     this.tone(big ? 90 : 140, 0.15, { type: 'square', volume: 0.2, slideTo: 40 });
   }
 
+  /** Donnerbüchse: voller, tiefer Knall mit Druckwelle, danach das Nachladen (klick-klack). */
+  shotgun(): void {
+    if (!this.ready('shotgun', 0.05)) return;
+    this.tone(70, 0.35, { type: 'sine', volume: 0.5, slideTo: 32 });
+    this.tone(150, 0.12, { type: 'square', volume: 0.22, slideTo: 50 });
+    this.noise(0.08, { volume: 0.6, filter: 'highpass', freq: 1800 });
+    this.noise(0.6, { volume: 0.5, filter: 'lowpass', freq: 2600, freqTo: 140 });
+    this.noise(0.04, { volume: 0.18, filter: 'bandpass', freq: 3200, q: 4, at: 0.32 });
+    this.noise(0.05, { volume: 0.22, filter: 'bandpass', freq: 2200, q: 4, at: 0.42 });
+  }
+
+  /** Adlerauge: peitschender Knall mit langem Echo. */
+  sniper(): void {
+    if (!this.ready('sniper', 0.05)) return;
+    this.noise(0.06, { volume: 0.7, filter: 'highpass', freq: 3000 });
+    this.tone(1200, 0.08, { type: 'square', volume: 0.15, slideTo: 200 });
+    this.noise(0.9, { volume: 0.32, filter: 'lowpass', freq: 1400, freqTo: 90 });
+    for (let i = 1; i <= 3; i++) this.noise(0.3, { volume: 0.12 / i, filter: 'bandpass', freq: 700, q: 1.2, at: 0.18 * i });
+  }
+
+  /** Zielfernrohr: anlegen (Zoom-Surren) und geladen (heller Ping). */
+  scopeIn(): void {
+    if (!this.ready('scopeIn', 0.1)) return;
+    this.tone(260, 0.25, { type: 'triangle', volume: 0.07, slideTo: 620, attack: 0.03 });
+  }
+
+  scopeReady(): void {
+    if (!this.ready('scopeReady', 0.1)) return;
+    this.tone(1760, 0.12, { type: 'sine', volume: 0.1 });
+    this.tone(2640, 0.18, { type: 'sine', volume: 0.06, at: 0.05 });
+  }
+
+  /** Zielfernrohr zu früh losgelassen: trockenes Klicken. */
+  scopeCancel(): void {
+    if (!this.ready('scopeCancel', 0.1)) return;
+    this.noise(0.03, { volume: 0.2, filter: 'bandpass', freq: 2500, q: 5 });
+    this.tone(300, 0.08, { type: 'square', volume: 0.05, slideTo: 180, at: 0.03 });
+  }
+
+  /** Jemand ist im Laser eines Zielfernrohrs: kurzes Piepen. */
+  laserWarn(): void {
+    if (!this.ready('laserWarn', 0.5)) return;
+    this.tone(1320, 0.07, { type: 'square', volume: 0.06 });
+    this.tone(1320, 0.07, { type: 'square', volume: 0.06, at: 0.12 });
+  }
+
   /** Suchdackel hat jemanden erfasst. */
   lockOn(): void {
     if (!this.ready('lockOn', 0.4)) return;

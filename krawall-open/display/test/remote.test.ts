@@ -135,4 +135,19 @@ describe('Eingabe vom Handy', () => {
     input.handle({ t: 'item', a: 'use', slot: 7 }); // gibt es nicht
     expect(input.sample().useItem).toBe(false);
   });
+
+  it('Item-Karte hoch/runter ziehen: Neigung kommt nur beim Zielen an', () => {
+    const { input } = setup();
+    let seq = 100;
+    const lift = (ap: number) => input.handle({ t: 'in', s: seq++, mx: 0, my: 0, ay: 0, ap, h: 0 });
+    lift(0);
+    input.handle({ t: 'item', a: 'aim', slot: 0 });
+    lift(0.3);
+    let total = 0;
+    for (let i = 0; i < 20; i++) total += input.sample().aimPitch;
+    expect(total).toBeCloseTo(0.3, 3);
+    input.handle({ t: 'item', a: 'cancel', slot: 0 });
+    lift(0.6);
+    expect(input.sample().aimPitch).toBe(0);
+  });
 });

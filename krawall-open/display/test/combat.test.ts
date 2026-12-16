@@ -405,7 +405,7 @@ describe('Items', () => {
     const [shooter, front, side] = w.players;
     w.put(shooter, 0, 100, 0);
     w.put(front, 1.5, 130); // 30 m entfernt, 3° neben der Ziellinie: Zielhilfe greift
-    w.put(side, 20, 110); // weit ausserhalb des Kegels
+    w.put(side, 25, 102); // weit ausserhalb des Kegels (85° neben der Blickrichtung)
     w.run(0.2);
     useItem(w, 'korkenknaller');
     expect(front.mode).toBe('stunned');
@@ -436,12 +436,12 @@ describe('Items', () => {
     expect(tracer.to.z).toBeLessThan(110);
   });
 
-  it('Suchdackel: erfasst den nächsten Gegner, warnt ihn und trifft auch um die Ecke', () => {
+  it('Suchdackel: ist vorn niemand, erfasst er den nächsten ringsum, warnt ihn und trifft auch um die Ecke', () => {
     const w = world(3);
     const [shooter, target, other] = w.players;
     w.put(shooter, 0, 100, 0); // zielt nach +Z
     w.put(target, 25, 100); // steht genau seitlich
-    w.put(other, 0, 150);
+    w.put(other, 0, 70); // hinter dem Schützen, weiter weg
     w.run(0.2);
     useItem(w, 'suchdackel');
     expect(w.sim.items.rockets).toHaveLength(1);
@@ -524,7 +524,7 @@ describe('Items', () => {
     aimer.aimYaw = 0;
     w.sim.items.give(aimer, 'donnerbuechse');
     preview = w.sim.items.preview(aimer)!;
-    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit
+    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit (Reichweite 12 m)
     w.put(front, 1, 110);
     preview = w.sim.items.preview(aimer)!;
     expect(preview.targets).toEqual(['p1']);

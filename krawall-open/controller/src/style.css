@@ -417,7 +417,7 @@ button {
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
 }
 
-/* Gehalten: Karte hebt sich, nach oben gezogen wird sie zum Mülleimer, nach unten grau. */
+/* Gehalten: Karte hebt sich; über 🗑 wird sie rot, über ✕ grau. */
 .slot.holding {
   transform: translateY(-8px) scale(1.1);
   box-shadow: 0 0 0 3px #fff, 0 0 18px 4px var(--cat);
@@ -425,7 +425,7 @@ button {
 
 .slot.dropping {
   --cat: #d8303c;
-  transform: translateY(-20px) scale(0.95) rotate(-6deg);
+  transform: translateY(-8px) scale(0.95) rotate(-6deg);
 }
 
 .slot.dropping::after,
@@ -442,7 +442,7 @@ button {
 }
 
 .slot.cancelling {
-  transform: translateY(6px) scale(0.92);
+  transform: scale(0.92);
   opacity: 0.75;
 }
 
@@ -1579,44 +1579,50 @@ button {
   transition: opacity 0.25s;
 }
 
-/* Zielwahl auf der Karte: Minikarte füllt den Bildschirm. */
-.pad.map-pick .aim .map {
-  position: fixed;
-  inset: 44px 12px 12px;
-  width: calc(100% - 24px);
-  height: calc(100% - 56px);
-  z-index: 10;
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.75);
-  box-shadow: 0 0 0 4px #ff2d3a;
-}
-
-.map-pick-bar {
+/* Beim Zielen mit einem Item: Felder zum Abbrechen (✕, Item bleibt) und Wegwerfen (🗑) oben über der Karte. */
+.item-zone {
   position: absolute;
-  left: 50%;
-  top: 4px;
-  transform: translateX(-50%);
-  z-index: 11;
+  top: 6px;
+  z-index: 6;
   display: none;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 6px 8px 6px 14px;
-  border-radius: 20px;
-  background: #ff2d3a;
-  font-size: 14px;
-  white-space: nowrap;
+  justify-content: center;
+  width: 74px;
+  height: 64px;
+  border-radius: 16px;
+  border: 3px dashed rgba(255, 255, 255, 0.85);
+  background: rgba(20, 32, 43, 0.82);
+  font-weight: 800;
+  transition: transform 0.12s, background 0.12s;
+  pointer-events: none;
 }
-
-.pad.map-pick .map-pick-bar {
+.item-zone.cancel {
+  left: 6px;
+}
+.item-zone.drop {
+  right: 6px;
+}
+.item-zone .zone-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+.item-zone .zone-label {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.pad.item-aiming .item-zone {
   display: flex;
 }
-
-.map-pick-cancel {
-  padding: 5px 12px;
-  border-radius: 14px;
-  background: #fff;
-  color: var(--ink);
-  font-weight: 800;
+.item-zone.cancel.hot {
+  transform: scale(1.15);
+  background: #5a5f69;
+  border-style: solid;
+}
+.item-zone.drop.hot {
+  transform: scale(1.15);
+  background: #d8303c;
+  border-style: solid;
 }
 
 /* ───────── Meilenstein 7: Emotes ───────── */
@@ -2042,4 +2048,12 @@ button {
   color: var(--ink);
   font-size: 14px;
   animation: emote-sent 0.4s ease-out;
+}
+
+/* Beim Zielen: Beschreibung auf zwei Zeilen kürzen, damit ✕ und 🗑 frei bleiben. */
+.pad.item-aiming .item-detail .detail-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

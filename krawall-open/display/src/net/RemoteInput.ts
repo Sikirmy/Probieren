@@ -32,8 +32,9 @@ export class RemoteInput {
   private itemSlot = -1;
   /** Item-Karte wird gehalten: Vorschau zeigen. */
   private aimItem = false;
-  /** Zielpunkt für Karten-Items (Tipp auf die Minikarte), gilt für den nächsten Einsatz. */
-  private itemTarget: { x: number; z: number } | null = null;
+  /** Letzte aufsummierte Neigung (Item-Karte hoch/runter ziehen) und was davon noch offen ist. */
+  private lastAp: number | null = null;
+  private pendingPitch = 0;
   private interactQueued = false;
   private gas = false;
   private brake = false;
@@ -68,6 +69,10 @@ export class RemoteInput {
         this.my = clamp(msg.my, -1, 1);
         if (this.lastAy !== null) this.pendingAim += clamp(msg.ay - this.lastAy, -Math.PI, Math.PI);
         this.lastAy = msg.ay;
+        if (finite(msg.ap)) {
+          if (this.lastAp !== null) this.pendingPitch += clamp(msg.ap - this.lastAp, -Math.PI, Math.PI);
+          this.lastAp = msg.ap;
+        }
         this.shotHeld = (msg.h & HELD.shot) !== 0;
         this.gas = (msg.h & HELD.gas) !== 0;
         this.brake = (msg.h & HELD.brake) !== 0;
@@ -94,11 +99,7 @@ export class RemoteInput {
         if (!finite(msg.slot) || msg.slot < 0 || msg.slot >= this.itemSlots) return;
         this.itemSlot = Math.floor(msg.slot);
         this.aimItem = msg.a === 'aim';
-        if (msg.a === 'use') {
-          this.useQueued = true;
-          const t = msg.target;
-          this.itemTarget = t && typeof t === 'object' && finite(t.x) && finite(t.z) ? { x: t.x, z: t.z } : null;
-        }
+        if (msg.a === 'use') this.useQueued = true;
         else if (msg.a === 'drop') this.dropQueued = true;
         break;
       }
@@ -115,13 +116,14 @@ export class RemoteInput {
     this.mx = this.my = 0;
     this.pendingAim = 0;
     this.lastAy = null;
+    this.lastAp = null;
+    this.pendingPitch = 0;
     this.shotHeld = false;
     this.shotPressed = false;
     this.jumpQueued = this.diveQueued = false;
     this.meleeQueued = this.useQueued = this.dropQueued = false;
     this.itemSlot = -1;
     this.aimItem = false;
-    this.itemTarget = null;
     this.interactQueued = this.gas = this.brake = false;
   }
 
@@ -138,6 +140,9 @@ export class RemoteInput {
     let aimDelta = this.pendingAim * AIM_SMOOTHING;
     if (Math.abs(this.pendingAim) < 1e-4) aimDelta = this.pendingAim;
     this.pendingAim -= aimDelta;
+    let pitchDelta = this.pendingPitch * AIM_SMOOTHING;
+    if (Math.abs(this.pendingPitch) < 1e-4) pitchDelta = this.pendingPitch;
+    this.pendingPitch -= pitchDelta;
 
     const intent: PlayerIntent = {
       moveX: this.mx,
@@ -155,12 +160,11 @@ export class RemoteInput {
       cycleItem: false,
       // Hängt das Handy, verschwindet auch die Vorschau.
       aimItem: this.aimItem && !stale,
-      itemTarget: this.useQueued ? this.itemTarget : null,
+      aimPitch: this.aimItem && !stale ? pitchDelta : 0,
       interact: this.interactQueued,
       gas: this.gas,
       brake: this.brake,
     };
-    if (this.useQueued) this.itemTarget = null;
     this.interactQueued = false;
     // Die Slot-Wahl gilt einmal: Danach darf das Display selbst weiterschalten (z. B. wenn ein Slot leer wird).
     this.itemSlot = -1;

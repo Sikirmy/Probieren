@@ -47,20 +47,43 @@ export interface Cloud {
   nextBolt: number;
 }
 
-type Handler = (system: ItemSystem, player: PlayerSim, params: Record<string, number>, target: { x: number; z: number } | null) => boolean;
+/** Wohin ein Item geht – für Vorschau und Einsatz gleich berechnet. */
+export interface ItemAim {
+  /** Richtung (rad). Beim Antippen zum Gegner gedreht, beim Zielen die Blickrichtung. */
+  yaw: number;
+  /** Gegner, auf den die Zielhilfe zeigt bzw. den der Suchdackel erfasst. */
+  target: PlayerSim | null;
+  /** Zielpunkt am Boden: Mitte des Zielkreises bzw. Landepunkt des Sprungs. */
+  at: Vec3 | null;
+  /** Angetippt (Zielhilfe) statt gezielt. */
+  assist: boolean;
+}
+
+/** Laserstrahl eines Zielfernrohrs: von der Schulter bis zum ersten Hindernis bzw. Gegner. */
+export interface Laser {
+  playerId: PlayerId;
+  from: Vec3;
+  to: Vec3;
+  /** Wen das Fadenkreuz gerade trifft. */
+  targetId: PlayerId | null;
+  /** Ladung 0..1 (1 = Schuss bereit). */
+  charge: number;
+}
+
+type Handler = (system: ItemSystem, player: PlayerSim, params: Record<string, number>, aim: ItemAim) => boolean;
 
 /**
  * Was das gewählte Item gerade bewirken würde – für die Vorschau, solange die Item-Taste/-Karte gehalten wird.
  * line = Schuss bis `reach` · cone = Kegel · lock = sucht das Ziel selbst (Reichweite `range`)
- * jump = Landepunkt nach `range` m
- * place = wird vor die Füsse gelegt · area = Ziel auf der Karte (Kreis `radius` um `at`) · self = wirkt auf einen selbst.
+ * arc = Sprungbogen bis `at` · place = wird vor die Füsse gelegt · area = Zielkreis (`radius` um `at`)
+ * scope = Zielfernrohr (Laser, siehe `lasers`) · self = wirkt auf einen selbst.
  */
 export interface ItemPreview {
   itemId: string;
-  shape: 'line' | 'cone' | 'lock' | 'jump' | 'place' | 'area' | 'self';
+  shape: 'line' | 'cone' | 'lock' | 'arc' | 'place' | 'area' | 'scope' | 'self';
   /** Wirkungsradius (area), sonst 0. */
   radius: number;
-  /** Zielpunkt (area), sonst null. */
+  /** Zielpunkt (area) bzw. Landepunkt (arc), sonst null. */
   at: Vec3 | null;
   range: number;
   /** Öffnungswinkel des Kegels in Grad (nur cone). */
@@ -75,6 +98,9 @@ export interface ItemPreview {
 
 /** Höhe über den Füssen, auf der Items wirken (Brust). */
 const CHEST = 1.1;
+/** Zielfernrohr: Augenhöhe und Versatz nach rechts (über die Schulter). Die Kamera sitzt genau dort. */
+export const SCOPE_EYE = 1.55;
+export const SCOPE_SHOULDER = 0.42;
 const TIERS: ItemTier[] = ['common', 'rare', 'epic'];
 
 export class ItemSystem {
@@ -82,6 +108,8 @@ export class ItemSystem {
   readonly rockets: Rocket[] = [];
   readonly strikes: Strike[] = [];
   readonly clouds: Cloud[] = [];
+  /** Laser aller, die gerade durchs Zielfernrohr schauen. */
+  readonly lasers: Laser[] = [];
   private nextEntityId = 1;
   /** Wann sich zwei Spieler (Riese -> Opfer) zuletzt geschubst haben. */
   private readonly shoveCooldown = new Map<string, number>();
@@ -127,6 +155,7 @@ export class ItemSystem {
         }
       }
     }
+    this.stepLasers();
     this.stepRockets(dt);
     this.stepStrikes(dt);
     this.stepClouds(dt);
@@ -187,13 +216,33 @@ export class ItemSystem {
     return max - min < 1 ? 0 : (dist(player) - min) / (max - min);
   }
 
+  /**
+   * Item-Taste/-Karte losgelassen. `tap` = nur angetippt: sofort einsetzen, mit Zielhilfe auf den nächsten Gegner
+   * vor einem. Ausnahme Adlerauge: Es feuert nur, wenn das Zielfernrohr lange genug im Anschlag war – sonst
+   * bricht es ab, und die Munition bleibt.
+   */
+  release(player: PlayerSim, tap: boolean): boolean {
+    const item = player.items[player.selected];
+    const def = item ? ITEMS_BY_ID.get(item.id) : undefined;
+    if (!def) return false;
+    if (def.use === 'scope' && (tap || player.itemAimTime < def.params.charge)) {
+      this.sim.emit({ type: 'scopeCancel', playerId: player.id });
+      return false;
+    }
+    return this.use(player, tap);
+  }
+
   /** Gewähltes Item einsetzen. Liefert false, wenn der Slot leer ist oder das Item gerade nicht geht. */
-  use(player: PlayerSim, target: { x: number; z: number } | null = null): boolean {
+  use(player: PlayerSim, assist = true): boolean {
     const item = player.items[player.selected];
     if (!item) return false;
     const def = ITEMS_BY_ID.get(item.id);
     const handler = HANDLERS[item.id];
-    if (!def || !handler || !handler(this, player, def.params, target)) return false;
+    if (!def || !handler) return false;
+    const aim = this.aimFor(player, def, assist);
+    if (!handler(this, player, def.params, aim)) return false;
+    // Wer angreift, dreht sich zum Ziel.
+    if (def.category === 'angriff' && !player.riding) player.yaw = aim.yaw;
     player.sinceItem = 0;
     player.lastItem = item.id;
     // Wer angreift, zeigt sich (Nebelkerze vorbei) – Schutz-Items nicht.
@@ -209,36 +258,35 @@ export class ItemSystem {
 
   // ───────────────────────── Vorschau ─────────────────────────
 
-  /** Vorschau für das gewählte Item des Spielers oder null (Slot leer). */
+  /** Vorschau für das gewählte Item des Spielers (so, wie es beim Loslassen ginge) oder null (Slot leer). */
   preview(player: PlayerSim): ItemPreview | null {
     const slot = player.items[player.selected];
     const def = slot ? ITEMS_BY_ID.get(slot.id) : undefined;
     if (!def) return null;
     const params = def.params;
-    const base = { itemId: def.id, range: 0, coneDeg: 0, reach: 0, yaw: player.aimYaw, targets: [] as PlayerId[], radius: 0, at: null as Vec3 | null };
+    const aim = this.aimFor(player, def, false);
+    const base = { itemId: def.id, range: 0, coneDeg: 0, reach: 0, yaw: aim.yaw, targets: [] as PlayerId[], radius: 0, at: null as Vec3 | null };
     switch (def.id) {
       case 'korkenknaller': {
-        const shot = this.aimShot(player, params);
+        const shot = this.aimShot(player, params, aim.yaw);
         return { ...base, shape: 'line', range: params.range, reach: shot.reach, targets: shot.target && !shot.blocked ? [shot.target.id] : [] };
       }
-      case 'suchdackel': {
-        const target = this.nearestOpponent(player, params.lockRange);
-        return { ...base, shape: 'lock', range: params.lockRange, reach: params.lockRange, targets: target ? [target.id] : [] };
-      }
+      case 'suchdackel':
+        return { ...base, shape: 'lock', range: params.lockRange, reach: params.lockRange, targets: aim.target ? [aim.target.id] : [] };
       case 'adlerauge': {
-        const shot = this.aimShot(player, params);
-        return { ...base, shape: 'line', range: params.range, reach: shot.reach, targets: shot.target && !shot.blocked ? [shot.target.id] : [] };
+        const ray = this.scopeRay(player);
+        return { ...base, shape: 'scope', range: params.range, reach: ray.dist, targets: ray.target ? [ray.target.id] : [] };
       }
       case 'flummitreter':
-        return { ...base, shape: 'jump', range: params.distance, reach: params.distance };
+        return { ...base, shape: 'arc', range: params.distance, reach: params.distance, at: aim.at };
       case 'donnerbuechse':
       case 'paparazzo': {
-        const victims = this.inCone(player, params.range, params.coneDeg, def.id === 'donnerbuechse');
+        const victims = this.inCone(player, params.range, params.coneDeg, true, aim.yaw);
         return { ...base, shape: 'cone', range: params.range, reach: params.range, coneDeg: params.coneDeg, targets: victims.map((p) => p.id) };
       }
       case 'himmelspost':
       case 'miesepeterwolke': {
-        const at = this.mapTarget(player, params, null);
+        const at = aim.at as Vec3;
         const radius = params.radius;
         const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o, player.id) && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) <= radius);
         return { ...base, shape: 'area', range: params.range, reach: params.range, radius, at, targets: targets.map((p) => p.id) };
@@ -250,37 +298,88 @@ export class ItemSystem {
     }
   }
 
-  /** Kann ein Item diesen Spieler gerade anvisieren? (treffbar, nicht unsichtbar, nicht gerade ausgeknockt) */
-  canTarget(other: PlayerSim, by?: PlayerId | null): boolean {
-    return other.targetable && !other.hidden && other.mode !== 'stunned' && !this.sim.allies(by, other.id);
+  /**
+   * Wohin das Item geht. Angetippt (`assist`): zum nächsten Gegner vor einem (höchstens `tapAssistDeg` neben der
+   * Blickrichtung und in Reichweite), sonst geradeaus. Gezielt: genau in Blickrichtung; Zielkreis und Sprung so
+   * weit, wie beim Zielen eingestellt.
+   */
+  aimFor(player: PlayerSim, def: ItemDef, assist: boolean): ItemAim {
+    const params = def.params;
+    const bal = this.sim.bal.items;
+    let yaw = player.aimYaw;
+    let target: PlayerSim | null = null;
+    const reach = def.id === 'suchdackel' ? params.lockRange : (params.range ?? 0);
+    if (assist && def.combat && reach > 0 && def.use !== 'scope') {
+      target = this.frontOpponent(player, reach, bal.tapAssistDeg, 'nearest');
+      // Der Suchdackel findet sein Ziel selbst: vor einem niemand, dann der nächste ringsum.
+      if (!target && def.id === 'suchdackel') target = this.nearestOpponent(player, reach);
+    } else if (def.id === 'suchdackel') {
+      // Gezielt: der Gegner, der am genauesten in Blickrichtung steht.
+      target = this.frontOpponent(player, reach, 45, 'angle');
+    }
+    if (target && def.id !== 'suchdackel') yaw = Math.atan2(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
+    let at: Vec3 | null = null;
+    if (def.use === 'area') {
+      if (target) {
+        at = this.clampTarget(player, target.pos.x, target.pos.z, params.range);
+      } else {
+        const f = assist ? bal.aimDistDefault : player.itemDist;
+        const min = params.minDistance ?? 5;
+        const d = min + (params.range - min) * f * f;
+        at = this.clampTarget(player, player.pos.x + Math.sin(yaw) * d, player.pos.z + Math.cos(yaw) * d, params.range);
+      }
+    } else if (def.id === 'flummitreter') {
+      const min = params.minDistance ?? params.distance;
+      const d = assist ? params.distance : min + (params.distance - min) * player.itemDist;
+      const x = player.pos.x + Math.sin(yaw) * d;
+      const z = player.pos.z + Math.cos(yaw) * d;
+      at = { x, y: this.sim.groundY(x, z), z };
+    }
+    return { yaw, target, at, assist };
   }
 
   /**
-   * Zielpunkt für Karten-Items: vom Handy gewählt, sonst der nächste sichtbare Gegner, sonst 25 m voraus.
-   * Immer innerhalb der Reichweite und im Feld.
+   * Gegner vor dem Spieler: höchstens `maxDeg` neben der Blickrichtung und `range` m weit. `nearest` = der
+   * nächste, `angle` = der mit der kleinsten Abweichung.
    */
-  mapTarget(player: PlayerSim, params: Record<string, number>, target: { x: number; z: number } | null): Vec3 {
-    let x: number;
-    let z: number;
-    if (target) {
-      x = target.x;
-      z = target.z;
-    } else {
-      const enemy = this.nearestOpponent(player, params.range);
-      x = enemy ? enemy.pos.x : player.pos.x + Math.sin(player.aimYaw) * 25;
-      z = enemy ? enemy.pos.z : player.pos.z + Math.cos(player.aimYaw) * 25;
+  frontOpponent(player: PlayerSim, range: number, maxDeg: number, by: 'nearest' | 'angle'): PlayerSim | null {
+    let best: PlayerSim | null = null;
+    let bestScore = Infinity;
+    for (const other of this.sim.players) {
+      if (other === player || !this.canTarget(other, player.id)) continue;
+      const dx = other.pos.x - player.pos.x;
+      const dz = other.pos.z - player.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range || d < 0.1) continue;
+      const angle = Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz)));
+      if (angle > maxDeg * DEG2RAD) continue;
+      const score = by === 'nearest' ? d : angle;
+      if (score < bestScore) {
+        bestScore = score;
+        best = other;
+      }
     }
+    return best;
+  }
+
+  /** Zielpunkt innerhalb der Reichweite und im Feld, auf dem Boden. */
+  private clampTarget(player: PlayerSim, x: number, z: number, range: number): Vec3 {
     const dx = x - player.pos.x;
     const dz = z - player.pos.z;
     const d = Math.hypot(dx, dz);
-    if (d > params.range) {
-      x = player.pos.x + (dx / d) * params.range;
-      z = player.pos.z + (dz / d) * params.range;
+    if (d > range) {
+      x = player.pos.x + (dx / d) * range;
+      z = player.pos.z + (dz / d) * range;
     }
     const t = this.sim.terrain;
     x = Math.max(t.minX + 1, Math.min(t.maxX - 1, x));
     z = Math.max(t.minZ + 1, Math.min(t.maxZ - 1, z));
     return { x, y: this.sim.groundY(x, z), z };
+  }
+
+  /** Kann ein Item diesen Spieler gerade anvisieren? (treffbar, nicht unsichtbar, nicht gerade ausgeknockt) */
+  canTarget(other: PlayerSim, by?: PlayerId | null): boolean {
+    return other.targetable && !other.hidden && other.mode !== 'stunned' && !this.sim.allies(by, other.id);
   }
 
   /**
@@ -311,8 +410,8 @@ export class ItemSystem {
     return victims;
   }
 
-  /** Alle treffbaren Gegner im Kegel vor dem Spieler. */
-  inCone(player: PlayerSim, range: number, coneDeg: number, cover = false): PlayerSim[] {
+  /** Alle treffbaren Gegner im Kegel vor dem Spieler (Richtung `yaw`). */
+  inCone(player: PlayerSim, range: number, coneDeg: number, cover = false, yaw = player.aimYaw): PlayerSim[] {
     const half = (coneDeg * DEG2RAD) / 2;
     return this.sim.players.filter((other) => {
       if (other === player || !this.canTarget(other, player.id)) return false;
@@ -320,7 +419,7 @@ export class ItemSystem {
       const dz = other.pos.z - player.pos.z;
       const d = Math.hypot(dx, dz);
       if (d > range) return false;
-      if (Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz))) > half) return false;
+      if (Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) > half) return false;
       if (cover && d > 0.5) {
         const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
         const dy = other.pos.y - player.pos.y;
@@ -335,7 +434,7 @@ export class ItemSystem {
    * Schuss in Blickrichtung mit Zielhilfe: der Gegner mit der kleinsten Abweichung im Hilfskegel.
    * Liefert Richtung, Reichweite bis zur ersten Deckung und ob die Deckung den Treffer verhindert.
    */
-  aimShot(player: PlayerSim, params: Record<string, number>): { from: Vec3; dir: Vec3; reach: number; target: PlayerSim | null; blocked: boolean } {
+  aimShot(player: PlayerSim, params: Record<string, number>, yaw = player.aimYaw): { from: Vec3; dir: Vec3; reach: number; target: PlayerSim | null; blocked: boolean } {
     const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
     let target: PlayerSim | null = null;
     let bestAngle = params.assistDeg * DEG2RAD;
@@ -345,13 +444,13 @@ export class ItemSystem {
       const dz = other.pos.z - player.pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > params.range || dist < 0.1) continue;
-      const angle = Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz)));
+      const angle = Math.abs(angleDiff(yaw, Math.atan2(dx, dz)));
       if (angle <= bestAngle) {
         bestAngle = angle;
         target = other;
       }
     }
-    let dir = { x: Math.sin(player.aimYaw), y: 0, z: Math.cos(player.aimYaw) };
+    let dir = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
     let reach = params.range;
     if (target) {
       const dx = target.pos.x - from.x;
@@ -364,6 +463,86 @@ export class ItemSystem {
     const blockedAt = this.sim.rayStatic(from, dir, reach);
     if (blockedAt !== null) reach = blockedAt;
     return { from, dir, reach, target, blocked: blockedAt !== null };
+  }
+
+  // ───────────────────────── Adlerauge (Zielfernrohr) ─────────────────────────
+
+  /**
+   * Strahl durchs Fadenkreuz: von der Schulter in Blick- und Neigungsrichtung. Trifft den ersten Gegner vor dem
+   * ersten Hindernis (Wand, Baum, Gelände) – genau dort, wo das Fadenkreuz steht, ohne Einrasten.
+   */
+  scopeRay(player: PlayerSim): { from: Vec3; dir: Vec3; dist: number; target: PlayerSim | null } {
+    const params = ITEMS_BY_ID.get('adlerauge')?.params ?? { range: 150, hitRadius: 0.6 };
+    const yaw = player.aimYaw;
+    const pitch = player.aimPitch;
+    const scale = player.giantScale;
+    const from = {
+      x: player.pos.x - Math.cos(yaw) * SCOPE_SHOULDER * scale,
+      y: player.pos.y + SCOPE_EYE * scale,
+      z: player.pos.z + Math.sin(yaw) * SCOPE_SHOULDER * scale,
+    };
+    const dir = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
+    let dist = this.sim.rayStatic(from, dir, params.range) ?? params.range;
+    let target: PlayerSim | null = null;
+    for (const other of this.sim.players) {
+      if (other === player || !this.canTarget(other, player.id)) continue;
+      const t = rayCapsule(from, dir, other.pos, 0.15 * other.giantScale, 1.75 * other.giantScale, params.hitRadius * other.giantScale);
+      if (t !== null && t < dist) {
+        dist = t;
+        target = other;
+      }
+    }
+    return { from, dir, dist, target };
+  }
+
+  /** Neigung, mit der das Zielfernrohr angelegt wird: auf Brusthöhe über dem Gelände 30 m voraus. */
+  restPitch(player: PlayerSim): number {
+    const d = 30;
+    const x = player.pos.x + Math.sin(player.aimYaw) * d;
+    const z = player.pos.z + Math.cos(player.aimYaw) * d;
+    const eye = player.pos.y + SCOPE_EYE * player.giantScale;
+    return Math.max(-0.6, Math.min(0.45, Math.atan2(this.sim.groundY(x, z) + CHEST - eye, d)));
+  }
+
+  /** Zielfernrohr: feine Drehung, nahe an einem Gegner noch feiner (das Fadenkreuz bremst, rastet aber nicht ein). */
+  scopeSensitivity(player: PlayerSim): number {
+    const params = ITEMS_BY_ID.get('adlerauge')?.params;
+    if (!params) return 1;
+    const ray = this.scopeRay(player);
+    for (const other of this.sim.players) {
+      if (other === player || !this.canTarget(other, player.id)) continue;
+      const cx = other.pos.x - ray.from.x;
+      const cy = other.pos.y + CHEST - ray.from.y;
+      const cz = other.pos.z - ray.from.z;
+      const along = cx * ray.dir.x + cy * ray.dir.y + cz * ray.dir.z;
+      if (along <= 0 || along > params.range) continue;
+      const miss = Math.hypot(cx - ray.dir.x * along, cy - ray.dir.y * along, cz - ray.dir.z * along);
+      if (miss < 1.8 * other.giantScale) return params.sensitivity * params.friction;
+    }
+    return params.sensitivity;
+  }
+
+  /** Laser aller Zielfernrohre neu bestimmen; wer im Strahl steht (oder knapp daneben), wird gewarnt. */
+  private stepLasers(): void {
+    this.lasers.length = 0;
+    for (const player of this.sim.players) player.lasered = false;
+    const params = ITEMS_BY_ID.get('adlerauge')?.params;
+    if (!params) return;
+    for (const player of this.sim.players) {
+      if (!player.scoped) continue;
+      const ray = this.scopeRay(player);
+      const to = { x: ray.from.x + ray.dir.x * ray.dist, y: ray.from.y + ray.dir.y * ray.dist, z: ray.from.z + ray.dir.z * ray.dist };
+      this.lasers.push({ playerId: player.id, from: ray.from, to, targetId: ray.target?.id ?? null, charge: Math.min(1, player.itemAimTime / params.charge) });
+      for (const other of this.sim.players) {
+        if (other === player || this.sim.allies(player.id, other.id)) continue;
+        if (other === ray.target) {
+          other.lasered = true;
+          continue;
+        }
+        const t = rayCapsule(ray.from, ray.dir, other.pos, 0, 2, 2.2);
+        if (t !== null && t < ray.dist + 2) other.lasered = true;
+      }
+    }
   }
 
   // ───────────────────────── Suchdackel ─────────────────────────
@@ -383,10 +562,9 @@ export class ItemSystem {
     return best;
   }
 
-  spawnRocket(owner: PlayerSim, params: Record<string, number>): void {
-    const sin = Math.sin(owner.aimYaw);
-    const cos = Math.cos(owner.aimYaw);
-    const target = this.nearestOpponent(owner, params.lockRange);
+  spawnRocket(owner: PlayerSim, target: PlayerSim | null, yaw: number): void {
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
     this.rockets.push({
       id: this.nextRocketId++,
       ownerId: owner.id,
@@ -599,25 +777,26 @@ const HANDLERS: Record<string, Handler | undefined> = {
   },
 
   /** Flummi-Treter: Riesensprung in Zielrichtung. */
-  flummitreter(system, player, params) {
+  flummitreter(system, player, params, aim) {
     const g = system.sim.bal.player.gravity;
     const up = Math.sqrt(2 * g * params.height);
     const airtime = (2 * up) / g;
-    const forward = params.distance / airtime;
-    player.launch(Math.sin(player.aimYaw) * forward, up, Math.cos(player.aimYaw) * forward);
+    const at = aim.at ?? { x: player.pos.x + Math.sin(aim.yaw) * params.distance, y: 0, z: player.pos.z + Math.cos(aim.yaw) * params.distance };
+    const forward = Math.hypot(at.x - player.pos.x, at.z - player.pos.z) / airtime;
+    player.launch(Math.sin(aim.yaw) * forward, up, Math.cos(aim.yaw) * forward);
     return true;
   },
 
   /** Suchdackel: zielsuchende Rakete auf den nächsten Gegner. */
-  suchdackel(system, player, params) {
-    system.spawnRocket(player, params);
+  suchdackel(system, player, _params, aim) {
+    system.spawnRocket(player, aim.target, aim.yaw);
     return true;
   },
 
   /** Korkenknaller: ein Schuss, trifft sofort. Zielhilfe: der Gegner mit der kleinsten Abweichung im Kegel. */
-  korkenknaller(system, player, params) {
+  korkenknaller(system, player, params, aim) {
     const sim = system.sim;
-    const { from, dir, reach, target, blocked } = system.aimShot(player, params);
+    const { from, dir, reach, target, blocked } = system.aimShot(player, params, aim.yaw);
     let hit = false;
     if (target && !blocked) {
       const result = sim.hitPlayer(target, {
@@ -636,6 +815,7 @@ const HANDLERS: Record<string, Handler | undefined> = {
       from,
       to: { x: from.x + dir.x * reach, y: from.y + dir.y * reach, z: from.z + dir.z * reach },
       hit,
+      itemId: 'korkenknaller',
     });
     return true;
   },
@@ -647,36 +827,44 @@ const HANDLERS: Record<string, Handler | undefined> = {
   },
 
   /** Himmelspost: Luftschlag auf einen Punkt der Karte, mit Vorwarnung. */
-  himmelspost(system, player, params, target) {
-    const pos = system.mapTarget(player, params, target);
+  himmelspost(system, player, params, aim) {
+    const pos = aim.at ?? { ...player.pos };
     const strike = { id: system.newId(), ownerId: player.id, pos, left: params.warning };
     system.strikes.push(strike);
     system.sim.emit({ type: 'strike', action: 'warn', id: strike.id, pos: { ...pos }, radius: params.radius, playerId: player.id });
     return true;
   },
 
-  /** Donnerbüchse: Schrot im Kegel, Deckung zählt. Rückstoss nach hinten oben. */
-  donnerbuechse(system, player, params) {
+  /**
+   * Donnerbüchse: Schrot im breiten Kegel, trifft alle darin (Deckung zählt) – je näher, desto weiter fliegen sie.
+   * Der Rückstoss schiebt den Schützen weg; in der Luft ist er ein Sprung-Boost.
+   */
+  donnerbuechse(system, player, params, aim) {
     const sim = system.sim;
-    const sin = Math.sin(player.aimYaw);
-    const cos = Math.cos(player.aimYaw);
-    for (const other of system.inCone(player, params.range, params.coneDeg, true)) {
+    const yaw = aim.yaw;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    let hits = 0;
+    for (const other of system.inCone(player, params.range, params.coneDeg, true, yaw)) {
       const d = Math.hypot(other.pos.x - player.pos.x, other.pos.z - player.pos.z);
       const ko = d < params.range / 3 ? 3 : d < (params.range * 2) / 3 ? 2 : 1;
-      sim.hitPlayer(other, { by: player.id, cause: 'donnerbuechse', kind: 'projectile', ko: koLevel(ko), dirX: other.pos.x - player.pos.x, dirZ: other.pos.z - player.pos.z });
+      const result = sim.hitPlayer(other, { by: player.id, cause: 'donnerbuechse', kind: 'projectile', ko: koLevel(ko), dirX: other.pos.x - player.pos.x, dirZ: other.pos.z - player.pos.z });
+      if (result === 'knocked') hits++;
     }
     const from = { x: player.pos.x, y: player.pos.y + CHEST, z: player.pos.z };
     for (const ball of sim.balls) {
       const dx = ball.pos.x - player.pos.x;
       const dz = ball.pos.z - player.pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > params.range * 0.6 || d < 0.2 || Math.abs(angleDiff(player.aimYaw, Math.atan2(dx, dz))) > (params.coneDeg * DEG2RAD) / 2) continue;
+      if (d > params.range * 0.6 || d < 0.2 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) > (params.coneDeg * DEG2RAD) / 2) continue;
       ball.push((dx / d) * 6, 2, (dz / d) * 6);
     }
-    sim.emit({ type: 'blastCone', playerId: player.id, pos: { ...from }, yaw: player.aimYaw, range: params.range, coneDeg: params.coneDeg });
+    const air = !player.grounded && !player.riding;
+    sim.emit({ type: 'blastCone', playerId: player.id, pos: { ...from }, yaw, range: params.range, coneDeg: params.coneDeg, hits, air });
     if (!player.riding) {
-      const yaw = player.yaw;
-      player.launch(-sin * params.recoil * 0.55, params.recoil * 0.4, -cos * params.recoil * 0.55);
+      const back = air ? params.recoil * 0.6 : params.recoil;
+      const up = air ? Math.max(player.vel.y, 0) + params.airBoost : 3;
+      player.launch(-sin * back, up, -cos * back);
       player.yaw = yaw;
     }
     return true;
@@ -698,14 +886,14 @@ const HANDLERS: Record<string, Handler | undefined> = {
   },
 
   /** Paparazzo: Blitz im Kegel – wer hinschaut, sieht ein paar Sekunden nur Weiss. */
-  paparazzo(system, player, params) {
+  paparazzo(system, player, params, aim) {
     const victims: PlayerId[] = [];
-    for (const other of system.inCone(player, params.range, params.coneDeg, true)) {
+    for (const other of system.inCone(player, params.range, params.coneDeg, true, aim.yaw)) {
       if (other.shieldLeft > 0) continue;
       other.blindLeft = Math.max(other.blindLeft, params.blind);
       victims.push(other.id);
     }
-    system.sim.emit({ type: 'flash', playerId: player.id, pos: { ...player.pos }, yaw: player.aimYaw, victims });
+    system.sim.emit({ type: 'flash', playerId: player.id, pos: { ...player.pos }, yaw: aim.yaw, victims });
     return true;
   },
 
@@ -715,23 +903,43 @@ const HANDLERS: Record<string, Handler | undefined> = {
     return true;
   },
 
-  /** Adlerauge: Präzisionsschuss über sehr weite Distanz, schleudert das Ziel weit weg. */
+  /** Adlerauge: Schuss genau aufs Fadenkreuz (nur nach voller Ladung, siehe release), schleudert das Ziel weit weg. */
   adlerauge(system, player, params) {
     const sim = system.sim;
-    const { from, dir, reach, target, blocked } = system.aimShot(player, params);
+    const ray = system.scopeRay(player);
     let hit = false;
-    if (target && !blocked) {
-      const result = sim.hitPlayer(target, { by: player.id, cause: 'adlerauge', kind: 'hitscan', ko: koLevel(params.ko), dirX: dir.x, dirZ: dir.z });
+    if (ray.target) {
+      const result = sim.hitPlayer(ray.target, { by: player.id, cause: 'adlerauge', kind: 'hitscan', ko: koLevel(params.ko), dirX: ray.dir.x, dirZ: ray.dir.z });
       hit = result !== 'dodged';
     }
-    sim.emit({ type: 'tracer', playerId: player.id, from, to: { x: from.x + dir.x * reach, y: from.y + dir.y * reach, z: from.z + dir.z * reach }, hit });
+    const to = { x: ray.from.x + ray.dir.x * ray.dist, y: ray.from.y + ray.dir.y * ray.dist, z: ray.from.z + ray.dir.z * ray.dist };
+    sim.emit({ type: 'tracer', playerId: player.id, from: ray.from, to, hit, itemId: 'adlerauge' });
     return true;
   },
 
   /** Miesepeter-Wolke: setzt eine Gewitterwolke, die Gegnern folgt. */
-  miesepeterwolke(system, player, params, target) {
-    const at = system.mapTarget(player, params, target);
+  miesepeterwolke(system, player, params, aim) {
+    const at = aim.at ?? { ...player.pos };
     system.clouds.push({ id: system.newId(), ownerId: player.id, pos: { x: at.x, y: at.y + 9, z: at.z }, left: params.duration, nextBolt: params.interval });
     return true;
   },
 };
+
+/**
+ * Strahl gegen einen senkrechten Zylinder um `pos` (Höhe y0..y1 über den Füssen, Radius r): Abstand entlang des
+ * Strahls bis zur engsten Stelle, falls er den Zylinder streift; sonst null.
+ */
+export function rayCapsule(from: Vec3, dir: Vec3, pos: Vec3, y0: number, y1: number, r: number): number | null {
+  const h2 = dir.x * dir.x + dir.z * dir.z;
+  if (h2 < 1e-6) return null;
+  const t = ((pos.x - from.x) * dir.x + (pos.z - from.z) * dir.z) / h2;
+  if (t < 0) return null;
+  const px = from.x + dir.x * t;
+  const py = from.y + dir.y * t;
+  const pz = from.z + dir.z * t;
+  const horizontal = Math.hypot(px - pos.x, pz - pos.z);
+  const below = pos.y + y0 - py;
+  const above = py - (pos.y + y1);
+  const vertical = Math.max(0, below, above);
+  return Math.hypot(horizontal, vertical) <= r ? t : null;
+}

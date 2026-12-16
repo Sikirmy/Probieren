@@ -73,6 +73,7 @@ import { ShotPreview } from '../render/ShotPreview';
 import { Stage } from '../render/Stage';
 import { BotBrain } from '../sim/Bot';
 import { NavGrid } from '../sim/NavGrid';
+import { SCOPE_EYE, SCOPE_SHOULDER } from '../sim/ItemSystem';
 import type { PlayerSim } from '../sim/PlayerSim';
 import { SimWorld } from '../sim/SimWorld';
 import { idleIntent } from '../sim/types';
@@ -135,6 +136,10 @@ interface PlayerView {
   rank: number;
   /** Takt der Ball-Spur (Partikel-Rest). */
   trailClock: number;
+  /** Zielfernrohr: 0 = aus, 1 = lädt, 2 = bereit (für Ton und Vibration beim Wechsel). */
+  scopeState: number;
+  /** Ein fremder Laser lag im letzten Bild auf dem Spieler (Warnung nur beim Wechsel). */
+  laserWarned: boolean;
 }
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
@@ -198,6 +203,8 @@ export class Game {
   private slowTimer = 0;
   private layoutKey = '';
   private accumulator = 0;
+  /** Hitstop: so lange (s) steht die Simulation kurz still, damit ein Treffer "sitzt". */
+  private hitstop = 0;
   private last = 0;
   private fps = 60;
   private simMs = 0;
@@ -648,6 +655,8 @@ export class Game {
       tile: watched && !this.overviewMode ? this.hud.addTile(seat.name, color, this.sim.bal.shot.angles, this.sim.bal.shot.overchargeMax) : null,
       rank: this.views.length + 1,
       trailClock: 0,
+      scopeState: 0,
+      laserWarned: false,
     };
     const team = this.match?.teamOfPlayer(seat.id);
     if (team !== null && team !== undefined) {
@@ -877,7 +886,8 @@ export class Game {
       for (const pad of this.gamepads.pads.values()) pad.clearEdges();
       this.accumulator = 0;
     } else {
-      this.accumulator += dt;
+      if (this.hitstop > 0) this.hitstop -= dt;
+      else this.accumulator += dt;
       this.rebuilt = false;
       let steps = 0;
       while (this.accumulator >= TICK && steps < MAX_STEPS_PER_FRAME) {
@@ -1006,6 +1016,7 @@ export class Game {
       const finished = p.mode === 'finished';
 
       view.golfer.update(dt, p, x, y, z, yaw);
+      this.scopeFeedback(view);
       // Ausgeknockt im Flug: Farbschweif in der Spielerfarbe, dazu Sternchen.
       if (p.koPhase === 'fly') {
         const color = new THREE.Color(PLAYER_COLORS[view.seat.color].hex).getHex();
@@ -1030,7 +1041,7 @@ export class Game {
       if (finished && p.holedAt !== null && this.sim.time - p.holedAt > CELEBRATE_SECONDS) {
         view.rig.updateOrbit(dt, hp.x, hp.y, hp.z);
       } else {
-        const sniper = p.aimingItem && p.items[p.selected]?.id === 'adlerauge';
+        const sniper = p.scoped;
         view.rig.update(dt, {
           x,
           y,
@@ -1044,6 +1055,14 @@ export class Game {
           cart: p.riding,
           flying: p.koPhase === 'fly',
           zoom: sniper ? (ITEMS_BY_ID.get('adlerauge')?.params.zoom ?? 3) : 1,
+          scope: sniper
+            ? {
+                x: x - Math.cos(aimYaw) * SCOPE_SHOULDER * p.giantScale,
+                y: y + SCOPE_EYE * p.giantScale,
+                z: z + Math.sin(aimYaw) * SCOPE_SHOULDER * p.giantScale,
+                pitch: p.aimPitch,
+              }
+            : null,
         });
       }
       view.ball.update(dt, b, bx, by, bz, view.rig.camera.position, p.inShotRange);
@@ -1068,8 +1087,11 @@ export class Game {
           return def && item ? { icon: def.icon, short: def.short, color: ITEM_CATEGORIES[def.category].hex, charges: item.charges } : null;
         }),
         slot: p.selected,
-        aim: p.aimingItem && !finished ? this.aimText(p) : '',
+        aim: p.aimingItem && !finished && p.itemAimTime >= this.sim.bal.items.tapHoldTime ? this.aimText(p) : '',
         locked: p.locked,
+        lasered: p.lasered,
+        scope: this.scopeCharge(p),
+        scopeOnTarget: p.scoped && this.sim.items.lasers.some((l) => l.playerId === p.id && l.targetId !== null),
         stun: p.mode === 'stunned' ? p.stunLeft : 0,
         shield: p.shieldLeft,
         espresso: p.espressoLeft,
@@ -1360,9 +1382,19 @@ export class Game {
           });
           break;
         }
-        case 'tracer':
-          this.itemViews?.addTracer(e.from, e.to, e.hit);
-          this.particles.burst(e.to.x, e.to.y, e.to.z, { count: 10, colors: [0xfff2a8, 0xffffff], speed: 3, up: 3, life: 0.4 });
+        case 'tracer': {
+          const sniper = e.itemId === 'adlerauge';
+          this.itemViews?.addTracer(e.from, e.to, e.hit, sniper);
+          this.particles.burst(e.to.x, e.to.y, e.to.z, { count: sniper ? 26 : 10, colors: [0xfff2a8, 0xffffff], speed: sniper ? 5 : 3, up: 3, life: 0.4 });
+          if (sniper) {
+            this.particles.burst(e.from.x, e.from.y, e.from.z, { count: 10, colors: [0xdddddd, 0xffffff], speed: 1.2, up: 0.6, life: 0.6, gravity: -0.5 });
+            this.viewOf(e.playerId)?.rig?.shake(0.35);
+          }
+          break;
+        }
+        case 'scopeCancel':
+          this.sound.scopeCancel();
+          this.viewOf(e.playerId)?.tile?.toast('🔭 Zu früh losgelassen – kein Schuss, Munition bleibt', 1.6);
           break;
         case 'lockOn':
           this.sound.lockOn();
@@ -1407,11 +1439,30 @@ export class Game {
           if (who && e.victims.length > 0) this.hud.feed(`📸 ${who.name} blendet ${e.victims.map((id) => this.roster.get(id)?.name ?? '?').join(', ')}`);
           break;
         }
-        case 'blastCone':
-          for (let d = 2; d <= e.range; d += 3) {
-            this.particles.burst(e.pos.x + Math.sin(e.yaw) * d, e.pos.y, e.pos.z + Math.cos(e.yaw) * d, { count: 6, colors: [0xffd53b, 0xff9a3c, 0x555555], speed: 1 + d * 0.3, up: 1, life: 0.35, gravity: 1 });
+        case 'blastCone': {
+          // Mündungsfeuer, Schrot im Kegel, dicker Rauch an der Mündung.
+          const sin = Math.sin(e.yaw);
+          const cos = Math.cos(e.yaw);
+          const mx = e.pos.x + sin * 0.9;
+          const mz = e.pos.z + cos * 0.9;
+          this.particles.burst(mx, e.pos.y, mz, { count: 24, colors: [0xffffff, 0xffe14a, 0xff9a3c], speed: 5, up: 1.5, life: 0.18, gravity: 0 });
+          this.particles.burst(mx, e.pos.y, mz, { count: 22, colors: [0x8a8a8a, 0xb5b5b5, 0x6b6b6b], speed: 1.6, up: 1.2, life: 1.3, gravity: -0.6 });
+          for (let d = 2; d <= e.range; d += 2) {
+            this.particles.burst(e.pos.x + sin * d, e.pos.y, e.pos.z + cos * d, { count: 7, colors: [0xffd53b, 0xff9a3c, 0x555555], speed: 1 + d * 0.35, up: 1, life: 0.3, gravity: 1 });
           }
+          if (e.air) this.particles.burst(e.pos.x, e.pos.y - 0.8, e.pos.z, { count: 16, colors: [0xffffff, 0xdddddd], speed: 3, up: -2, life: 0.5 });
+          this.sendFeedback(e.playerId, 'boom');
+          // Wackeln: der Schütze stark, wer in der Nähe steht etwas.
+          for (const view of this.views) {
+            if (!view.rig) continue;
+            const d = Math.hypot(view.player.pos.x - e.pos.x, view.player.pos.z - e.pos.z);
+            if (view.seat.id === e.playerId) view.rig.shake(e.hits > 0 ? 0.75 : 0.55);
+            else if (d < e.range * 1.5) view.rig.shake(0.35 * (1 - d / (e.range * 1.5)));
+          }
+          // Hitstop: Ein Treffer lässt die Welt einen Wimpernschlag lang stehen.
+          if (e.hits > 0) this.hitstop = Math.max(this.hitstop, ITEMS_BY_ID.get('donnerbuechse')?.params.hitstop ?? 0.06);
           break;
+        }
         case 'cart':
           if (e.action === 'spawn') this.sound.cartHorn();
           else if (e.action === 'sink') this.sound.splash();
@@ -1443,8 +1494,10 @@ export class Game {
         this.sound.gunshot();
         break;
       case 'donnerbuechse':
+        this.sound.shotgun();
+        break;
       case 'adlerauge':
-        this.sound.gunshot(true);
+        this.sound.sniper();
         break;
       case 'suchdackel':
         this.sound.bark();
@@ -1915,6 +1968,9 @@ export class Game {
       bx: round(b.pos.x, 1),
       bz: round(b.pos.z, 1),
       lock: p.locked,
+      laser: p.lasered,
+      scope: round(this.scopeCharge(p), 2),
+      aimAt: this.aimPoint(p),
       blind: round(Math.max(0, p.blindLeft), 1),
       effects: this.effectsOf(p),
       left: this.phaseLeft(),
@@ -1945,6 +2001,46 @@ export class Game {
     return out;
   }
 
+  private viewOf(id: PlayerId): PlayerView | undefined {
+    return this.views.find((v) => v.seat.id === id);
+  }
+
+  /** Zielfernrohr: Ladung 0..1, -1 = nicht im Anschlag. */
+  private scopeCharge(p: PlayerSim): number {
+    if (!p.scoped) return -1;
+    const charge = ITEMS_BY_ID.get('adlerauge')?.params.charge ?? 0.8;
+    return Math.min(1, p.itemAimTime / charge);
+  }
+
+  /** Ton und Vibration, wenn das Zielfernrohr angelegt bzw. geladen ist und wenn ein Laser einen trifft. */
+  private scopeFeedback(view: PlayerView): void {
+    const p = view.player;
+    const charge = this.scopeCharge(p);
+    const state = charge < 0 ? 0 : charge >= 1 ? 2 : 1;
+    if (state !== view.scopeState) {
+      if (state === 1 && view.scopeState === 0) this.sound.scopeIn();
+      if (state === 2) {
+        this.sound.scopeReady();
+        this.sendFeedback(view.seat.id, 'checkpoint');
+      }
+      view.scopeState = state;
+    }
+    if (p.lasered !== view.laserWarned) {
+      view.laserWarned = p.lasered;
+      if (p.lasered) {
+        this.sound.laserWarn();
+        this.sendFeedback(view.seat.id, 'warn');
+      }
+    }
+  }
+
+  /** Zielpunkt des gehaltenen Items (Zielkreis, Landepunkt) für die Minikarte am Handy. */
+  private aimPoint(p: PlayerSim): { x: number; z: number } | null {
+    if (!p.aimingItem) return null;
+    const at = this.sim.items.preview(p)?.at;
+    return at ? { x: round(at.x, 1), z: round(at.z, 1) } : null;
+  }
+
   /** Namen derer, die das gehaltene Item gerade treffen würde. */
   private aimTargetNames(p: PlayerSim): string[] {
     const preview = this.sim.items.preview(p);
@@ -1957,7 +2053,8 @@ export class Game {
     const def = preview ? ITEMS_BY_ID.get(preview.itemId) : undefined;
     if (!preview || !def) return '';
     const names = preview.targets.map((id) => this.roster.get(id)?.name ?? '?');
-    if (preview.shape === 'self' || preview.shape === 'jump') return `${def.icon} ${def.name} – loslassen = einsetzen`;
+    if (preview.shape === 'scope') return '';
+    if (preview.shape === 'self' || preview.shape === 'arc' || preview.shape === 'place') return `${def.icon} ${def.name} – loslassen = einsetzen`;
     return names.length > 0 ? `${def.icon} 🎯 ${names.join(', ')}` : `${def.icon} kein Ziel in Reichweite (${preview.range} m)`;
   }
 

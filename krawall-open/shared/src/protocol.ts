@@ -249,6 +249,8 @@ export interface MsgInput {
   my: number;
   /** Aufsummierter Zieldreh-Winkel in rad (Daumen-Drag oder Gyro); das Display wertet die Differenz aus. */
   ay: number;
+  /** Aufsummierte Neigung beim Zielen mit einem Item (Karte hoch/runter ziehen): Zielfernrohr bzw. Entfernung. */
+  ap?: number;
   /** Bitmaske aus HELD. */
   h: number;
 }
@@ -275,8 +277,6 @@ export interface MsgItem {
   t: 'item';
   a: 'select' | 'use' | 'drop' | 'aim' | 'cancel';
   slot: number;
-  /** Zielpunkt in Weltkoordinaten (Tipp auf die Minikarte) für Items mit Ziel. */
-  target?: Vec2;
 }
 
 export interface MsgEmote {
@@ -401,6 +401,12 @@ export interface MsgYou {
   bz: number;
   /** Zielsuch-Warnung aktiv. */
   lock: boolean;
+  /** Ein fremder Sniper-Laser liegt auf dir. */
+  laser: boolean;
+  /** Zielfernrohr: Ladung 0..1, -1 = nicht im Anschlag. */
+  scope: number;
+  /** Beim Zielen: Mitte des Zielkreises bzw. Landepunkt (für die Minikarte), sonst null. */
+  aimAt: Vec2 | null;
   /** Rest-Blendung in s (Handy wird weiss). */
   blind: number;
   /** Laufende Effekte mit Restzeit in s (für die Effekt-Chips am Handy). */

@@ -25,8 +25,9 @@ export const ITEM_USE_HINTS: Record<ItemUse, string> = {
   self: 'Wirkt sofort auf dich',
   aim: 'Zielt in Blickrichtung',
   auto: 'Sucht sich das Ziel selbst',
-  map: 'Ziel auf der Minikarte antippen',
+  area: 'Zielkreis – beim Zielen ↕ ziehen = Entfernung',
   place: 'Wird vor dir abgelegt',
+  scope: 'Halten = Zielfernrohr, loslassen = Schuss',
 };
 
 export const ITEM_TIER_LABELS: Record<ItemTier, string> = {
