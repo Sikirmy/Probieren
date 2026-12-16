@@ -1,11 +1,12 @@
-// Platzhalter-Golfer aus Primitives mit prozeduraler Animation
-// (Laufen, Springen, Hechtsprung, Ausholen, Schwung, Jubel).
+// Golfer im Spielzeug-Look: kompakter Körper, grosser Kopf mit gemaltem Gesicht, grosse Hände und Schuhe.
+// Prozedurale Animation (Laufen, Springen, Hechtsprung, Ausholen, Schwung, Jubel) mit Squash & Stretch.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DEFAULT_COSMETICS, clamp, damp, lerp } from '@krawall/shared';
 import type { CharacterDef, Cosmetics, PlayerMode } from '@krawall/shared';
 import { buildClub, buildCosmeticHat, buildFace, outfitMaterial } from './cosmetics';
+import { faceGeometry, faceTexture, type Expression } from './face';
+import { OUTLINE_COLOR, outlineShell, toy } from './toon';
 
 /** Was die Animation vom Spieler wissen muss. PlayerSim erfüllt das; die Lobby liefert eine feste Pose. */
 export interface GolferPose {
@@ -84,37 +85,36 @@ const GESTURE_TIME = 0.55;
 
 const SKIN = 0xffd7b0;
 const PANTS = 0x2c3140;
+const GLOVE = 0xfbfbf7;
+const HAIR_COLORS = [0x5a3418, 0x2a1d14, 0xe8b64a, 0xb5502a, 0x7a4a26, 0x26262e, 0xd98a3a, 0xa7a3a0];
 
 const BUILD_SCALE: Record<CharacterDef['build'], [number, number]> = {
   normal: [1, 1],
-  rund: [1.22, 0.94],
-  lang: [0.9, 1.1],
+  rund: [1.18, 0.94],
+  lang: [0.92, 1.1],
   klein: [1.02, 0.86],
 };
 
-/** Drei Helligkeitsstufen: Cartoon-Schattierung (Cel-Shading) für alle Golfer. */
-let toonRamp: THREE.DataTexture | null = null;
-function toon(color: THREE.ColorRepresentation): THREE.MeshToonMaterial {
-  if (!toonRamp) {
-    toonRamp = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1);
-    toonRamp.minFilter = toonRamp.magFilter = THREE.NearestFilter;
-    toonRamp.needsUpdate = true;
-  }
-  return new THREE.MeshToonMaterial({ color, gradientMap: toonRamp });
-}
+/**
+ * Proportionen (Meter, Füsse auf 0): kompakter Körper, grosser Kopf, grosse Hände und Schuhe.
+ * Hüte und Gesichts-Kosmetik sind für einen Kopf mit Mitte 1,6 m und Radius 0,28 gebaut und werden
+ * mit HEAD_SCALE um die Kopfmitte vergrössert.
+ */
+const HEAD_Y = 1.5;
+const HEAD_R = 0.42;
+const HEAD_SCALE = HEAD_R / 0.28;
+const SHOULDER_Y = 1.02;
+const HIP_Y = 0.5;
+const LEG_LEN = 0.4;
+const ARM_LEN = 0.34;
+/** Höhe der Sterne über dem Kopf (Knockout). */
+const STAR_Y = HEAD_Y + HEAD_R + 0.32;
 
-/** Dunkler Umriss: dieselbe Form etwas grösser, nur die Rückseiten (gilt für Rumpf und Kopf). */
-const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1b1f2a, side: THREE.BackSide });
-function outline(mesh: THREE.Mesh, grow: number): THREE.Mesh {
-  const shell = new THREE.Mesh(mesh.geometry, OUTLINE);
-  shell.position.copy(mesh.position);
-  shell.scale.copy(mesh.scale).multiplyScalar(grow);
-  shell.userData.outline = true;
-  return shell;
-}
+/** Gemeinsamer Umriss (pro Golfer geklont, damit er sich ausblenden lässt). */
+const OUTLINE = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide });
 
 /** Arm oder Bein: runde Kapsel, am oberen Ende drehbar; unten Hand bzw. Schuh. */
-function limb(radius: number, length: number, material: THREE.Material, end?: THREE.Mesh): THREE.Group {
+function limb(radius: number, length: number, material: THREE.Material, end?: THREE.Object3D): THREE.Group {
   const pivot = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(0.01, length - radius * 2), 4, 10), material);
   mesh.position.y = -length / 2;
@@ -122,24 +122,45 @@ function limb(radius: number, length: number, material: THREE.Material, end?: TH
   pivot.add(mesh);
   if (end) {
     end.position.y += -length;
-    end.castShadow = true;
+    end.traverse((o) => (o.castShadow = true));
     pivot.add(end);
   }
   return pivot;
+}
+
+/** Rumpf als Drehkörper: unten bauchig (Hose), oben schmaler (Hemd). */
+function torsoGeometry(from: number, to: number): THREE.LatheGeometry {
+  // Profil: Radius über der Höhe (0 = Hüfte unten, 1 = Schultern).
+  const profile = (t: number) => 0.26 + Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.12 - t * 0.06;
+  const points: THREE.Vector2[] = [];
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const t = from + ((to - from) * i) / n;
+    let r = profile(t);
+    // Oben und unten rund schliessen.
+    if (t > 0.86) r *= Math.sqrt(Math.max(0, 1 - ((t - 0.86) / 0.14) ** 2)) * 0.6 + 0.4 * (1 - (t - 0.86) / 0.14);
+    if (t < 0.08) r *= Math.sqrt(Math.max(0.0, 1 - ((0.08 - t) / 0.08) ** 2));
+    points.push(new THREE.Vector2(Math.max(0.001, r), t * 0.62));
+  }
+  return new THREE.LatheGeometry(points, 22);
 }
 
 export class GolferView {
   readonly root = new THREE.Group();
   /** Neigt/duckt den ganzen Körper (Hechtsprung). */
   private readonly body = new THREE.Group();
+  /** Kopf mit Gesicht und Hut: wackelt leicht nach. */
+  private readonly head = new THREE.Group();
   private readonly legL: THREE.Group;
   private readonly legR: THREE.Group;
   private readonly armL: THREE.Group;
   private readonly armR: THREE.Group;
   private readonly shield: THREE.Mesh;
   private readonly stars: THREE.Group;
-  private readonly clubMat: THREE.MeshLambertMaterial;
+  private readonly clubMat: THREE.MeshToonMaterial;
   private readonly flame: THREE.Mesh;
+  private readonly faceMat: THREE.MeshBasicMaterial;
+  private expression: Expression = 'neutral';
   private readonly materials: THREE.Material[] = [];
   private readonly baseScale = new THREE.Vector3();
   /** Propellermütze: dreht sich. */
@@ -158,68 +179,122 @@ export class GolferView {
   private dive = 0;
   /** Überschlag im Knockout (rad um die Querachse). */
   private tumble = 0;
+  /** Squash & Stretch: Feder um 0 (+ = in die Länge gezogen, − = plattgedrückt). */
+  private squash = 0;
+  private squashVel = 0;
+  private wasGrounded = true;
+  private airVelY = 0;
+  private lastSinceShot = 99;
+  private lastSinceMelee = 99;
+  private lastSinceItem = 99;
+  private nextBlink = 2;
+  private headWobble = 0;
 
   constructor(colorHex: string, character: CharacterDef, cosmetics: Cosmetics = DEFAULT_COSMETICS) {
     const color = new THREE.Color(colorHex);
     const dark = color.clone().multiplyScalar(0.62);
-    const shirt = toon(color);
-    const sleeve = toon(dark);
-    const pants = toon(PANTS);
-    const skin = toon(SKIN);
-    const hatMat = toon(dark);
-    const shoe = toon(0xf4f4f4);
+    const shirt = toy(color);
+    const sleeve = toy(color);
+    const pants = toy(PANTS, { rim: 0.2 });
+    const skin = toy(SKIN, { rim: 0.22 });
+    const hatMat = toy(dark);
+    const glove = toy(GLOVE, { rim: 0.2 });
+    const shoeMat = toy(dark, { rim: 0.25 });
+    const soleMat = toy(0xfdf6e8, { rim: 0 });
 
-    // Rumpf: abgerundet, oben etwas schmaler; darunter die Hüfte in Hosenfarbe.
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.31, 0.26, 6, 14), outfitMaterial(cosmetics.outfit, colorHex) ?? shirt);
-    torso.position.y = 1.0;
-    torso.scale.set(1, 1, 0.82);
-    torso.castShadow = true;
-    const hips = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65), pants);
-    hips.position.y = 0.74;
-    hips.scale.set(1, 0.75, 0.82);
-    hips.castShadow = true;
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), skin);
-    head.position.y = 1.6;
-    head.scale.set(1, 0.96, 0.95);
-    head.castShadow = true;
-    // Cartoon-Augen: weisse Augäpfel, dunkle Pupillen mit Lichtpunkt; dazu eine kleine Nase.
-    const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const dark2 = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
-    // Alles Weisse (Augäpfel, Lichtpunkte) und alles Dunkle (Pupillen) je als eine Geometrie: 2 statt 6 Meshes.
-    const whites: THREE.BufferGeometry[] = [];
-    const pupils: THREE.BufferGeometry[] = [];
-    for (const side of [1, -1]) {
-      whites.push(new THREE.SphereGeometry(0.068, 12, 10).scale(1, 1.2, 0.6).translate(0.1 * side, 1.645, 0.2));
-      whites.push(new THREE.SphereGeometry(0.012, 6, 4).translate(0.1 * side + 0.012, 1.656, 0.262));
-      pupils.push(new THREE.SphereGeometry(0.038, 10, 8).scale(1, 1.15, 0.5).translate(0.1 * side, 1.64, 0.243));
+    // Rumpf: Hose unten, Hemd oben, dazwischen ein Gürtel mit goldener Schnalle.
+    const torso = new THREE.Mesh(torsoGeometry(0.3, 1), outfitMaterial(cosmetics.outfit, colorHex) ?? shirt);
+    const hips = new THREE.Mesh(torsoGeometry(0, 0.32), pants);
+    for (const m of [torso, hips]) {
+      m.position.y = HIP_Y - 0.04;
+      m.castShadow = true;
     }
-    const eyes = new THREE.Group();
-    eyes.add(new THREE.Mesh(mergeGeometries(whites), white), new THREE.Mesh(mergeGeometries(pupils), dark2));
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), toon(0xf5b98f));
-    nose.position.set(0, 1.575, 0.27);
-    const eyeL = eyes;
-    const eyeR = nose;
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.035, 6, 24).rotateX(Math.PI / 2), toy(0x3a2a1c, { rim: 0 }));
+    belt.position.y = HIP_Y - 0.04 + 0.3 * 0.62;
+    const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.018, 5, 4).rotateZ(Math.PI / 4), toy(0xffcf3a, { emissive: 0x3a2800 }));
+    buckle.position.set(0, belt.position.y, 0.375);
 
-    const shoeGeo = new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    // Kopf: grosse Kugel, Ohren, runde Nase, gemaltes Gesicht.
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 28, 20), skin);
+    headMesh.scale.set(1, 0.95, 0.96);
+    headMesh.castShadow = true;
+    const ears = new THREE.Group();
+    for (const side of [1, -1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), skin);
+      ear.scale.set(0.55, 1, 0.8);
+      ear.position.set(side * HEAD_R * 0.97, -0.02, -0.02);
+      ears.add(ear);
+    }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), toy(0xffbf94, { rim: 0.15 }));
+    nose.scale.set(1.1, 0.9, 1);
+    nose.position.set(0, -0.03, HEAD_R * 0.96);
+    this.faceMat = new THREE.MeshBasicMaterial({ map: faceTexture('neutral'), transparent: true, depthWrite: false });
+    const face = new THREE.Mesh(faceGeometry(HEAD_R * 1.005), this.faceMat);
+    face.scale.copy(headMesh.scale);
+    face.renderOrder = 1;
+    // Haare: Hinterkopf und Scheitel, vorn ein kurzer Pony – Farbe und Schnitt hängen am Charakter.
+    const hairIndex = [...character.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const hairMat = toy(HAIR_COLORS[hairIndex % HAIR_COLORS.length], { rim: 0.25 });
+    const hairBack = new THREE.Mesh(
+      new THREE.SphereGeometry(HEAD_R * 1.045, 24, 14, Math.PI / 2 + 0.75, Math.PI * 2 - 1.5, 0, Math.PI * 0.64),
+      hairMat,
+    );
+    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R * 1.05, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.27), hairMat);
+    for (const m of [hairBack, hairTop]) {
+      m.scale.copy(headMesh.scale);
+      m.castShadow = true;
+    }
+    this.head.add(hairBack, hairTop);
+    if (hairIndex % 3 === 0) {
+      // Strubbel-Locke oben
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 8), hairMat);
+      tuft.position.set(0.05, HEAD_R * 0.98, 0.12);
+      tuft.rotation.set(0.5, 0, -0.4);
+      this.head.add(tuft);
+    }
+    this.head.position.y = HEAD_Y;
+    this.head.add(headMesh, outlineShell(headMesh, 1.05, OUTLINE), ears, face, nose);
+
+    // Grosse Schuhe mit heller Sohle, grosse Handschuhe mit Stulpe.
+    const shoeGeo = new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    const soleGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.05, 16);
     const makeShoe = () => {
-      const m = new THREE.Mesh(shoeGeo, shoe);
-      m.scale.set(1, 0.8, 1.55);
-      m.position.set(0, -0.06, 0.06);
-      return m;
+      const g = new THREE.Group();
+      const upper = new THREE.Mesh(shoeGeo, shoeMat);
+      upper.scale.set(1, 1.05, 1.6);
+      upper.position.y = 0.02;
+      const sole = new THREE.Mesh(soleGeo, soleMat);
+      sole.scale.set(1, 1, 1.6);
+      g.add(upper, sole);
+      g.position.set(0, -0.08, 0.08);
+      return g;
     };
-    const handGeo = new THREE.SphereGeometry(0.085, 10, 8);
-    this.legL = limb(0.1, 0.6, pants, makeShoe());
-    this.legR = limb(0.1, 0.6, pants, makeShoe());
-    this.legL.position.set(0.14, 0.62, 0);
-    this.legR.position.set(-0.14, 0.62, 0);
-    this.armL = limb(0.075, 0.5, sleeve, new THREE.Mesh(handGeo, skin));
-    this.armR = limb(0.075, 0.5, sleeve, new THREE.Mesh(handGeo, skin));
-    this.armL.position.set(0.4, 1.28, 0);
-    this.armR.position.set(-0.4, 1.28, 0);
+    const handGeo = new THREE.SphereGeometry(0.125, 14, 12);
+    const cuffGeo = new THREE.TorusGeometry(0.085, 0.04, 6, 14).rotateX(Math.PI / 2);
+    const makeHand = () => {
+      const g = new THREE.Group();
+      const hand = new THREE.Mesh(handGeo, glove);
+      hand.scale.set(1, 1.05, 0.9);
+      hand.position.y = -0.06;
+      const cuff = new THREE.Mesh(cuffGeo, glove);
+      cuff.position.y = 0.06;
+      // Daumen
+      const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), glove);
+      thumb.position.set(0, -0.02, 0.11);
+      g.add(hand, cuff, thumb);
+      return g;
+    };
+    this.legL = limb(0.11, LEG_LEN, pants, makeShoe());
+    this.legR = limb(0.11, LEG_LEN, pants, makeShoe());
+    this.legL.position.set(0.16, HIP_Y, 0);
+    this.legR.position.set(-0.16, HIP_Y, 0);
+    this.armL = limb(0.085, ARM_LEN, sleeve, makeHand());
+    this.armR = limb(0.085, ARM_LEN, sleeve, makeHand());
+    this.armL.position.set(0.37, SHOULDER_Y, 0);
+    this.armR.position.set(-0.37, SHOULDER_Y, 0);
 
     // Schläger in der rechten Hand (Skin aus der Kosmetik)
-    this.clubMat = new THREE.MeshLambertMaterial({ color: 0x40454f });
+    this.clubMat = toy(0x40454f, { rim: 0.4 });
     const { group: club, tip } = buildClub(cosmetics.clubSkin, this.clubMat);
     // Düsen-Driver: Flamme am Schlägerkopf.
     this.flame = new THREE.Mesh(
@@ -230,7 +305,7 @@ export class GolferView {
     this.flame.rotation.x = -Math.PI / 2;
     this.flame.visible = false;
     club.add(this.flame);
-    club.position.y = -0.52;
+    club.position.y = -ARM_LEN - 0.06;
     club.rotation.x = -0.55;
     this.armR.add(club);
 
@@ -243,10 +318,15 @@ export class GolferView {
       hat = built.group;
       this.spinner = built.spinner;
     }
-    // Gesichts-Kosmetik sitzt vor den neuen, grösseren Augen.
-    const face = buildFace(cosmetics.face);
-    face.position.z = 0.03;
-    this.body.add(torso, outline(torso, 1.06), hips, head, outline(head, 1.07), eyeL, eyeR, this.armL, this.armR, hat, face);
+    // Hut und Gesichts-Kosmetik sind für den kleinen Kopf gebaut: um dessen Mitte vergrössern.
+    const faceItems = buildFace(cosmetics.face);
+    const dress = new THREE.Group();
+    dress.add(hat, faceItems);
+    dress.scale.setScalar(HEAD_SCALE);
+    dress.position.y = -1.6 * HEAD_SCALE;
+    faceItems.position.z = 0.012;
+    this.head.add(dress);
+    this.body.add(torso, outlineShell(torso, 1.05, OUTLINE), hips, belt, buckle, this.head, this.armL, this.armR);
 
     // Emote-Blase über dem Kopf (Sprite, immer zur Kamera gedreht).
     this.emoteMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
@@ -263,17 +343,25 @@ export class GolferView {
     this.shield.visible = false;
     this.shield.renderOrder = 4;
 
-    // Sterne über dem Kopf, solange der Golfer gestunnt ist.
+    // Sterne über dem Kopf, solange der Golfer benommen ist: fünfzackig, gelb mit Umriss.
     this.stars = new THREE.Group();
-    const starGeo = new THREE.OctahedronGeometry(0.11);
-    const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 === 0 ? 0.15 : 0.065;
+      if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.04, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 });
+    starGeo.center();
+    const starMat = toy(0xffe14a, { emissive: 0x4a3a00 });
     for (let i = 0; i < 3; i++) {
       const star = new THREE.Mesh(starGeo, starMat);
       const a = (i / 3) * Math.PI * 2;
-      star.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+      star.position.set(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5);
       this.stars.add(star);
     }
-    this.stars.position.y = 2.25;
+    this.stars.position.y = STAR_Y;
     this.stars.visible = false;
 
     this.root.add(this.body, this.legL, this.legR, this.shield, this.stars, this.emote);
@@ -294,6 +382,18 @@ export class GolferView {
     });
     // Erst nach vorn kippen (Hechtsprung), dann in Blickrichtung drehen.
     this.root.rotation.order = 'YXZ';
+  }
+
+  /** Gesichtsausdruck setzen (Textur wird nur bei einem Wechsel getauscht). */
+  private setExpression(expression: Expression): void {
+    if (expression === this.expression) return;
+    this.expression = expression;
+    this.faceMat.map = faceTexture(expression);
+  }
+
+  /** Stoss auf die Squash-&-Stretch-Feder (+ = strecken, − = stauchen). */
+  private kick(amount: number): void {
+    this.squashVel += amount;
   }
 
   private updateEmote(dt: number, hidden: boolean): void {
@@ -386,12 +486,15 @@ export class GolferView {
     this.root.visible = player.mode !== 'respawning' && !blink;
     this.shield.visible = player.shieldLeft > 0 && (player.shieldLeft > 1 || Math.floor(this.time * 10) % 2 === 0);
     this.stars.visible = player.koPhase === 'lie' || player.koPhase === 'getup';
-    this.stars.rotation.y = this.time * 7;
+    this.stars.rotation.y = this.time * 4;
+    for (const star of this.stars.children) star.rotation.y = this.time * 3;
     if (this.spinner) this.spinner.rotation.y += dt * (8 + Math.hypot(player.vel.x, player.vel.z) * 3);
     this.updateEmote(dt, player.invisibleLeft > 0);
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
     this.root.scale.copy(this.baseScale).multiplyScalar(player.giantScale);
+    this.updateFace(dt, player);
+    this.updateSquash(dt, player);
     // Düsen-Driver geladen: Schlägerkopf glüht, Flamme flackert.
     const boosted = player.superShot !== null;
     this.clubMat.color.setHex(boosted ? 0xff6a00 : 0x40454f);
@@ -553,7 +656,13 @@ export class GolferView {
     this.lean = lerp(this.lean, lean, k);
     this.crouch = lerp(this.crouch, crouch, k);
     this.body.rotation.x = this.lean;
-    this.body.position.y = -this.crouch + Math.sin(this.time * 2.2) * 0.008;
+    // Hüpfender Gang: bei jedem Schritt kurz hoch, der Kopf wackelt nach.
+    const stride = player.grounded && player.mode === 'normal' ? clamp(speed / 3, 0, 1) : 0;
+    const bob = Math.abs(Math.sin(this.walkPhase)) * 0.07 * stride;
+    this.body.position.y = -this.crouch + Math.sin(this.time * 2.2) * 0.008 + bob;
+    this.headWobble = lerp(this.headWobble, Math.sin(this.walkPhase) * 0.09 * stride, k);
+    this.head.rotation.z = this.headWobble;
+    this.head.rotation.x = -this.lean * 0.4 + Math.sin(this.time * 1.3) * 0.02;
     this.body.position.z = this.lean * 0.25;
     this.dive = lerp(this.dive, dive, damp(26, dt));
     if (player.mode === 'stunned' && player.koPhase) {
@@ -563,6 +672,57 @@ export class GolferView {
     this.tumble = 0;
     this.root.rotation.x = this.dive;
     this.root.position.y += hop + this.dive * 0.25;
+    // Squash & Stretch: Volumen bleibt ungefähr erhalten.
+    const sq = clamp(this.squash, -0.45, 0.45);
+    this.root.scale.y *= 1 + sq;
+    const side = 1 - sq * 0.5;
+    this.root.scale.x *= side;
+    this.root.scale.z *= side;
+  }
+
+  /** Gesichtsausdruck aus dem Zustand: Jubel, Ausholen, Knockout, Blinzeln … */
+  private updateFace(dt: number, player: GolferPose): void {
+    let expression: Expression = 'neutral';
+    if (player.mode === 'finished') expression = 'cheer';
+    else if (player.koPhase === 'fly') expression = 'surprise';
+    else if (player.koPhase === 'lie') expression = 'dizzy';
+    else if (player.koPhase === 'getup') expression = 'ouch';
+    else if (player.charge !== null) expression = 'focus';
+    else if (player.sinceShot < 0.9 || player.sinceItem < 0.6 || this.emoteLeft > 0) expression = 'happy';
+    else if (player.mode === 'dive' || !player.grounded) expression = player.vel.y < -6 ? 'surprise' : 'neutral';
+    else if (player.mode === 'driving' || player.mode === 'passenger') expression = 'happy';
+    if (expression === 'neutral') {
+      this.nextBlink -= dt;
+      if (this.nextBlink < 0.12) expression = 'blink';
+      if (this.nextBlink <= 0) this.nextBlink = 2.2 + Math.random() * 2.5;
+    }
+    this.setExpression(expression);
+  }
+
+  /** Federt nach Sprung, Landung, Schlag und Schwung (Squash & Stretch). */
+  private updateSquash(dt: number, player: GolferPose): void {
+    if (player.mode === 'stunned') {
+      this.squash = this.squashVel = 0;
+      this.wasGrounded = player.grounded;
+      return;
+    }
+    // Absprung: strecken. Landung: je nach Fallhöhe plattdrücken.
+    if (this.wasGrounded && !player.grounded && player.vel.y > 2) this.kick(2.6);
+    if (!this.wasGrounded && player.grounded) this.kick(-Math.min(5.5, 0.9 + Math.max(0, -this.airVelY) * 0.32));
+    if (!player.grounded) this.airVelY = player.vel.y;
+    this.wasGrounded = player.grounded;
+    // Schlag, Schlägerschwung, Item-Einsatz: kurzer Ruck.
+    if (player.sinceShot < this.lastSinceShot) this.kick(3.2);
+    if (player.sinceMelee < this.lastSinceMelee) this.kick(2.2);
+    if (player.sinceItem < this.lastSinceItem) this.kick(1.8);
+    this.lastSinceShot = player.sinceShot;
+    this.lastSinceMelee = player.sinceMelee;
+    this.lastSinceItem = player.sinceItem;
+    // Beim Aufladen duckt er sich zusammen, im Flug nach oben bleibt er gestreckt.
+    const rest = player.charge !== null ? -0.1 * Math.min(1, player.charge) : !player.grounded ? clamp(player.vel.y * 0.012, -0.06, 0.12) : 0;
+    const step = Math.min(dt, 1 / 30);
+    this.squashVel += (-(this.squash - rest) * 240 - this.squashVel * 13) * step;
+    this.squash += this.squashVel * step;
   }
 
   /**
