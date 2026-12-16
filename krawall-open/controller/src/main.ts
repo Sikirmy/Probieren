@@ -23,6 +23,7 @@ let profile = loadProfile();
 let lobbyState: LobbyState | null = null;
 let phase: MatchPhase = 'lobby';
 let phaseLeft = 0;
+let phasePreview = false;
 let screen: Screen = 'join';
 /** Stille Rückkehr nach Neuladen: Scheitert sie, erscheint einfach der Beitritts-Bildschirm. */
 let resuming = false;
@@ -100,7 +101,7 @@ function refresh(): void {
         : '';
   lobby.update(lobbyState, conn.id, conn.room);
   lobby.setStatus(status);
-  pad.setContext(lobbyState, conn.id, phase, phaseLeft);
+  pad.setContext(lobbyState, conn.id, phase, phaseLeft, phasePreview);
   pad.setStatus(status);
   watch.setContext(conn.id, conn.room, phase);
   watch.setStatus(status);
@@ -124,6 +125,7 @@ conn.onMessage = (message) => {
     case 'phase':
       phase = message.phase;
       phaseLeft = message.left;
+      phasePreview = message.preview === true;
       refresh();
       break;
     case 'ping':

@@ -16,14 +16,15 @@
     "start": "npm run start -w @krawall/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "e2e": "node e2e/handy.e2e.cjs && node e2e/lobby.e2e.cjs && node e2e/match.e2e.cjs && node e2e/kampf.e2e.cjs && node e2e/chaos.e2e.cjs && node e2e/modi.e2e.cjs && node e2e/geraete.e2e.cjs",
+    "e2e": "node e2e/handy.e2e.cjs && node e2e/lobby.e2e.cjs && node e2e/match.e2e.cjs && node e2e/kampf.e2e.cjs && node e2e/chaos.e2e.cjs && node e2e/modi.e2e.cjs && node e2e/geraete.e2e.cjs && node e2e/intro.e2e.cjs",
     "e2e:handy": "node e2e/handy.e2e.cjs",
     "e2e:lobby": "node e2e/lobby.e2e.cjs",
     "e2e:match": "node e2e/match.e2e.cjs",
     "e2e:kampf": "node e2e/kampf.e2e.cjs",
     "e2e:chaos": "node e2e/chaos.e2e.cjs",
     "e2e:modi": "node e2e/modi.e2e.cjs",
-    "e2e:geraete": "node e2e/geraete.e2e.cjs"
+    "e2e:geraete": "node e2e/geraete.e2e.cjs && node e2e/intro.e2e.cjs",
+    "e2e:intro": "node e2e/intro.e2e.cjs"
   },
   "engines": {
     "node": ">=20"

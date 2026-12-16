@@ -15,6 +15,7 @@ async function boot(): Promise<void> {
   // ?botviews gibt auch Bots eine Kachel.
   const params = new URLSearchParams(location.search);
   const requested = params.get('hole');
+  game.introEnabled = !params.has('nointro');
   game.boot(requested && HOLES.has(requested) ? requested : null, params.has('solo'), params.has('botviews'));
 
   // Für die Konsole und den End-to-End-Test: in der Entwicklung immer, sonst mit ?debug.

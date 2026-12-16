@@ -395,6 +395,9 @@ export class Hud {
   private readonly finalNumber: HTMLDivElement;
   private readonly finalLabel: HTMLDivElement;
   private readonly banner: HTMLDivElement;
+  /** Kurs-Vorschau: Kino-Balken, Loch-Titel und Fortschritt. */
+  private readonly intro: HTMLDivElement;
+  private readonly introBar: HTMLElement;
   private readonly result: HTMLDivElement;
   private readonly emoteFeed: HTMLDivElement;
   private readonly note: HTMLDivElement;
@@ -451,6 +454,8 @@ export class Hud {
     );
     this.lobby = new LobbyScreen(root);
     this.banner = el('div', 'banner card', root);
+    this.intro = el('div', 'intro', root);
+    this.introBar = document.createElement('i');
     this.result = el('div', 'result card', root);
     this.join = new JoinCard(root, 'join-overlay hidden', 'Wer jetzt beitritt, schaut zu und spielt ab der nächsten Lobby mit · J blendet aus');
     this.debug = el('pre', 'debug card', root);
@@ -581,6 +586,33 @@ export class Hud {
 
   hideBanner(): void {
     this.banner.classList.remove('show');
+  }
+
+  /** Kurs-Vorschau einblenden: Kino-Balken oben und unten, unten links der Titel des Lochs. */
+  showIntro(info: { top: string; name: string; sub: string; skip: string }): void {
+    this.intro.innerHTML =
+      '<div class="lb lb-top"></div><div class="lb lb-bottom"></div>' +
+      '<div class="intro-card"><div class="intro-top"></div><div class="intro-name"></div><div class="intro-sub"></div></div>' +
+      '<div class="intro-skip"></div><div class="intro-progress"></div>';
+    const card = this.intro.querySelector('.intro-card') as HTMLElement;
+    (card.children[0] as HTMLElement).textContent = info.top;
+    (card.children[1] as HTMLElement).textContent = info.name;
+    (card.children[2] as HTMLElement).textContent = info.sub;
+    (this.intro.querySelector('.intro-skip') as HTMLElement).textContent = info.skip;
+    this.introBar.style.width = '0%';
+    this.intro.querySelector('.intro-progress')?.appendChild(this.introBar);
+    this.root.dataset.intro = '1';
+    // Erst im nächsten Frame einblenden, damit die Übergänge greifen.
+    requestAnimationFrame(() => this.intro.classList.add('show'));
+  }
+
+  setIntroProgress(progress: number): void {
+    this.introBar.style.width = `${Math.round(progress * 1000) / 10}%`;
+  }
+
+  hideIntro(): void {
+    this.intro.classList.remove('show');
+    delete this.root.dataset.intro;
   }
 
   /** Ergebnistafel: nach jedem Loch mit der Erklärung jedes Punkts, am Ende mit dem Endstand. */

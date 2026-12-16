@@ -153,6 +153,8 @@ export class Pad {
   private vipName = '';
   private phase: MatchPhase = 'playing';
   private phaseLeft = 0;
+  /** Kurs-Vorschau am Display läuft. */
+  private preview = false;
   private ranking: RankingRow[] = [];
   private teams: TeamRow[] | undefined;
   private holeIndex = 0;
@@ -799,7 +801,8 @@ export class Pad {
   }
 
   /** Wer bin ich, wer ist VIP, in welcher Phase ist die Runde – kommt aus `welcome`, `lobby` und `phase`. */
-  setContext(lobby: LobbyState, myId: string | null, phase: MatchPhase, left: number): void {
+  setContext(lobby: LobbyState, myId: string | null, phase: MatchPhase, left: number, preview = false): void {
+    this.preview = preview;
     const me = lobby.players.find((p) => p.id === myId);
     const vip = lobby.players.find((p) => p.isVip);
     this.myId = myId;
@@ -907,6 +910,12 @@ export class Pad {
         ranking = this.ranking;
         wait = this.waitText();
         if (this.isVip) again = 'Weiter';
+      } else if (this.phase === 'holeIntro' && this.preview) {
+        // Kurs-Vorschau: Blick auf den Fernseher, der VIP kann abkürzen.
+        text = '🎬 Kurs-Vorschau';
+        sub = 'Schau auf den grossen Bildschirm – gleich geht’s los!';
+        if (this.isVip) again = '⏭ Überspringen';
+        else wait = this.vipName ? `👑 ${this.vipName} kann die Vorschau überspringen` : '';
       } else if (this.mode === 'respawn') text = '💦 Zurück zum Checkpoint …';
       else if (this.mode === 'stunned') text = '💥 Weggeflogen!';
       else if (this.mode === 'spectate' && this.you) {

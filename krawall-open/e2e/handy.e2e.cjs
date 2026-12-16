@@ -39,7 +39,7 @@ let diag = async () => {};
   const displayCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const display = await displayCtx.newPage();
   watch(display, 'display');
-  await display.goto(BASE + '/?debug', { waitUntil: 'load' }); // ?debug legt window.game offen
+  await display.goto(BASE + '/?debug&nointro', { waitUntil: 'load' }); // ?debug legt window.game offen
   await display.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.join-lobby .join-code')?.textContent ?? ''), null, { timeout: 30000 });
   const room = await display.textContent('.join-lobby .join-code');
   check('Display startet in der Lobby', (await display.evaluate(() => window.game.phaseName)) === 'lobby');

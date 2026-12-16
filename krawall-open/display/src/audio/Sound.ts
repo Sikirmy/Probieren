@@ -322,6 +322,13 @@ export class Sound {
     this.noise(0.22, { volume: 0.12, filter: 'bandpass', freq: 1800, freqTo: 500, q: 1.5 });
   }
 
+  /** Kurs-Vorschau: Windrauschen beim Abheben der Kamera und ein kleiner Fanfaren-Dreiklang. */
+  whoosh(): void {
+    if (!this.ready('whoosh', 1)) return;
+    this.noise(1.2, { volume: 0.1, filter: 'bandpass', freq: 400, freqTo: 1600, q: 0.8 });
+    [523, 659, 784].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', volume: 0.07, at: 0.25 + i * 0.12 }));
+  }
+
   jump(): void {
     if (!this.ready('jump', 0.08)) return;
     this.tone(330, 0.14, { type: 'square', volume: 0.06, slideTo: 660 });

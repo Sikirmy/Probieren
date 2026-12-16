@@ -61,6 +61,7 @@ import { RemoteInput } from '../net/RemoteInput';
 import { BallView } from '../render/BallView';
 import { BlobShadows } from '../render/BlobShadows';
 import { CameraRig } from '../render/CameraRig';
+import { CourseFlyover } from '../render/CourseFlyover';
 import { CourseView } from '../render/CourseView';
 import { disposeObject } from '../render/dispose';
 import { GolferView } from '../render/GolferView';
@@ -210,6 +211,10 @@ export class Game {
   private readonly wasGrounded = new WeakMap<PlayerSim, boolean>();
   /** Hitstop: so lange (s) steht die Simulation kurz still, damit ein Treffer "sitzt". */
   private hitstop = 0;
+  /** Kurs-Vorschau vor dem Countdown (null = keine). Solange sie läuft, steht die Simulation. */
+  private flyover: CourseFlyover | null = null;
+  /** Kurs-Vorschau vor jedem Loch zeigen (?nointro schaltet sie ab, z. B. für Tests). */
+  introEnabled = true;
   private last = 0;
   private fps = 60;
   private simMs = 0;
@@ -395,6 +400,8 @@ export class Game {
   private enterLobby(resetReady: boolean): void {
     this.phase = 'lobby';
     this.match = null;
+    this.flyover = null;
+    this.hud.hideIntro();
     this.matchRules = null;
     this.overviewCam = null;
     this.hud.overview.clear();
@@ -642,10 +649,53 @@ export class Game {
       remote.input.angleIndex = BALANCING.shot.defaultAngle;
       remote.lastMode = null;
     }
+    this.flyover = null;
+    this.hud.hideIntro();
+    if (this.introEnabled) this.beginFlyover(match.holeIndex, match.holeOrder.length);
     this.broadcastLobby();
     this.sendHole('*');
     this.sendPhase('*');
     this.sendRanking();
+  }
+
+  /** Kurs-Vorschau: eine Kamera über das ganze Bild, Titel des Lochs, Countdown erst danach. */
+  private beginFlyover(index: number, total: number): void {
+    const hole = this.sim.hole;
+    const water = hole.waterLevel;
+    const flyover = new CourseFlyover(hole, (x, z) => Math.max(this.sim.terrain.heightAt(x, z), water ?? -Infinity));
+    this.flyover = flyover;
+    this.stage.views = [
+      {
+        camera: flyover.camera,
+        focus: () => flyover.camera.position,
+        prepare: () => {
+          this.course.setActiveCheckpoint(-1);
+          for (const other of this.views) {
+            other.ball.showMarker(false);
+            other.preview.show(false);
+            other.golfer.setViewer(false, other.player.hidden);
+          }
+        },
+      },
+    ];
+    this.layoutKey = '';
+    const length = Math.round(Math.hypot(hole.hole.x - hole.tee.x, hole.hole.z - hole.tee.z));
+    this.hud.showIntro({
+      top: `${courseChoiceName(this.roster.settings.courseId)} · Loch ${index + 1}/${total}`,
+      name: hole.name,
+      sub: `Par ${hole.par} · ${length} m bis zur Fahne`,
+      skip: '⏎ Enter · ▶ Start · 👑 am Handy = überspringen',
+    });
+    this.sound.whoosh();
+  }
+
+  /** Vorschau vorbei oder übersprungen: zurück zu den Spieler-Kameras, der Countdown beginnt. */
+  private endFlyover(): void {
+    if (!this.flyover) return;
+    this.flyover = null;
+    this.hud.hideIntro();
+    this.refreshStageViews();
+    this.sendPhase('*');
   }
 
   private addPlayerView(seat: Seat, player: PlayerSim, watched: boolean): void {
@@ -890,6 +940,18 @@ export class Game {
       // In der Lobby gelten die Tasten der Lobby, nicht dem Golfer.
       for (const pad of this.gamepads.pads.values()) pad.clearEdges();
       this.accumulator = 0;
+    } else if (this.flyover) {
+      // Kurs-Vorschau: Die Simulation und die Uhr des Matches stehen still.
+      for (const pad of this.gamepads.pads.values()) pad.clearEdges();
+      this.accumulator = 0;
+      this.flyover.update(dt);
+      this.hud.setIntroProgress(this.flyover.progress);
+      // Die Kamera fliegt auf die Golfer zu: alle winken.
+      if (!this.flyover.waved && this.flyover.progress > 0.7) {
+        this.flyover.waved = true;
+        for (const view of this.views) view.golfer.showEmote(view.seat.kind === 'bot' && Math.random() < 0.4 ? '😎' : '👋');
+      }
+      if (this.flyover.done) this.endFlyover();
     } else {
       if (this.hitstop > 0) this.hitstop -= dt;
       else this.accumulator += dt;
@@ -1691,7 +1753,8 @@ export class Game {
       return;
     }
     if (command === 'start') {
-      if (!match) {
+      if (this.flyover) this.endFlyover();
+      else if (!match) {
         if (this.roster.canStart) this.startMatch();
       } else if (match.phase === 'holeResult') this.handleMatchEvents(match.skipResult());
       else if (match.phase === 'matchResult') this.startMatch();
@@ -1739,7 +1802,8 @@ export class Game {
     const match = this.match;
     switch (command) {
       case 'confirm':
-        if (!match) {
+        if (this.flyover) this.endFlyover();
+        else if (!match) {
           if (this.roster.canStart) this.startMatch();
         } else if (match.phase === 'holeResult') this.handleMatchEvents(match.skipResult());
         else if (match.phase === 'matchResult') this.startMatch();
@@ -1892,7 +1956,8 @@ export class Game {
             break;
           case 'next':
             // Nach einem Loch: nicht warten. Nach dem Match: gleich noch eins mit denselben Leuten.
-            if (match?.phase === 'holeResult') this.handleMatchEvents(match.skipResult());
+            if (this.flyover) this.endFlyover();
+            else if (match?.phase === 'holeResult') this.handleMatchEvents(match.skipResult());
             else if (match?.phase === 'matchResult') this.startMatch();
             break;
           case 'backToLobby':
@@ -2016,7 +2081,7 @@ export class Game {
   }
 
   private sendPhase(to: PlayerId | '*'): void {
-    this.relay.send(to, { t: 'phase', phase: this.matchPhase(), left: this.phaseLeft() });
+    this.relay.send(to, { t: 'phase', phase: this.matchPhase(), left: this.flyover ? 0 : this.phaseLeft(), ...(this.flyover ? { preview: true } : {}) });
   }
 
   /** Loch-Infos samt Minikarte; das Bild wird pro Loch einmal erzeugt. */

@@ -352,6 +352,8 @@ export interface MsgPhase {
   phase: MatchPhase;
   /** Restsekunden der Phase (Countdowns), sonst 0. */
   left: number;
+  /** Vor dem Countdown läuft die Kurs-Vorschau (Kamerafahrt am Display); der VIP kann sie überspringen. */
+  preview?: boolean;
 }
 
 /** Infos zum Loch, einmal beim Loch-Intro (und nach Reconnect). */

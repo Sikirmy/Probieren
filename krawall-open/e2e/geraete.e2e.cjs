@@ -35,7 +35,7 @@ let diag = async () => {};
   });
   const display = await displayCtx.newPage();
   watch(display, 'display');
-  await display.goto(BASE + '/?debug', { waitUntil: 'load' });
+  await display.goto(BASE + '/?debug&nointro', { waitUntil: 'load' });
   await display.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.join-lobby .join-code')?.textContent ?? ''), null, { timeout: 30000 });
   const room = await display.textContent('.join-lobby .join-code');
   const simWait = async (s) => { const t = await display.evaluate(() => window.game.world.time); await display.waitForFunction(([t0, d]) => { const w = window.game.world; return w.time < t0 || w.time - t0 >= d; }, [t, s], { timeout: 60000 }); };
