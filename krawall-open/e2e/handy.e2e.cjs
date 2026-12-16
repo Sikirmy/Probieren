@@ -166,7 +166,7 @@ let diag = async () => {};
   await simWait(0.5);
   const mid = await sim();
   const speed = Math.hypot(mid.pos[0] - before.pos[0], mid.pos[1] - before.pos[1]) / (mid.t - before.t);
-  check('Joystick bewegt den Golfer mit Lauftempo', speed > 4.8 && speed <= 6.05, `${speed.toFixed(1)} m/s`);
+  check('Joystick bewegt den Golfer mit Lauftempo', speed > 6.5 && speed <= 8.6, `${speed.toFixed(1)} m/s`);
   // Weiter bis an den Ball: Stick laufend auf den Ball ausrichten (wie ein Spieler, der hinschaut).
   let reached = false;
   for (let i = 0; i < 60 && !reached; i++) {

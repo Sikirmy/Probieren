@@ -197,9 +197,22 @@ export class Pad {
 
     // ── Mitte: Minikarte, Wischen dreht die Zielrichtung ──
     const aimZone = el('section', 'zone aim', this.root);
-    const canvas = el('canvas', 'map', aimZone);
+    // Minikarte: klein in der Ecke, Antippen = gross (nochmal tippen = klein).
+    // Beim Zielen mit einem Item, das einen Zielpunkt hat, klappt sie von selbst auf.
+    const mapWrap = el('div', 'map-wrap', aimZone);
+    const canvas = el('canvas', 'map', mapWrap);
+    el('span', 'map-badge', mapWrap, '🗺️');
     this.minimap = new Minimap(canvas);
-    this.hint = el('div', 'zone-hint', aimZone, '↔ Wischen = umsehen');
+    mapWrap.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    mapWrap.addEventListener('pointerup', (e) => {
+      e.stopPropagation();
+      this.root.classList.toggle('map-big');
+      buzz('tap');
+    });
+    this.hint = el('div', 'zone-hint swipe-hint', aimZone, '↔ Wischen = umsehen');
     // Item-Karten: Antippen setzt sofort ein (Zielhilfe), Halten und Ziehen zielt, Loslassen feuert.
     this.cancelZone = el('div', 'item-zone cancel', aimZone, '✕|Abbrechen');
     this.dropZone = el('div', 'item-zone drop', aimZone, '🗑|Wegwerfen');
@@ -253,9 +266,9 @@ export class Pad {
     this.powerLabel = el('div', 'label', power);
     const row = el('div', 'shot-row', shot);
     const side = el('div', 'shot-side', row);
-    this.button(side, 'btn mini', '🏌️|Schläger', () => this.press('club'));
-    this.button(side, 'btn mini', '⤴|Sprung', () => this.press('jump'));
-    this.button(side, 'btn mini', '🤸|Hecht', () => this.press('dive'));
+    this.button(side, 'btn mini club', '🏌️|Schläger', () => this.press('club'));
+    this.button(side, 'btn mini jump', '⤴|Sprung', () => this.press('jump'));
+    this.button(side, 'btn mini dive', '🤸|Hecht', () => this.press('dive'));
     const shotButton = el('button', 'btn shotbtn', row, 'SCHLAG');
     el('small', '', shotButton, 'halten · loslassen');
     this.bindShot(shotButton);
@@ -598,7 +611,7 @@ export class Pad {
     let pointer: number | null = null;
     let lastX = 0;
     zone.addEventListener('pointerdown', (e) => {
-      if (pointer !== null || (e.target as HTMLElement).closest('button, .angles, .slots')) return;
+      if (pointer !== null || (e.target as HTMLElement).closest('button, .angles, .slots, .map-wrap')) return;
       pointer = e.pointerId;
       lastX = e.clientX;
       zone.setPointerCapture(e.pointerId);
@@ -708,6 +721,10 @@ export class Pad {
         this.lockAlert.classList.toggle('show', warn);
         this.root.classList.toggle('locked', warn);
         this.minimap.target = this.holding?.aiming ? msg.aimAt : null;
+        // Bei Zielkreis-Items (Luftschlag, Wolke, Bauchklatscher) klappt die Karte von selbst auf.
+        const heldId = this.holding ? msg.items[this.holding.slot] : null;
+        const wide = heldId ? ITEMS_BY_ID.get(heldId)?.use === 'area' || heldId === 'bauchklatscher' : false;
+        this.root.classList.toggle('map-auto', wide && this.minimap.target != null);
         if (msg.mode === 'stunned' && this.mode === 'stunned') this.veilText.textContent = `💥 Weggeflogen! ${msg.stun.toFixed(1)} s`;
         this.paintInteract(msg.interact);
         this.paintEffects(msg);

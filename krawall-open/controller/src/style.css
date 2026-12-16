@@ -2071,3 +2071,279 @@ button {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ───────── Meilenstein 12: Handy-Layout – Karte in der Ecke, grössere Karten, Knöpfe im Bogen ───────── */
+
+.pad {
+  grid-template-columns: 31% 1fr 37%;
+}
+
+/* Minikarte: klein oben links in der Mitte, Antippen = gross. */
+.aim .map-wrap {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 92px;
+  height: 92px;
+  z-index: 4;
+  border-radius: 16px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background: rgba(20, 32, 43, 0.55);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  touch-action: none;
+  transition: width 0.22s cubic-bezier(0.2, 1.3, 0.4, 1), height 0.22s cubic-bezier(0.2, 1.3, 0.4, 1), left 0.22s, top 0.22s, transform 0.22s;
+}
+
+.aim .map-wrap .map,
+.pad[data-mode='run'] .aim .map-wrap .map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  opacity: 1;
+}
+
+.map-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 1px 4px;
+  border-radius: 8px;
+  background: rgba(20, 32, 43, 0.75);
+  font-size: 13px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* Gross: mittig über dem ganzen Handy, Tippen schliesst. */
+.pad.map-big .aim .map-wrap,
+.pad.map-auto .aim .map-wrap {
+  left: 50%;
+  top: 6px;
+  width: min(330px, calc(100vh - 70px));
+  height: min(330px, calc(100vh - 70px));
+  transform: translateX(-50%);
+  z-index: 7;
+  border-color: #fff;
+  background: #1b3a2a;
+  box-shadow: 0 0 0 100vmax rgba(10, 18, 26, 0.45), 0 8px 0 rgba(0, 0, 0, 0.35);
+}
+
+.pad.map-big .map-badge::after {
+  content: ' ✕';
+}
+
+/* Von selbst geöffnet (Zielkreis): nicht anfassbar, damit Ziehen und Joystick weiterlaufen. */
+.pad.map-auto:not(.map-big) .aim .map-wrap {
+  pointer-events: none;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.35);
+  opacity: 0.94;
+}
+
+/* Wischfläche: dezentes Symbol in der Mitte. */
+.aim .swipe-hint {
+  top: 40%;
+  bottom: auto;
+  font-size: 12px;
+  opacity: 0.4;
+}
+
+/* Item-Karten: gross, kräftig, mit Kategorie-Farbe. */
+.slots {
+  bottom: 24px;
+  gap: 8px;
+}
+
+.slot {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  border-width: 3px;
+}
+
+.slot .slot-icon {
+  font-size: 34px;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35));
+}
+
+.slot .slot-label {
+  font-size: 11px;
+}
+
+.slot .slot-count {
+  right: -7px;
+  top: -8px;
+  min-width: 18px;
+  padding: 2px 6px;
+  font-size: 13px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.slot.filled {
+  border-width: 4px;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--cat) 55%, var(--ink)), color-mix(in srgb, var(--cat) 15%, var(--ink)) 75%);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--cat) 40%, #000), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Das erste volle Fach (wird mit Tippen gezündet) pulsiert leicht. */
+.slot.filled:first-child:not(.holding):not(.spinning) {
+  animation: slot-ready 1.6s ease-in-out infinite;
+}
+
+@keyframes slot-ready {
+  50% {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 color-mix(in srgb, var(--cat) 40%, #000), 0 0 14px 2px color-mix(in srgb, var(--cat) 70%, transparent);
+  }
+}
+
+.slot.holding {
+  transform: translateY(-12px) scale(1.14);
+}
+
+.item-detail {
+  bottom: 124px;
+}
+
+/* Erklär-Karte nach dem Einsammeln: links oben über Joystick und Mitte, die Aktionsknöpfe bleiben frei. */
+.pickup-card {
+  left: 8px;
+  top: 44px;
+  width: min(440px, calc(63% - 16px));
+  transform: translateY(-12px);
+}
+
+.pickup-card.show {
+  transform: none;
+  animation: pickup-pop-left 0.35s ease-out;
+}
+
+@keyframes pickup-pop-left {
+  from {
+    transform: scale(1.12);
+  }
+}
+
+/* Aktionsknöpfe: farbiger Rand und Sockel, Icon gross, Beschriftung klein. */
+.btn.club {
+  --btn: #59b8ff;
+}
+
+.btn.jump {
+  --btn: #48d16a;
+}
+
+.btn.dive {
+  --btn: #ff9a3c;
+}
+
+.run .btn,
+.btn.mini {
+  border: 4px solid var(--btn, #fff);
+  background: radial-gradient(circle at 50% 35%, #ffffff, #e9eef3);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--btn, #888) 55%, #000);
+}
+
+.run .btn.down,
+.btn.mini.down {
+  background: var(--btn, var(--accent));
+  color: #fff;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--btn, #888) 55%, #000);
+}
+
+.run .btn .btn-label {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.run .btn .btn-icon {
+  font-size: 30px;
+}
+
+/* Bogen wie bei einem Gamepad: Sprung gross rechts unten, Hecht links daneben, Schläger darüber. */
+.run .jump {
+  right: 18px;
+  bottom: 22px;
+  width: 112px;
+  height: 112px;
+  font-size: 16px;
+}
+
+.run .dive {
+  right: 144px;
+  bottom: 18px;
+  width: 88px;
+  height: 88px;
+  font-size: 14px;
+}
+
+.run .club {
+  right: 120px;
+  bottom: 128px;
+  width: 80px;
+  height: 80px;
+  font-size: 13px;
+}
+
+/* Schlag-Modus: Neben-Knöpfe breit genug für ihre Beschriftung, SCHLAG als kräftiger Knopf. */
+.btn.mini {
+  width: 92px;
+  height: 46px;
+  border-width: 3px;
+  border-radius: 16px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.btn.mini .btn-icon {
+  font-size: 18px;
+}
+
+.btn.shotbtn {
+  border-radius: 28px;
+  border: 4px solid #fff;
+  background: radial-gradient(circle at 50% 30%, #fff3a6, #ffc531 60%, #ff9f1c);
+  color: #3a2300;
+  font-size: 30px;
+  box-shadow: 0 7px 0 #b86a00, inset 0 -6px 0 rgba(0, 0, 0, 0.12);
+}
+
+.btn.shotbtn.down {
+  background: radial-gradient(circle at 50% 30%, #ffe1d6, #ff7a4a 60%, #e8402a);
+  color: #fff;
+  box-shadow: 0 2px 0 #8a2a12;
+  transform: translateY(5px) scale(0.98);
+}
+
+.angle {
+  border-radius: 12px;
+  padding: 6px 0 5px;
+  font-size: 16px;
+}
+
+.angle.active {
+  box-shadow: 0 3px 0 #b88a00;
+}
+
+.power {
+  height: 22px;
+  border-radius: 11px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+}
+
+/* Beim Zielen: ✕ und 🗑 sowie die Treffer-Zeile liegen über der aufgeklappten Karte. */
+.pad.map-auto .item-zone {
+  z-index: 8;
+}
+
+.pad.map-auto .item-detail {
+  display: none;
+}
+
+/* Beim Zielen ohne Zielkreis weicht die kleine Karte dem ✕-Feld. */
+.pad.item-aiming:not(.map-auto):not(.map-big) .aim .map-wrap {
+  opacity: 0;
+  pointer-events: none;
+}
