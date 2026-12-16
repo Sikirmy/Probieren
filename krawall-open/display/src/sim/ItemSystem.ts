@@ -337,8 +337,8 @@ export class ItemSystem {
   }
 
   /**
-   * Wohin das Item geht. Angetippt (`assist`): zum nächsten Gegner vor einem (höchstens `tapAssistDeg` neben der
-   * Blickrichtung und in Reichweite), sonst geradeaus. Gezielt: genau in Blickrichtung; Zielkreis und Sprung so
+   * Wohin das Item geht. Angetippt (`assist`): zum nächsten Gegner vor einem (höchstens `tapAssistDeg` – vom Item
+   * oder aus dem Balancing – neben der Blickrichtung und in Reichweite), sonst geradeaus. Gezielt: genau in Blickrichtung; Zielkreis und Sprung so
    * weit, wie beim Zielen eingestellt.
    */
   aimFor(player: PlayerSim, def: ItemDef, assist: boolean): ItemAim {
@@ -348,7 +348,8 @@ export class ItemSystem {
     let target: PlayerSim | null = null;
     const reach = def.id === 'suchdackel' ? params.lockRange : def.id === 'bauchklatscher' ? params.distance : (params.range ?? 0);
     if (assist && def.combat && reach > 0 && def.use !== 'scope') {
-      target = this.frontOpponent(player, reach, bal.tapAssistDeg, 'nearest');
+      // Ein Item kann eine eigene, engere Antipp-Hilfe haben (z. B. der Korkenknaller).
+      target = this.frontOpponent(player, reach, params.tapAssistDeg ?? bal.tapAssistDeg, 'nearest');
       // Der Suchdackel findet sein Ziel selbst: vor einem niemand, dann der nächste ringsum.
       if (!target && def.id === 'suchdackel') target = this.nearestOpponent(player, reach);
     } else if (def.id === 'suchdackel') {
@@ -927,7 +928,7 @@ export class ItemSystem {
 
   // ───────────────────────── XXL-Brezel ─────────────────────────
 
-  /** Riesen schubsen alle, die sie berühren, und kicken Bälle weg. */
+  /** Riesen rennen alle um, die sie berühren (Knockout), und kicken Bälle weg. */
   private stepGiants(dt: number): void {
     const sim = this.sim;
     const params = ITEMS_BY_ID.get('xxlbrezel')?.params;
@@ -951,8 +952,9 @@ export class ItemSystem {
         this.shoveCooldown.set(key, 0.6);
         const nx = d > 0.05 ? dx / d : Math.sin(giant.yaw);
         const nz = d > 0.05 ? dz / d : Math.cos(giant.yaw);
-        other.shove(nx * params.pushForce, nz * params.pushForce, 4);
-        sim.emit({ type: 'shove', playerId: other.id, by: giant.id, pos: { ...other.pos } });
+        // Umgerannt: Der Getroffene fliegt als Ragdoll davon (Stufe `ko`, rund 15 m) – wie bei einem Treffer.
+        const result = sim.hitPlayer(other, { by: giant.id, cause: 'xxlbrezel', kind: 'cart', ko: koLevel(params.ko), dirX: nx, dirZ: nz });
+        if (result === 'knocked') sim.emit({ type: 'shove', playerId: other.id, by: giant.id, pos: { ...other.pos } });
       }
       for (const ball of sim.balls) {
         if (ball.phase !== 'resting') continue;

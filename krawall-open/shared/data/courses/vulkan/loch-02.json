@@ -557,27 +557,27 @@
     {
       "x": -4,
       "z": 26,
-      "count": 4
+      "count": 3
     },
     {
       "x": -32,
       "z": 120,
-      "count": 4
+      "count": 3
     },
     {
       "x": -6,
       "z": 214,
-      "count": 4
+      "count": 3
     },
     {
       "x": 28,
       "z": 310,
-      "count": 3
+      "count": 2
     },
     {
       "x": 14,
       "z": 356,
-      "count": 3
+      "count": 2
     }
   ],
   "landmark": {

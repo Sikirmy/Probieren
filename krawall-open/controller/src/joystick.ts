@@ -43,6 +43,9 @@ export class Joystick {
       this.x = this.y = 0;
       this.knob.style.transform = '';
       this.base.classList.remove('active');
+      // Zurück an den Ruheplatz (Mitte der Zone), damit er nicht unter der Minikarte liegen bleibt.
+      this.base.style.left = '';
+      this.base.style.top = '';
     };
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);

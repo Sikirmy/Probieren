@@ -476,22 +476,22 @@
     {
       "x": -2,
       "z": 20,
-      "count": 4
+      "count": 3
     },
     {
       "x": -18,
       "z": 118,
-      "count": 4
+      "count": 3
     },
     {
       "x": -20,
       "z": 196,
-      "count": 3
+      "count": 2
     },
     {
       "x": -10,
       "z": 240,
-      "count": 3
+      "count": 2
     }
   ],
   "landmark": {

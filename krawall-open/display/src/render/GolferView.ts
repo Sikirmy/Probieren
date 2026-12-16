@@ -41,7 +41,7 @@ export interface GolferPose {
 /** Höhe des Körperschwerpunkts, um den sich der Golfer im Flug überschlägt (m). */
 const TUMBLE_PIVOT = 0.9;
 /** Dauer des Aufstehens (wie balancing.knockout.getUp). */
-const GET_UP_TIME = 0.45;
+const GET_UP_TIME = 0.3;
 
 /** Wie der Golfer ein Item benutzt: werfen, zielen/schiessen, trinken/essen, hochhalten, abstellen. */
 const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'raise' | 'plant'> = {

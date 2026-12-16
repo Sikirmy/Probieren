@@ -407,7 +407,7 @@ describe('Angriffe', () => {
     expect(w.of('strike')[0].pos.z).toBeCloseTo(far, 0);
   });
 
-  it('XXL-Brezel: der Riese schubst Gegner weg', () => {
+  it('XXL-Brezel: der Riese rennt Gegner um, sie fliegen weit weg', () => {
     const w = world(2);
     const [giant, other] = w.players;
     w.put(giant, 0, 100);
@@ -419,7 +419,10 @@ describe('Angriffe', () => {
     w.intents.get('p0')!.moveY = 1;
     w.run(1);
     expect(w.of('shove').some((e) => e.playerId === 'p1')).toBe(true);
-    expect(other.pos.z).toBeGreaterThan(106);
+    expect(w.of('hit').some((e) => e.playerId === 'p1' && e.cause === 'xxlbrezel' && e.ko === 2)).toBe(true);
+    w.intents.get('p0')!.moveY = 0;
+    w.run(2);
+    expect(other.pos.z).toBeGreaterThan(114);
   });
 
   it('Miesepeter-Wolke: zieht zum Gegner und blitzt ihn an', () => {

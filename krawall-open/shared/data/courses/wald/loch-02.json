@@ -115,10 +115,10 @@
   ],
   "wind": { "min": 0, "max": 2 },
   "itemRows": [
-    { "x": 0, "z": 22, "count": 3 },
-    { "x": -35, "z": 70, "count": 3 },
-    { "x": -38, "z": 102, "count": 3 },
-    { "x": -22, "z": 132, "count": 3 }
+    { "x": 0, "z": 22, "count": 2 },
+    { "x": -35, "z": 70, "count": 2 },
+    { "x": -38, "z": 102, "count": 2 },
+    { "x": -22, "z": 132, "count": 2 }
   ],
   "landmark": { "kind": "pilzhaus", "x": 38, "z": 214, "rot": -15 },
   "movers": [

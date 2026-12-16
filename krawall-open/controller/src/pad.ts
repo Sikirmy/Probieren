@@ -197,23 +197,14 @@ export class Pad {
     this.stickHint = el('div', 'zone-hint', stickZone, 'Laufen');
     this.joystick = new Joystick(stickZone);
 
-    // ── Mitte: Minikarte, Wischen dreht die Zielrichtung ──
-    const aimZone = el('section', 'zone aim', this.root);
-    // Minikarte: klein in der Ecke, Antippen = gross (nochmal tippen = klein).
-    // Beim Zielen mit einem Item, das einen Zielpunkt hat, klappt sie von selbst auf.
-    const mapWrap = el('div', 'map-wrap', aimZone);
+    // Minikarte: klein ganz aussen in der Ecke über dem Joystick, nur zum Anschauen (Berührungen gehen an den
+    // Joystick durch). Beim Zielen mit einem Item, das einen Zielpunkt hat, klappt sie von selbst gross auf.
+    const mapWrap = el('div', 'map-wrap', stickZone);
     const canvas = el('canvas', 'map', mapWrap);
-    el('span', 'map-badge', mapWrap, '🗺️');
     this.minimap = new Minimap(canvas);
-    mapWrap.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-    });
-    mapWrap.addEventListener('pointerup', (e) => {
-      e.stopPropagation();
-      this.root.classList.toggle('map-big');
-      buzz('tap');
-    });
+
+    // ── Mitte: Wischen dreht die Zielrichtung ──
+    const aimZone = el('section', 'zone aim', this.root);
     this.hint = el('div', 'zone-hint swipe-hint', aimZone, '↔ Wischen = umsehen');
     // Item-Karten: Antippen setzt sofort ein (Zielhilfe), Halten und Ziehen zielt, Loslassen feuert.
     this.cancelZone = el('div', 'item-zone cancel', aimZone, '✕|Abbrechen');

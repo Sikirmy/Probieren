@@ -508,22 +508,22 @@
     {
       "x": 4,
       "z": 24,
-      "count": 4
+      "count": 3
     },
     {
       "x": -2,
       "z": 112,
-      "count": 4
+      "count": 3
     },
     {
       "x": -18,
       "z": 190,
-      "count": 3
+      "count": 2
     },
     {
       "x": 2,
       "z": 250,
-      "count": 4
+      "count": 3
     }
   ],
   "landmark": {

@@ -199,6 +199,7 @@ export class ItemViews {
     this.clouds = new EntityMeshes(this.root, () => buildCloud(), (mesh, cloud) => {
       mesh.position.set(cloud.pos.x, cloud.pos.y + Math.sin(this.time * 1.3 + cloud.id) * 0.3, cloud.pos.z);
       mesh.rotation.y = this.time * 0.2;
+      mesh.scale.setScalar(1.5); // so breit wie der Blitzradius (6 m)
       const flash = mesh.userData.flash as THREE.MeshBasicMaterial;
       flash.opacity = Math.max(0, flash.opacity - 0.06);
     });
@@ -792,9 +793,9 @@ export class ItemViews {
     this.clouds.sync(this.items.clouds);
     // Regen unter den Wolken.
     for (const cloud of this.items.clouds) {
-      if (Math.random() < dt * 30) {
+      if (Math.random() < dt * 50) {
         const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 2.5;
+        const r = Math.random() * 5;
         particles.burst(cloud.pos.x + Math.sin(a) * r, cloud.pos.y - 0.8, cloud.pos.z + Math.cos(a) * r, {
           count: 1,
           colors: [0x7fa8d9, 0xa9c8ee],

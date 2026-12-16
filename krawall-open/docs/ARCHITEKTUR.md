@@ -201,7 +201,8 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
   `reveal`, `tracer`, `scopeCancel`, `blastCone`, dazu `pad` für Sprungpilze und `koWall`/`koLand` beim Flug). HUD, Partikel, später Sound und Handy-Feedback hängen sich daran.
 - **Items (`ItemSystem`):** ein Handler pro Item, aufgerufen mit einem `ItemAim` (Richtung, Ziel, Zielpunkt).
   `release(player, tap)` entscheidet: **Antippen** (kürzer als `items.tapHoldTime`) nimmt die Zielhilfe – den
-  nächsten Gegner vor einem im Kegel `items.tapAssistDeg`, sonst geradeaus; **Halten** nimmt Blickrichtung,
+  nächsten Gegner vor einem im Kegel `items.tapAssistDeg` (ein Item kann mit `params.tapAssistDeg` enger sein,
+  der Korkenknaller 30°), sonst geradeaus; **Halten** nimmt Blickrichtung,
   Neigung und Entfernung aus dem Zielen (`aimYaw`, `aimPitch`, `itemDist`). Flächen-Items (`use: "area"`) setzen
   den Zielkreis in `min + (range − min) · f²`. Das Zielfernrohr (`use: "scope"`) schiesst einen Strahl von der
   Schulter genau aufs Fadenkreuz (`scopeRay`: feste Hindernisse über `rayStatic`, Spieler als Kapseln); erst
@@ -210,7 +211,7 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
 - **Item-Boxen:** `itemBoxPositions(hole)` (shared) legt die Einzelboxen und die Reihen (`itemRows`, quer zur
   Richtung aufs Loch, wenn kein Winkel steht) aus; die Boxen schweben `CRATE_HOVER` über dem Boden. Durchlaufen
   lässt eine Box platzen (`crateBreak`), reserviert einen Slot und startet `player.roulette`; nach
-  `items.rouletteTime` kommt das Item (`pickup`). Respawn nach `items.respawnTime` (4 s).
+  `items.rouletteTime` kommt das Item (`pickup`). Respawn nach `items.respawnTime` (6 s).
 - **Sprungpilze:** Props vom Typ `pad` ohne festen Körper. `SimWorld.padUnder()` prüft Füsse bzw. Ballunterkante;
   Spieler werden mit `launch()` hoch und in Pilzrichtung geschleudert, Bälle hüpfen hoch (`balancing.pads`).
 - **Knockout:** `PlayerSim.knockOut(level, dir)` rechnet aus der Flugweite der Stufe (`knockout.levels`) und dem
@@ -585,7 +586,8 @@ nicht im Code.
 - *Suchdackel:* ein eigenes Objekt in der Simulation. Er dreht mit begrenzter Wendegeschwindigkeit zum Ziel,
   bleibt knapp über dem Gelände, verpufft an Bäumen, Felsen und Stegen und kann nach kurzer Zeit auch den
   Schützen treffen. Solange er ein Ziel hat, ist dort `locked` gesetzt (Warnung in Kachel und Handy).
-- *Korkenknaller:* Zielhilfe im Kegel um die Zielrichtung (`assistDeg` 20°, 60 m), danach ein Strahl gegen
+- *Korkenknaller:* wenig Zielhilfe – angetippt im Kegel `tapAssistDeg` 30°, beim Zielen rastet er nur im Kegel
+  `assistDeg` 7° ein (60 m), danach ein Strahl gegen
   feste Hindernisse – hinter Deckung ist man sicher. Beim Zielen zeigt `ItemViews` auf jedem Ziel ein
   Fadenkreuz (Sprite mit fester Bildschirmgrösse; rot und drehend, wenn eingerastet).
 - *Knallrohr:* Die Rakete startet in Brusthöhe und fliegt flach: `steerBlastRocket` hält sie 1,2 m über Gelände
@@ -738,6 +740,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 11b | Spielzeug-Look (Stil bunter Jump-'n'-Run-Spiele nur als Vorbild): Toon-Licht, satte Paletten, runde Formen; Golfer mit grossem Kopf, Gesicht, Händen, Schuhen und Squash & Stretch; Landmarke pro Loch, schwebende Inseln, bewegliche Plattformen, versteckte Abkürzungen | **fertig** (Punkt 8) |
 | 12 | Schnellere Bewegung, Raketenwerfer, Bauchklatscher (eigene Figur statt einer bekannten Spielfigur), Comic-Effekte, Handy-Layout mit Minikarte in der Ecke, Kurs-Vorschau | **fertig** |
 | 13 | Zwei neue Welten (Strand, Vulkan) mit je drei langen Löchern, Deko und Leben in allen Welten, Zufällige Welten pro Match neu, Trickschuss-Tore und Hochabschlag, Item-Gewichte, flache Raketen, Fadenkreuz für Schuss und Schrotflinte, Feuerschläger, ruhigere Kurs-Vorschau | **fertig** |
+| 13b | Feinschliff: kürzer ausser Gefecht (`knockout.gravity` 26, `lie` 0,35 s, `getUp` 0,3 s), Box-Reihen eine Box kürzer und Respawn 6 s, Wolke 6 m Blitzradius, Korkenknaller mit wenig Zielhilfe, Schrotflinte 14 m, XXL-Riese rennt Gegner um (Knockout-Stufe 2), Minikarte ganz aussen über dem Joystick ohne Antippen | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.

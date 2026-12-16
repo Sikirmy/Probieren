@@ -14,15 +14,21 @@ manche mit **Propeller**, durch dessen Lücke man genau treffen muss. Wer von ei
 Die Welten haben mehr Leben (Zuschauer am Grün, Schmetterlinge, Möwen, Schneefall, Glut in der Luft, Deko pro
 Welt, Schild und Bank am Abschlag), die Kurs-Vorschau ist ruhiger und länger. Items: Jedes Item hat ein eigenes
 Gewicht – Blitzkamera und Espresso kommen seltener, Schuss, Sniper, Raketen und Golfcart öfter. Raketen fliegen
-flach übers Gelände und lenken ein, Schuss (60 m) und Schrotflinte (18 m) haben ein **Fadenkreuz** und viel
-Zielhilfe, die Blitzkamera reicht 25 m, und der **Feuerschläger** ersetzt den Düsen-Driver.
+flach übers Gelände und lenken ein, Schuss (60 m) und Schrotflinte (14 m) haben ein **Fadenkreuz**,
+die Blitzkamera reicht 25 m, und der **Feuerschläger** ersetzt den Düsen-Driver.
+
+Feinschliff (13b): Wer getroffen wird, ist rund ein Drittel kürzer ausser Gefecht (schnellerer Flug, kürzer
+liegen). Pro Loch schweben etwa ein Fünftel weniger Item-Boxen, und sie kommen nach 6 statt 4 s wieder. Die
+Gewitterwolke blitzt im Umkreis von 6 m, der Schuss hat nur noch wenig Zielhilfe, die Schrotflinte reicht 14 m,
+und wen der XXL-Riese umrennt, fliegt rund 15 m weit. Die Minikarte am Handy sitzt ganz aussen in der Ecke und
+klappt beim Antippen nicht mehr auf.
 
 Aus **Meilenstein 12:** schnelleres Laufen, Raketenwerfer, Bauchklatscher, Comic-Effekte, neues Handy-Layout und
 Kurs-Vorschau. Die Golfer laufen rund 40 % schneller (8,5 m/s), bremsen und wenden sofort, fallen nach
 Sprüngen knackiger und legen sich in die Kurve. Neu ist das **Knallrohr** (Raketenwerfer mit Explosion und
 Raketensprung); der Riesensprung-Stiefel wird zum **Bauchklatscher**: flach durch die Luft, und beim Aufprall
 fliegt jeder im grossen Umkreis weit weg. Treffer zeigen Comic-Wörter im Zackenstern („KAWUMM!“), Explosionen
-Feuerball und Druckring. Am Handy liegt die Minikarte klein in der Ecke (antippen = gross), Item-Karten und
+Feuerball und Druckring. Am Handy liegt die Minikarte klein in der Ecke, Item-Karten und
 Knöpfe sind grösser und farbig. Vor jedem Loch fliegt die Kamera einmal über den Kurs.
 
 Aus **Meilenstein 11:** Überarbeitung von Kursen, Items und Kampf, dazu ein neuer Spielzeug-Look. Alles ist
@@ -258,10 +264,10 @@ nichts mehr.
 
 ### Items
 
-Über den Bahnen schweben drehende **Item-Boxen**: in **Reihen aus 3–5** quer über den Weg (mehrere pro Loch)
+Über den Bahnen schweben drehende **Item-Boxen**: in **Reihen aus 2–4** quer über den Weg (mehrere pro Loch)
 und einzeln an riskanten Stellen und Abkürzungen – am Seeufer, auf Seitenpfaden, hinter Sprungpilzen. Wer
 hindurchläuft, lässt die Box platzen; danach rattert ein kurzes **Roulette** über Kachel und Item-Karte, bis
-das Item feststeht. Die Box schwebt nach rund **4 Sekunden** wieder da. Jeder trägt bis zu **drei Items**.
+das Item feststeht. Die Box schwebt nach rund **6 Sekunden** wieder da. Jeder trägt bis zu **drei Items**.
 Wer hinten liegt, bekommt eher Seltenes und Episches; wer führt, vor allem Gewöhnliches und kaum Episches.
 
 Jedes Item erscheint als **Karte** – am Handy und in der Kachel auf dem grossen Bildschirm – mit Icon, einer
@@ -273,18 +279,18 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 | 🐕 Suchdackel | Zielsuch-Rakete | Fliegt von selbst zum anvisierten Gegner (Antippen: der nächste vor dir) und schleudert ihn rund 15 m weit. Bäume geben Deckung, ein Hechtsprung weicht aus. | Ziel-Ring um den Gegner | selten |
 | 🤸 Bauchklatscher | Flug + Aufprall | Du hebst ab und fliegst flach wie ein Brett 8 bis 22 m weit. Beim Aufprall fliegt jeder im Umkreis von 7 m rund 30 m weit weg. Alle sehen vorher den blinkenden Einschlagkreis. | Flugbogen mit Einschlagkreis; ↕ ziehen = Weite | selten |
 | 🧨 Knallrohr | Raketen | Raketenwerfer, 2 Schuss: Die Rakete fliegt flach übers Gelände (bis 80 m), lenkt auf den Gegner vor dir ein und explodiert am Ziel oder knapp (2,6 m) an jemandem vorbei. Volltreffer = 30 m, im Umkreis von 4,5 m 15 m. Ganz nach unten gezielt = Raketensprung. | Linie mit Fadenkreuz | selten |
-| 🍾 Korkenknaller | Schuss · 60 m | Ein Schuss, trifft sofort bis 60 m weit und schleudert den Gegner rund 15 m weg. Starke Zielhilfe: Das Fadenkreuz springt auf den Gegner vor dir. | Linie mit Fadenkreuz | häufig |
+| 🍾 Korkenknaller | Schuss · 60 m | Ein Schuss, trifft sofort bis 60 m weit und schleudert den Gegner rund 15 m weg. Leichte Zielhilfe: Das Fadenkreuz rastet nur ein, wenn du schon fast genau auf einen Gegner zielst. | Linie mit Fadenkreuz | häufig |
 | 🛡️ Käseglocke | Schild 6 s | 6 Sekunden lang prallt jeder Treffer an dir ab – sogar die Himmelspost. | wirkt sofort | selten |
 | 🛺 Caddy-Karre | Golfcart | Ein Golfcart erscheint vor dir und du sitzt am Steuer. Bis zu 7 fahren mit (E). Rammen schleudert weg, nach 45 s ist Schluss. | Platz vor dir | selten |
 | ☕ Doppelter Espresso | Tempo +40 % | 10 Sekunden lang 40 % schneller. Ein Treffer, und der Rausch ist vorbei. | wirkt sofort | häufig |
 | 🛰️ Himmelspost | Luftschlag | Luftschlag mit Vorwarnung (2,5 s): Wer im Kreis steht, fliegt rund 30 m weit. | Zielkreis mit Wurfbogen; ↕ ziehen = Entfernung | episch |
-| 💥 Omas Donnerbüchse | Schrot · 18 m | Sehr breiter Kegel (80°) bis 18 m, trifft alle darin – je näher, desto weiter fliegen sie (bis 30 m). 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost. | Kegel | selten |
+| 💥 Omas Donnerbüchse | Schrot · 14 m | Sehr breiter Kegel (80°) bis 14 m, trifft alle darin – je näher, desto weiter fliegen sie (bis 30 m). 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost. | Kegel | selten |
 | 🔥 Feuerschläger | Feuer + Feuerball | 12 s lang brennt dein Schläger: Jeder Schwung reicht weiter und schleudert Gegner rund 30 m weit. Dein nächster Schlag wird ein Feuerball: 30 % weiter, ohne Wind, lenkt in der Luft aufs Loch zu und explodiert beim ersten Aufprall (wer im Umkreis von 5 m steht, fliegt weg). | wirkt sofort | selten |
-| 🥨 XXL-Brezel | Riesenwuchs | 8 s lang 2,5-mal so gross und etwas schneller: Wen du berührst, der fliegt weg – Bälle auch. | wirkt sofort | episch |
+| 🥨 XXL-Brezel | Riesenwuchs | 8 s lang 2,5-mal so gross und etwas schneller: Wen du umrennst, der fliegt rund 15 m weit weg – Bälle kickst du auch davon. | wirkt sofort | episch |
 | 📸 Paparazzo | Blitz · 25 m | Blitzlicht in Blickrichtung (25 m): Kachel und Handy aller Getroffenen sind 3 s lang weiss. | Kegel | häufig |
 | 💨 Nebelkerze | Unsichtbar | Bis zu 10 s unsichtbar in den Kacheln der anderen – und kein Item kann dich anvisieren. Endet, wenn du schlägst, angreifst oder getroffen wirst. | wirkt sofort | selten |
 | 🔭 Adlerauge | Sniper · 150 m | Präzisionsgewehr mit Zielfernrohr (2 Schuss), siehe unten. Trifft genau aufs Fadenkreuz und schleudert 30 m weit. | Zielfernrohr | selten |
-| ⛈️ Miesepeter-Wolke | Gewitter | Eine Gewitterwolke folgt Gegnern 10 s lang und blitzt alle 1,5 s. | Zielkreis; ↕ ziehen = Entfernung | episch |
+| ⛈️ Miesepeter-Wolke | Gewitter | Eine Gewitterwolke folgt Gegnern 10 s lang und blitzt alle 1,5 s – wer im Umkreis von 6 m steht, fliegt rund 15 m weit. | Zielkreis; ↕ ziehen = Entfernung | episch |
 
 **So setzt man Items ein – für alle Items gleich:**
 
@@ -321,7 +327,7 @@ Füssen ein und schleudert einen hoch (Raketensprung, ohne Knockout). Die Rakete
 Rauch hinter sich her und explodiert mit Feuerball und Druckring.
 
 **💥 Schrotflinte (Donnerbüchse):** für die Nähe, feuert praktisch sofort – auch im Laufen und Springen. Der
-sehr breite Kegel reicht 18 m und trifft alle darin, auf jedem liegt ein Fadenkreuz; wer ganz nah steht, fliegt am weitesten. Jeder Schuss knallt mit
+sehr breite Kegel reicht 14 m und trifft alle darin, auf jedem liegt ein Fadenkreuz; wer ganz nah steht, fliegt am weitesten. Jeder Schuss knallt mit
 kurzem Standbild, Kamerastoss, Rauch, Ton und Vibration und schiebt den Schützen zurück – in der Luft wird
 daraus ein Sprung-Boost.
 
@@ -357,8 +363,8 @@ Wer getroffen wird, fliegt als **Ragdoll** davon – je nach Stärke des Treffer
 
 | Stufe | Flugweite | Wodurch |
 |---|---|---|
-| leicht | ~5 m | Schlägerschwung, Rammen, fremder Ball, Blitz |
-| mittel | ~15 m | Suchdackel, Korkenknaller, Schrot aus mittlerer Entfernung |
+| leicht | ~5 m | Schlägerschwung, Rammen, fremder Ball |
+| mittel | ~15 m | Suchdackel, Korkenknaller, Blitz der Wolke, XXL-Riese, Schrot aus mittlerer Entfernung |
 | stark | ~30 m | Sniper, Luftschlag, Schrot aus nächster Nähe |
 
 - Ablauf: **Flug → liegen → aufstehen → 1 s geschützt** (der Golfer blinkt). Währenddessen nimmt er keine
@@ -404,16 +410,16 @@ sind, steht in `balancing.json` unter `bots`.
 
 | Laufen | Schlag-Modus |
 |---|---|
-| ![Handy beim Laufen: links der Joystick, oben in der Mitte die kleine Minikarte, unten drei grosse Item-Karten, rechts im Bogen die runden Knöpfe Schläger (blau), Hecht (orange) und Sprung (grün)](docs/bild-handy-laufen.png) | ![Handy im Schlag-Modus: Joystick, oben links die Karte des neuen Items Doppelter Espresso, unten die Item-Karten Raketen und Tempo, oben rechts Winkelstufen und Power-Leiste, darunter Schläger, Sprung, Hecht und der goldene SCHLAG-Knopf](docs/bild-handy-controller.png) |
+| ![Handy beim Laufen: oben links in der Ecke die kleine Minikarte, darunter der Joystick, unten drei grosse Item-Karten, rechts im Bogen die runden Knöpfe Schläger (blau), Hecht (orange) und Sprung (grün)](docs/bild-handy-laufen.png) | ![Handy im Schlag-Modus: Joystick, oben links die Karte des neuen Items Doppelter Espresso, unten die Item-Karten Raketen und Tempo, oben rechts Winkelstufen und Power-Leiste, darunter Schläger, Sprung, Hecht und der goldene SCHLAG-Knopf](docs/bild-handy-controller.png) |
 
-| Minikarte angetippt | Zielen mit dem Luftschlag |
-|---|---|
-| ![Die Minikarte ist gross über die Mitte des Handys aufgeklappt, unten rechts ein ✕ zum Schliessen](docs/bild-handy-karte.png) | ![Beim Halten der Luftschlag-Karte klappt die Karte von selbst auf, oben die Felder Abbrechen und Wegwerfen, auf der Karte das rote Fadenkreuz des Zielkreises](docs/bild-handy-zielkreis.png) |
+| Zielen mit dem Luftschlag |
+|---|
+| ![Beim Halten der Luftschlag-Karte klappt die Karte von selbst mittig auf, oben die Felder Abbrechen und Wegwerfen, auf der Karte das rote Fadenkreuz des Zielkreises](docs/bild-handy-zielkreis.png) |
 
 | Bereich | Aktion |
 |---|---|
-| Links: Joystick | laufen, relativ zur Kamera. Der Stick entsteht dort, wo der Daumen aufsetzt. |
-| Mitte, oben links: Minikarte | klein in der Ecke, zeigt Golfer, Ball, Loch und Wind. **Antippen** klappt sie gross auf, nochmal antippen schliesst. Beim Zielen mit Luftschlag, Wolke oder Bauchklatscher klappt sie von selbst auf. |
+| Links: Joystick | laufen, relativ zur Kamera. Der Stick entsteht dort, wo der Daumen aufsetzt, und springt beim Loslassen zurück in die Mitte. |
+| Oben links in der Ecke: Minikarte | klein, zeigt Golfer, Ball, Loch und Wind. Nur zum Anschauen: Antippen öffnet nichts, wer dort aufsetzt, steuert den Joystick. Beim Zielen mit Luftschlag, Wolke oder Bauchklatscher klappt sie von selbst gross auf. |
 | Mitte: Wischfläche | **Wischen** dreht Kamera und Zielrichtung. |
 | Mitte unten: drei Item-Karten | **Tippen** setzt sofort ein (Zielhilfe), **halten und ziehen** zielt (Vorschau auf dem Display), loslassen feuert; auf **✕** abbrechen, auf **🗑** wegwerfen. |
 | Rechts im Bogen: Sprung (gross, grün), Hecht (orange), Schläger (blau) | Sprung, Hechtsprung, Schwung im Nahkampf. Alle Knöpfe zeigen Icon und Beschriftung und haben eine eigene Farbe. |

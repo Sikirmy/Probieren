@@ -257,7 +257,7 @@ describe('Inventar und Item-Boxen', () => {
     expect(ITEMS.length).toBe(15);
   });
 
-  it('Box platzt beim Durchlaufen, Roulette vergibt das Item, nach 4 s schwebt sie wieder da', () => {
+  it('Box platzt beim Durchlaufen, Roulette vergibt das Item, nach 6 s schwebt sie wieder da', () => {
     const { sim, bal, intents, players, run, put, events } = world(1, { itemSpawns: [{ x: 0, z: 30 }] });
     const p = players[0];
     expect(sim.items.crates[0].pos.y).toBeCloseTo(sim.groundY(0, 30) + CRATE_HOVER, 3);
@@ -278,9 +278,9 @@ describe('Inventar und Item-Boxen', () => {
     intents.get('p0')!.moveY = -1;
     run(0.8);
     expect(p.items.filter(Boolean)).toHaveLength(1);
-    // Nach rund 4 s schwebt sie wieder da.
+    // Nach rund 6 s schwebt sie wieder da.
     intents.get('p0')!.moveY = 0;
-    expect(bal.items.respawnTime).toBe(4);
+    expect(bal.items.respawnTime).toBe(6);
     put(p, 0, 30);
     run(bal.items.respawnTime + bal.items.rouletteTime);
     expect(p.items.filter(Boolean)).toHaveLength(2);

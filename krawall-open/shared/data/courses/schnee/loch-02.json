@@ -113,7 +113,7 @@
     { "x": 3, "y": 11.7, "z": 116, "radius": 3.8, "rot": 0, "target": { "x": 2, "z": 140 }, "blades": 4, "spin": 0.2 }
   ],
   "wind": { "min": 1, "max": 3 },
-  "itemRows": [{ "x": 2, "z": 18, "count": 4 }, { "x": 6, "z": 78, "count": 3 }, { "x": -14, "z": 130, "count": 3 }],
+  "itemRows": [{ "x": 2, "z": 18, "count": 3 }, { "x": 6, "z": 78, "count": 2 }, { "x": -14, "z": 130, "count": 2 }],
   "landmark": { "kind": "eisschloss", "x": 0, "z": 216, "rot": 0 },
   "movers": [
     {

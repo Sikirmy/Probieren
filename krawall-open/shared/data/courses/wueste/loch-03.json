@@ -152,11 +152,11 @@
   ],
   "wind": { "min": 2, "max": 4 },
   "itemRows": [
-    { "x": 2, "z": 20, "count": 4 },
-    { "x": -16, "z": 78, "count": 4 },
-    { "x": 20, "z": 160, "count": 4 },
-    { "x": 8, "z": 238, "count": 4 },
-    { "x": -6, "z": 280, "count": 3 }
+    { "x": 2, "z": 20, "count": 3 },
+    { "x": -16, "z": 78, "count": 3 },
+    { "x": 20, "z": 160, "count": 3 },
+    { "x": 8, "z": 238, "count": 3 },
+    { "x": -6, "z": 280, "count": 2 }
   ],
   "landmark": { "kind": "sonnentempel", "x": 36, "z": 372, "rot": -10 },
   "movers": [

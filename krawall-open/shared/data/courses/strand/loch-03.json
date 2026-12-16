@@ -600,27 +600,27 @@
     {
       "x": -4,
       "z": 22,
-      "count": 4
+      "count": 3
     },
     {
       "x": -22,
       "z": 150,
-      "count": 4
+      "count": 3
     },
     {
       "x": -26,
       "z": 280,
-      "count": 3
+      "count": 2
     },
     {
       "x": 26,
       "z": 344,
-      "count": 4
+      "count": 3
     },
     {
       "x": 30,
       "z": 404,
-      "count": 3
+      "count": 2
     }
   ],
   "landmark": {

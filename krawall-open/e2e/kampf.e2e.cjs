@@ -118,12 +118,12 @@ let diag = async () => {};
   await waitSim(() => window.game.world.players[0].items.some((x) => x !== null), null, 15000);
   const picked = (await st(0)).items[0];
   const respawn = await display.evaluate((i) => window.game.world.items.crates[i].respawnLeft, single);
-  check('Nach dem Roulette steckt das Item im Slot; die Box kommt nach rund 4 s zurück', picked !== null && respawn > 1 && respawn <= 4, `${picked}, noch ${respawn.toFixed(1)} s`);
+  check('Nach dem Roulette steckt das Item im Slot; die Box kommt nach rund 6 s zurück', picked !== null && respawn > 1 && respawn <= 6, `${picked}, noch ${respawn.toFixed(1)} s`);
   await simi.page.waitForFunction(() => document.querySelector('.pad .slot.filled') !== null, null, { timeout: 10000 });
   check('Handy zeigt das Item als Karte mit Kurzbeschreibung', (await simi.page.locator('.pad .slot.filled').count()) === 1 && (await simi.page.textContent('.pad .slot.filled .slot-label')).length > 3, await simi.page.textContent('.pad .slot.filled'));
   await simi.page.waitForFunction(() => document.querySelector('.pad .pickup-card.show') !== null, null, { timeout: 10000 });
   const pickupCard = await simi.page.textContent('.pad .pickup-card');
-  check('Handy erklärt beim Einsammeln auf einer Karte, was das Item tut und wie man es einsetzt', /Neu!/.test(pickupCard) && /ntippen/.test(pickupCard) && pickupCard.length > 40, pickupCard);
+  check('Handy erklärt beim Einsammeln auf einer Karte, was das Item tut und wie man es einsetzt', /Neu!/.test(pickupCard) && /ntippen|halten/.test(pickupCard) && pickupCard.length > 40, pickupCard);
   await simi.page.screenshot({ path: `${out}/m5-0-handy-pickup.png` });
   check('Display zeigt das Item in der Kachel, mit Kurzbeschreibung', (await display.evaluate(() => [...document.querySelectorAll('.tile')[0].querySelectorAll('.slot.filled')].map((n) => n.textContent)))[0]?.length > 4);
 

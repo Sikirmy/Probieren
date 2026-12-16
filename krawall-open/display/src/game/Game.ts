@@ -1625,7 +1625,7 @@ export class Game {
           this.sound.thunder();
           this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.from.y, 0xfff7a8, 0.18);
           this.itemViews?.flashCloud(e.from.x, e.from.z);
-          this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, 2.5, 0xfff7a8, 0.3);
+          this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, e.radius, 0xfff7a8, 0.3);
           this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 20, colors: [0xfff7a8, 0xffffff], speed: 4, up: 4, life: 0.4 });
           break;
         case 'flash': {
@@ -1671,7 +1671,7 @@ export class Game {
         case 'shove':
           this.sound.shove();
           this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 12, colors: [0xd9a35b, 0xffffff], speed: 3, up: 3, life: 0.4 });
-          tile?.toast('🥨 Vom Riesen geschubst!', 1.4);
+          tile?.toast('🥨 Vom Riesen umgerannt!', 1.4);
           this.sendFeedback(e.playerId, 'hit');
           break;
         case 'reveal':

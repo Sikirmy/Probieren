@@ -42,6 +42,8 @@ const SAMPLES = 10;
 const FAIL_COST = 40;
 /** Drehgeschwindigkeit beim Zielen (rad/s). */
 const TURN_RATE = 3.5;
+/** So lange ohne einen Meter näher ans Ziel gilt der Bot als festgefahren (s). */
+const NO_PROGRESS_TIME = 15;
 const FAIL: Prediction = { ok: false, holed: false, x: 0, z: 0, surface: 'water' };
 
 export class BotBrain {
@@ -54,6 +56,9 @@ export class BotBrain {
   private thinkLeft = 0;
   private pressed = false;
   private stuckFor = 0;
+  /** Fortschritt zum Ziel: kleinster bisheriger Abstand und wie lange er sich nicht verbessert hat. */
+  private bestDist = Infinity;
+  private noProgressFor = 0;
   private lastX: number;
   private lastZ: number;
   /** Bedenkzeit bis zum nächsten Item-Einsatz. */
@@ -95,6 +100,8 @@ export class BotBrain {
       this.plan = null;
       this.path = null;
       this.stuckFor = 0;
+      this.bestDist = Infinity;
+      this.noProgressFor = 0;
       return intent;
     }
     this.fight(dt, intent);
@@ -122,6 +129,8 @@ export class BotBrain {
 
     // Am ruhenden Ball: Schlag planen, zielen, aufladen, loslassen.
     this.stuckFor = 0;
+    this.bestDist = Infinity;
+    this.noProgressFor = 0;
     if (!this.plan) {
       this.plan = this.planShot();
       const [from, to] = this.sim.bal.bots.thinkTime;
@@ -325,6 +334,10 @@ export class BotBrain {
     const pos = player.pos;
     this.repathLeft -= dt;
     if (!this.path || this.repathLeft <= 0 || Math.hypot(target.x - this.pathGoalX, target.z - this.pathGoalZ) > 1.5) {
+      if (Math.hypot(target.x - this.pathGoalX, target.z - this.pathGoalZ) > 1.5) {
+        this.bestDist = Infinity;
+        this.noProgressFor = 0;
+      }
       this.path = nav.findPath(pos.x, pos.z, target.x, target.z);
       this.pathIndex = 0;
       this.pathGoalX = target.x;
@@ -372,8 +385,16 @@ export class BotBrain {
     this.lastZ = pos.z;
     this.stuckFor = moved < dt * 1.2 ? this.stuckFor + dt : Math.max(0, this.stuckFor - dt * 2);
     const bots = sim.bal.bots;
-    if (this.stuckFor > bots.giveUpTime) {
+    // Pendelt der Bot (z. B. am Lavarand hin und her), bewegt er sich zwar, kommt aber nicht näher.
+    const dist = Math.hypot(target.x - pos.x, target.z - pos.z);
+    if (dist < this.bestDist - 1) {
+      this.bestDist = dist;
+      this.noProgressFor = 0;
+    } else this.noProgressFor += dt;
+    if (this.stuckFor > bots.giveUpTime || this.noProgressFor > NO_PROGRESS_TIME) {
       this.stuckFor = 0;
+      this.noProgressFor = 0;
+      this.bestDist = Infinity;
       this.path = null;
       sim.onHazard(player.id, 'manual', 'ball');
     } else if (this.stuckFor > bots.stuckTime && player.grounded && this.rng() < dt * 1.5) {

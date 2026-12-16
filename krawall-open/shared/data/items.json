@@ -50,13 +50,14 @@
     "weight": 8,
     "category": "angriff",
     "use": "aim",
-    "description": "Ein Schuss, trifft sofort bis 60 m weit und schleudert den Gegner rund 15 m weg. Starke Zielhilfe: Das Fadenkreuz springt auf den Gegner, der am ehesten vor dir steht.",
+    "description": "Ein Schuss, trifft sofort bis 60 m weit und schleudert den Gegner rund 15 m weg. Leichte Zielhilfe: Das Fadenkreuz rastet nur ein, wenn du schon fast genau auf einen Gegner zielst.",
     "combat": true,
     "targeted": false,
     "params": {
       "shots": 1,
       "range": 60,
-      "assistDeg": 20,
+      "assistDeg": 7,
+      "tapAssistDeg": 30,
       "ko": 2
     }
   },
@@ -170,18 +171,18 @@
   {
     "id": "donnerbuechse",
     "name": "Omas Donnerbüchse",
-    "short": "Schrot · 18 m",
+    "short": "Schrot · 14 m",
     "icon": "💥",
     "tier": "rare",
     "weight": 8,
     "category": "angriff",
     "use": "aim",
-    "description": "Omas Schrotflinte: sehr breiter Kegel bis 18 m, trifft alle darin – je näher, desto weiter fliegen sie. Fadenkreuze zeigen, wen es erwischt. 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost.",
+    "description": "Omas Schrotflinte: sehr breiter Kegel bis 14 m, trifft alle darin – je näher, desto weiter fliegen sie. Fadenkreuze zeigen, wen es erwischt. 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost.",
     "combat": true,
     "targeted": false,
     "params": {
       "shots": 2,
-      "range": 18,
+      "range": 14,
       "coneDeg": 80,
       "recoil": 8,
       "airBoost": 10,
@@ -219,13 +220,14 @@
     "weight": 5,
     "category": "schutz",
     "use": "self",
-    "description": "8 s lang 2,5-mal so gross und etwas schneller: Wen du berührst, der fliegt weg – Bälle auch.",
+    "description": "8 s lang 2,5-mal so gross und etwas schneller: Wen du umrennst, der fliegt rund 15 m weit weg – Bälle kickst du auch davon.",
     "combat": true,
     "targeted": false,
     "params": {
       "scale": 2.5,
       "duration": 8,
       "pushForce": 12,
+      "ko": 2,
       "speedBonus": 0.25
     }
   },
@@ -296,15 +298,15 @@
     "weight": 5,
     "category": "angriff",
     "use": "area",
-    "description": "Setzt eine Gewitterwolke, die Gegnern folgt und alle 1,5 s einen Blitz schickt. Antippen: über dem nächsten Gegner, beim Zielen schiebst du den Zielkreis.",
+    "description": "Setzt eine Gewitterwolke, die Gegnern folgt und alle 1,5 s einen Blitz schickt (6 m Umkreis). Antippen: über dem nächsten Gegner, beim Zielen schiebst du den Zielkreis.",
     "combat": true,
     "targeted": true,
     "params": {
       "range": 150,
       "duration": 10,
       "interval": 1.5,
-      "radius": 3.5,
-      "drift": 3,
+      "radius": 6,
+      "drift": 3.5,
       "ko": 2,
       "minDistance": 6
     }

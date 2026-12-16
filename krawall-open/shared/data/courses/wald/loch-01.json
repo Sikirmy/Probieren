@@ -132,11 +132,11 @@
   ],
   "wind": { "min": 0, "max": 2 },
   "itemRows": [
-    { "x": -5, "z": 18, "count": 4 },
-    { "x": -44, "z": 96, "count": 3 },
-    { "x": 8, "z": 107, "count": 3, "angle": 90, "spacing": 2.4 },
-    { "x": -40, "z": 168, "count": 3 },
-    { "x": 9, "z": 183, "count": 3 }
+    { "x": -5, "z": 18, "count": 3 },
+    { "x": -44, "z": 96, "count": 2 },
+    { "x": 8, "z": 107, "count": 2, "angle": 90, "spacing": 2.4 },
+    { "x": -40, "z": 168, "count": 2 },
+    { "x": 9, "z": 183, "count": 2 }
   ],
   "landmark": { "kind": "windmuehle", "x": -22, "z": 274, "rot": 0 },
   "movers": [

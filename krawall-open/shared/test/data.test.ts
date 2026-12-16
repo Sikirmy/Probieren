@@ -70,15 +70,15 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     expect([...COURSES.values()].some((c) => c.holes.includes(hole.id))).toBe(true);
   });
 
-  it('hat Par 3–5, 2–4 Checkpoints, 3–6 Box-Reihen à 3–5 und 4–12 Einzelboxen', () => {
+  it('hat Par 3–5, 2–4 Checkpoints, 3–6 Box-Reihen à 2–4 und 4–12 Einzelboxen', () => {
     expect([3, 4, 5]).toContain(hole.par);
     expect(hole.checkpoints.length).toBeGreaterThanOrEqual(2);
     expect(hole.checkpoints.length).toBeLessThanOrEqual(4);
     expect(hole.itemRows?.length ?? 0).toBeGreaterThanOrEqual(3);
     expect(hole.itemRows?.length ?? 0).toBeLessThanOrEqual(6);
     for (const row of hole.itemRows ?? []) {
-      expect(row.count).toBeGreaterThanOrEqual(3);
-      expect(row.count).toBeLessThanOrEqual(5);
+      expect(row.count).toBeGreaterThanOrEqual(2);
+      expect(row.count).toBeLessThanOrEqual(4);
     }
     expect(hole.itemSpawns.length).toBeGreaterThanOrEqual(4);
     expect(hole.itemSpawns.length).toBeLessThanOrEqual(12);
