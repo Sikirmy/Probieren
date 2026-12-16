@@ -87,8 +87,6 @@ export class PlayerSim {
   /** Doppelter Espresso: schneller, bis zum nächsten Treffer. */
   espressoLeft = 0;
   espressoBonus = 0;
-  /** Ein Suchdackel hat diesen Spieler erfasst (setzt das Item-System jeden Schritt). */
-  locked = false;
   /** Weiter Sprung (Sprungpilz, Bauchklatscher, Raketensprung): bis zur Landung bleibt das Tempo erhalten. */
   launched = false;
   /** Bauchklatscher in der Luft: Beim Aufprall gibt es eine Schockwelle. `slamAt` = berechneter Einschlag. */
@@ -880,7 +878,6 @@ export class PlayerSim {
     this.stunLeft = 0;
     this.koPhase = null;
     this.shieldLeft = 0;
-    this.locked = false;
     this.mode = 'finished';
     this.holedAt = time;
     this.vel.x = this.vel.z = 0;

@@ -42,7 +42,7 @@ Meilenstein 9 drei Kurse mit Kurswahl, aus Meilenstein 8 die überarbeitete Graf
 Teams, Übersichtskamera, Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per QR-Code bei. Ein Match geht über
 drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer zuerst einlocht, bekommt die
 meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs schweben Item-Boxen, oft in Reihen quer über
-den Weg: 15 Items vom Golfcart über Luftschlag und Raketenwerfer bis zum Sniper, dazu der Schlägerschwung im Nahkampf. Wer
+den Weg: 14 Items vom Golfcart über Luftschlag und Raketenwerfer bis zum Sniper, dazu der Schlägerschwung im Nahkampf. Wer
 getroffen wird, fliegt 5, 15 oder 30 m weit, steht wieder auf und ist danach 1 s geschützt. Wind lenkt Bälle in
 der Luft ab. Bots füllen freie Plätze und setzen alle Items ein.
 Gespielt wird **Jeder gegen jeden**, in **Teams** (2–4), als **Pure Golf** ohne Kampf oder mit **eigenen Regeln**.
@@ -208,7 +208,7 @@ ersten Start „Zugriff zulassen“ wählen).
 | Modus | Was gilt |
 |---|---|
 | ⚔️ Jeder gegen jeden | alle Items, Nahkampf an – wie bisher |
-| 🤝 Teams | 2, 3 oder 4 Teams (Feuer, Wasser, Blitz, Wiese). Jeder Einlocher punktet fürs Team; das Team mit der höchsten Summe gewinnt, alle Mitglieder zählen als Sieger. **Eigenbeschuss** aus (Standard): Treffer auf Mitspieler prallen ab, Suchdackel und Luftschläge verschonen sie. |
+| 🤝 Teams | 2, 3 oder 4 Teams (Feuer, Wasser, Blitz, Wiese). Jeder Einlocher punktet fürs Team; das Team mit der höchsten Summe gewinnt, alle Mitglieder zählen als Sieger. **Eigenbeschuss** aus (Standard): Treffer auf Mitspieler prallen ab, Luftschläge verschonen sie. |
 | ⛳ Pure Golf | nur die Items ohne Kampf (Käseglocke, Doppelter Espresso), kein Nahkampf |
 | 🛠️ Eigene Regeln | Item-Liste (jedes Item an/aus), Nahkampf an/aus, Box-Respawn 2/4/8/15 s, Zeitfaktor 0,5–2× für Zeitlimit, Schlussphase und Verlängerung |
 
@@ -220,7 +220,7 @@ zeigt oben die Team-Summen, darunter die Spieler mit Teamring.
 
 Statt einer Kachel pro Spieler zeigt eine gemeinsame Kamera alle Golfer, ihre Bälle und das Loch und zoomt weich
 mit. Über jedem Golfer steht ein Namensschild (mit Power-Leiste beim Aufladen und Hinweisen wie Knockout oder
-Lock-on), unten eine Leiste mit Punkten, Schlägen, Distanz und Items. Taste **O** schaltet auch mitten im Loch um.
+Sniper-Laser), unten eine Leiste mit Punkten, Schlägen, Distanz und Items. Taste **O** schaltet auch mitten im Loch um.
 
 ### Kosmetik und Emotes
 
@@ -295,7 +295,6 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 
 | Item | Karte | Was es tut | Zielen | Seltenheit |
 |---|---|---|---|---|
-| 🐕 Suchdackel | Zielsuch-Rakete | Fliegt von selbst zum anvisierten Gegner (Antippen: der nächste vor dir) und schleudert ihn rund 15 m weit. Bäume geben Deckung, ein Hechtsprung weicht aus. | Ziel-Ring um den Gegner | selten |
 | 🤸 Bauchklatscher | Flug + Aufprall | Du hebst ab und fliegst flach wie ein Brett 8 bis 22 m weit. Beim Aufprall fliegt jeder im Umkreis von 7 m rund 30 m weit weg. Alle sehen vorher den blinkenden Einschlagkreis. | Flugbogen mit Einschlagkreis; ↕ ziehen = Weite | selten |
 | 🧨 Knallrohr | Raketen | Raketenwerfer, 2 Schuss: Die Rakete fliegt flach übers Gelände (bis 80 m), lenkt auf den Gegner vor dir ein und explodiert am Ziel oder knapp (2,6 m) an jemandem vorbei. Volltreffer = 30 m, im Umkreis von 4,5 m 15 m. Ganz nach unten gezielt = Raketensprung. | Linie mit Fadenkreuz | selten |
 | 🍾 Korkenknaller | Schuss · 60 m | Ein Schuss, trifft sofort bis 60 m weit und schleudert den Gegner rund 15 m weg. Leichte Zielhilfe: Das Fadenkreuz rastet nur ein, wenn du schon fast genau auf einen Gegner zielst. | Linie mit Fadenkreuz | häufig |
@@ -318,7 +317,7 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 - **Karte halten und ziehen** = zielen. **Seitlich ziehen** dreht die Richtung, **hoch und runter ziehen**
   ändert die Entfernung (Zielkreis, Sprungweite) bzw. beim Sniper die Höhe. Auf dem grossen Bildschirm zeigt
   eine Vorschau in der Farbe des Items, was passiert: **Linie** (Schüsse), **Kegel** (Schrotflinte, Blitz),
-  **Wurfbogen** (Bauchklatscher, mit Einschlagkreis), **Zielkreis** (Luftschlag, Wolke) oder **Ring** um das Ziel (Suchdackel). Unter
+  **Wurfbogen** (Bauchklatscher, mit Einschlagkreis), **Zielkreis** (Luftschlag, Wolke). Unter
   jedem, den es treffen würde, liegt ein rotes Fadenkreuz; Kachel und Handy nennen das Ziel („🎯 Lena“).
 - **Loslassen** feuert. Auf das Feld **✕** ziehen und loslassen bricht ab – das Item bleibt. Auf **🗑** ziehen
   wirft es weg. Beide Felder erscheinen beim Zielen über der Karte.
@@ -352,7 +351,7 @@ daraus ein Sprung-Boost.
 
 | Einsammeln: Erklär-Karte am Handy | Zielen: Vorschau auf dem grossen Bildschirm |
 |---|---|
-| ![Handy nach dem Einsammeln: Karte mit Korkenknaller, Kategorie Angriff, „Neu!“, Wirkung und „Antippen = sofort (Zielhilfe) · halten & ziehen = zielen · auf ✕ = abbrechen“; unten die Item-Karte „Schuss · 40 m“](docs/bild-item-einsammeln.png) | ![Zwei Kacheln: Simi hält den Suchdackel – links die Item-Karte leuchtet, unten „🎯 Lena“, eine Linie führt zu Lena; rechts sieht Lena den roten Ring um sich selbst](docs/bild-item-zielen.png) |
+| ![Handy nach dem Einsammeln: Karte mit Korkenknaller, Kategorie Angriff, „Neu!“, Wirkung und „Antippen = sofort (Zielhilfe) · halten & ziehen = zielen · auf ✕ = abbrechen“; unten die Item-Karte „Schuss · 40 m“](docs/bild-item-einsammeln.png) | ![Zwei Kacheln: Simi zielt mit dem Korkenknaller – links leuchtet die Item-Karte, unten „🎯 Lena“, die Schusslinie führt zu Lena; rechts sieht Lena das Fadenkreuz und den roten Zielring um sich selbst](docs/bild-item-zielen.png) |
 
 Alle Werte der Items stehen in [`shared/data/items.json`](shared/data/items.json) und `balancing.json`.
 
@@ -362,7 +361,7 @@ Unsichtbare sieht man selbst nur als Geist. Beim Einsammeln steigt das Symbol de
 Farbe seiner Seltenheit über dem Kopf auf, beim Einsetzen ebenso, dazu ein farbiger Ring am Boden. Wer
 getroffen wird, bekommt ein Comic-Wort im Zackenstern über den Kopf – „PLOPP!“, „WUMMS!“ oder „KAWUMM!“, je
 nach Stärke grösser und röter –, dazu Druckring, kurzes Standbild und Kamerastoss. Abprallen und Ausweichen
-haben eigene Wörter, Luftschlag, Suchdackel und Raketen einen Feuerball.
+haben eigene Wörter, Luftschlag und Raketen einen Feuerball.
 
 ### Golfcart
 
@@ -383,7 +382,7 @@ Wer getroffen wird, fliegt als **Ragdoll** davon – je nach Stärke des Treffer
 | Stufe | Flugweite | Wodurch |
 |---|---|---|
 | leicht | ~5 m | Schlägerschwung, Rammen, fremder Ball |
-| mittel | ~15 m | Suchdackel, Korkenknaller, Blitz der Wolke, XXL-Riese, Schrot aus mittlerer Entfernung |
+| mittel | ~15 m | Korkenknaller, Blitz der Wolke, XXL-Riese, Schrot aus mittlerer Entfernung |
 | stark | ~30 m | Sniper, Luftschlag, Schrot aus nächster Nähe |
 
 - Ablauf: **Flug → liegen → aufstehen → 1 s geschützt** (der Golfer blinkt). Währenddessen nimmt er keine
@@ -419,7 +418,7 @@ Bots laufen auf dem kürzesten trockenen Weg zu ihrem Ball (auch über die Stege
 Schlag Richtung, Winkelstufe und Kraft selbst aus. Dafür rechnen sie vor, wo der Ball liegen bleibt, und
 berücksichtigen ihre eigene Ungenauigkeit: Ein Schlag über den See lohnt sich für sie nur, wenn er
 wahrscheinlich ankommt. Im Schnitt brauchen sie gut eine Minute und fünf Schläge pro Loch. Items setzen sie
-ein, wenn es passt (Käseglocke gegen den Suchdackel, Espresso und Golfcart auf langen Wegen, Feuerschläger vor
+ein, wenn es passt (Käseglocke gegen einen Sniper-Laser, Espresso und Golfcart auf langen Wegen, Feuerschläger vor
 dem Schlag, Brezel und Schrotflinte, wenn jemand nahe ist, Luftschlag und Wolke auf Gegner in Reichweite, den
 Sniper mit Zielfernrohr auf Gegner in freier Sicht), und kommt ihnen jemand in
 die Quere, schlagen sie manchmal zu. Wie genau sie zielen, wie lange sie überlegen und wie rauflustig sie
@@ -456,7 +455,7 @@ Liegt der eigene Ball näher als 2 m, wechselt die rechte Seite von selbst in de
 - Schläger, Sprung und Hecht bleiben als kleine Knöpfe erreichbar; Sprung, Hecht und Schläger brechen das Aufladen ab.
   Die Item-Karten funktionieren auch hier.
 
-Beim Einsammeln erklärt das Handy links oben auf einer Karte, was das Item tut. Hat ein Suchdackel oder ein Sniper-Laser einen
+Beim Einsammeln erklärt das Handy links oben auf einer Karte, was das Item tut. Hat ein Sniper-Laser einen
 erfasst, blinkt der Rand rot und eine Warnung erscheint – jetzt hilft ein Hechtsprung oder Deckung. Wer
 weggeflogen ist, sieht „Weggeflogen!“ mit der Zeit bis zum Aufstehen. Wer vom Paparazzo geblendet wird, dessen
 Handy wird kurz weiss. Kurz vor einem
@@ -464,7 +463,7 @@ Luftschlag in der Nähe warnt das Handy mit Vibration.
 
 Das Handy vibriert beim Countdown, zu Beginn der Schlussphase und in den letzten 5 Sekunden, bei Schlag,
 Lip-out, Reset, Checkpoint, beim Einlochen, beim Einsammeln, bei eigenen Treffern, wenn man selbst getroffen
-wird und bei der Lock-on-Warnung (iOS Safari kann nicht vibrieren, dort blitzt der Controller kurz auf). Nach
+wird und bei der Laser-Warnung (iOS Safari kann nicht vibrieren, dort blitzt der Controller kurz auf). Nach
 jedem Loch zeigt es die eigenen Punkte mit Erklärung und den Stand.
 
 ### Verbindung
@@ -706,8 +705,8 @@ ohne Kurs-Vorschau, ausser im Intro-Test):
   Verlängerung, Punkte-Erklärung, Nachzügler ab dem nächsten Loch, Endstand, Nochmal, Match beenden.
 - `npm run e2e:kampf` – zwei Handys: Box-Reihen, Roulette und Respawn, Erklär-Karte beim Einsammeln,
   Item-Karten (antippen, halten und zielen mit Vorschau, auf ✕ abbrechen, auf 🗑 wegwerfen, beim Zielen
-  weiterlaufen), Käseglocke, Knockout-Flug in drei Stufen mit Schutz danach, Suchdackel mit Lock-on-Warnung,
-  Korkenknaller mit Zielhilfe, Sniper mit Zielfernrohr und Laser-Warnung, Schrotflinte, Killfeed, Knockout-Punkte.
+  weiterlaufen), Käseglocke, Knockout-Flug in drei Stufen mit Schutz danach, Korkenknaller gezielt und
+  angetippt mit Zielhilfe, Sniper mit Zielfernrohr und Laser-Warnung, Schrotflinte, Killfeed, Knockout-Punkte.
 - `npm run e2e:chaos` – zwei Handys: Wind auf Minikarte und Kachel, Golfcart fahren (Gas, Lenken), Einsteigen als
   Mitfahrer und Aussteigen, Himmelspost mit Zielkreis per Ziehen, Paparazzo-Blendung, XXL-Brezel, Sprungpilz,
   Adlerauge-Zoom.

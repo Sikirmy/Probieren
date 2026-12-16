@@ -1170,7 +1170,6 @@ export class Game {
         slot: p.selected,
         roulette: p.roulette ? { slot: p.roulette.slot, icon: this.rouletteIcon(p) } : null,
         aim: p.aimingItem && !finished && p.itemAimTime >= this.sim.bal.items.tapHoldTime ? this.aimText(p) : '',
-        locked: p.locked,
         lasered: p.lasered,
         scope: this.scopeCharge(p),
         scopeOnTarget: p.scoped && this.sim.items.lasers.some((l) => l.playerId === p.id && l.targetId !== null),
@@ -1225,7 +1224,7 @@ export class Game {
       const onScreen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && p.mode !== 'respawning';
       let status = '';
       if (p.mode === 'finished') status = `🏁 ${match.finishOrder.indexOf(view.seat.id) + 1}.`;
-      else if (p.locked) status = '⚠ Suchdackel!';
+      else if (p.lasered) status = '🔴 Laser!';
       else if (p.mode === 'stunned') status = `💫 ${p.stunLeft.toFixed(1)} s`;
       else if (p.shieldLeft > 0) status = '🛡️';
       else if (p.giantLeft > 0) status = '🥨';
@@ -1238,7 +1237,7 @@ export class Game {
         screen: onScreen ? { x: (v.x + 1) / 2, y: (1 - v.y) / 2 } : null,
         charge: p.charge,
         status,
-        alert: p.locked,
+        alert: p.lasered,
         hidden: p.hidden,
         points: match.total(view.seat.id),
         strokes: p.strokes,
@@ -1492,7 +1491,6 @@ export class Game {
             kaeseglocke: [0xffe066, 0xffffff],
             bauchklatscher: [0xffffff, 0xffb347],
             knallrohr: [0xff4a3d, 0xffffff],
-            suchdackel: [0xff9a3c, 0xffffff],
             korkenknaller: [0xfff2a8, 0xffffff],
             donnerbuechse: [0xffd53b, 0x555555],
             adlerauge: [0xfff2a8, 0xffffff],
@@ -1531,10 +1529,6 @@ export class Game {
         case 'scopeCancel':
           this.sound.scopeCancel();
           this.viewOf(e.playerId)?.tile?.toast('🔭 Zu früh losgelassen – kein Schuss, Munition bleibt', 1.6);
-          break;
-        case 'lockOn':
-          this.sound.lockOn();
-          this.sendFeedback(e.playerId, 'lockOn');
           break;
         case 'rocketFire': {
           // Mündungsfeuer vorn, Rückstrahl und Rauch hinten aus dem Rohr.
@@ -1695,9 +1689,6 @@ export class Game {
         break;
       case 'adlerauge':
         this.sound.sniper();
-        break;
-      case 'suchdackel':
-        this.sound.bark();
         break;
       case 'xxlbrezel':
         this.sound.grow();
@@ -2187,7 +2178,6 @@ export class Game {
       yaw: round(p.aimYaw, 3),
       bx: round(b.pos.x, 1),
       bz: round(b.pos.z, 1),
-      lock: p.locked,
       laser: p.lasered,
       scope: round(this.scopeCharge(p), 2),
       aimAt: this.aimPoint(p),

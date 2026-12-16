@@ -32,9 +32,9 @@ describe('Balancing', () => {
 });
 
 describe('Items', () => {
-  it('enthält 15 Items mit eindeutigen Ids und gültigem Tier', () => {
-    expect(ITEMS).toHaveLength(15);
-    expect(new Set(ITEMS.map((i) => i.id)).size).toBe(15);
+  it('enthält 14 Items mit eindeutigen Ids und gültigem Tier', () => {
+    expect(ITEMS).toHaveLength(14);
+    expect(new Set(ITEMS.map((i) => i.id)).size).toBe(14);
     for (const item of ITEMS) {
       expect(['common', 'rare', 'epic']).toContain(item.tier);
       expect(['angriff', 'schutz', 'bewegung', 'schlag'], item.id).toContain(item.category);

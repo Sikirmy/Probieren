@@ -113,8 +113,6 @@ export type SimEvent =
   | { type: 'tracer'; playerId: PlayerId; from: Vec3; to: Vec3; hit: boolean; itemId: string }
   /** Zielfernrohr zu früh losgelassen: kein Schuss, die Munition bleibt. */
   | { type: 'scopeCancel'; playerId: PlayerId }
-  /** Ein Suchdackel hat `playerId` als Ziel erfasst. */
-  | { type: 'lockOn'; playerId: PlayerId; by: PlayerId }
   | { type: 'rocketEnd'; pos: Vec3; reason: 'hit' | 'obstacle' | 'expired' }
   /** Knallrohr-Rakete explodiert. */
   | { type: 'explosion'; pos: Vec3; radius: number; playerId: PlayerId; victims: PlayerId[]; fire?: boolean }

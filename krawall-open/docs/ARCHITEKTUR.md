@@ -8,7 +8,7 @@ Welten, Zufällige Welten pro Match neu gemischt, Trickschuss-Tore und Hochabsch
 flache Lenkraketen, Fadenkreuz für Schuss und Schrotflinte, Feuerschläger; aus Meilenstein 12 schnellere
 Bewegung, Raketenwerfer, Bauchklatscher, Comic-Effekte, Handy-Layout mit Minikarte, Kurs-Vorschau; aus
 Meilenstein 11 längere Löcher mit Box-Reihen, einheitliche Item-Steuerung, Sniper, Schrotflinte, Knockout als
-Ragdoll-Flug; dazu 15 Items, Golfcart, Wind, Modi, Kosmetik, Sound, Gyro, Gamepads und WebRTC).
+Ragdoll-Flug; dazu 14 Items, Golfcart, Wind, Modi, Kosmetik, Sound, Gyro, Gamepads und WebRTC).
 Was schon läuft und was erst als Typ/Daten existiert, steht in [Abschnitt 8](#8-stand-der-meilensteine).
 
 ## 1. Überblick
@@ -89,7 +89,7 @@ krawall-open/
 │   │   └── math.ts
 │   ├── data/
 │   │   ├── balancing.json  alle Spielwerte
-│   │   ├── items.json      15 Items mit eigenen Namen und Parametern
+│   │   ├── items.json      14 Items mit eigenen Namen und Parametern
 │   │   └── courses/        wald/, wueste/, schnee/: je kurs.json und loch-01.json bis loch-03.json
 │   └── test/
 ├── display/                @krawall/display – Vite + Three.js + Rapier
@@ -122,7 +122,7 @@ krawall-open/
 │   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen), biome (Look pro Landschaft),
 │   │   │                   decor (Deko, Tiere, Schnee/Glut, Zuschauer, Abschlag-Schild), gates (Trickschuss-Tore),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
-│   │   │                   ItemViews (Item-Würfel, Suchdackel, Schusslinie, Vorschau, Laser),
+│   │   │                   ItemViews (Item-Würfel, Raketen, Schusslinie, Vorschau, Laser),
 │   │   │                   toon (Spielzeug-Material: Toon-Stufen + Randlicht, Umriss), face (Gesichter als
 │   │   │                   Canvas-Textur je Ausdruck), props (runde Felsen, Mauern, Zäune, Stege),
 │   │   │                   islands (schwebende Inseln, Flösse, Schollen, Platten), landmarks (Wahrzeichen je Loch)
@@ -387,7 +387,7 @@ des Zielkreises bzw. Höhe des Zielfernrohrs. Wer führt welchen Zustand: Die Wi
 | `phase` | bei Wechsel | `phase`, `left`, `preview?` | passenden Bildschirm zeigen; `preview: true` = Kurs-Vorschau läuft (Countdown wartet, der VIP kann mit `vip`/`next` überspringen) |
 | `hole` | je Loch | `index`, `total`, `name`, `par`, `timeLimit`, `bounds`, `minimap`, `hole`, `tee`, `wind` | Loch-Infos, Minikarte als Bild |
 | `you` | 10 Hz + bei Moduswechsel | `mode`, `rank`, `score`, `strokes`, `dist`, `stun`, `charge`, `angle`, `items`, `charges`, `slot`, `aimTargets`, `interact`, `x`, `z`, `yaw`, `bx`, `bz`, `lock`, `laser`, `scope`, `aimAt`, `roulette`, `blind`, `effects`, `left` | persönlicher Zustand |
-| `fx` | Ereignis | `k` | Vibration oder Blinken: `hit`, `stun`, `holeIn`, `lockOn`, `pickup`, ... |
+| `fx` | Ereignis | `k` | Vibration oder Blinken: `hit`, `stun`, `holeIn`, `pickup`, ... |
 | `ranking` | 2 Hz | `rows` (`id`, `name`, `color`, `score`, `holed`, `strokes`, `dist`, `time`) | Rangliste, auch für Zuschauer; die Reihenfolge der Zeilen ist die Platzierung |
 | `holeResult` | je Loch | `rows`, `you?` | Punkte-Breakdown |
 | `matchResult` | am Ende | `rows`, `winners` | Endstand |
@@ -408,7 +408,7 @@ Roulette dreht, −1 = keins); `item` hat kein `target` mehr.
 `removeBot`), `kick`, `in`, `btn` (`jump`, `dive`, `shot`, `club`, `item`), `angle`, `item` (`use`,
 `aim`, `drop`, `cancel` mit `slot`) und `pong` sowie `welcome`, `lobby`, `phase` (alle Phasen ausser `settings`), `hole`,
 `you` (mit `score`, `rank`, `left`, `items`, `slot`, `stun`, `lock`), `fx` (`shot`, `lipOut`, `holeIn`,
-`respawn`, `checkpoint`, `countdown`, `pickup`, `hit`, `stun`, `lockOn`), `ranking`, `holeResult` (alle Zeilen,
+`respawn`, `checkpoint`, `countdown`, `pickup`, `hit`, `stun`), `ranking`, `holeResult` (alle Zeilen,
 dazu `you` = die eigene Punkte-Erklärung), `matchResult`, `notice` (beim Einsammeln: was das Item tut) und
 `ping`. Die Minikarte in `hole.minimap` ist ein PNG als Data-URL mit +Z oben und +X links – so wie der Blick
 vom Abschlag.
@@ -560,7 +560,7 @@ Das Ergebnis (`HitResult`) entscheidet, was gezeigt und gewertet wird:
 |---|---|---|
 | `knocked` | normaler Treffer | Ragdoll-Flug der Stufe `ko` (1–3), Aufladen abgebrochen, Espresso vorbei; Knockout für den Verursacher |
 | `blocked` | Käseglocke aktiv | nichts – der Treffer prallt ab |
-| `dodged` | i-Frames des Hechtsprungs gegen Projektil, Schuss oder Ball | nichts; ein Suchdackel verliert die Spur |
+| `dodged` | i-Frames des Hechtsprungs gegen Projektil, Schuss oder Ball | nichts |
 | `immune` | im Flug, liegend, beim Aufstehen, 1 s danach, eingelocht oder im Reset | nichts |
 
 Der frühere dreistufige Trefferschutz ist ersetzt: Wer weggeflogen ist, kann bis 1 s nach dem Aufstehen nicht
@@ -583,9 +583,6 @@ nicht im Code.
   Items; der Führende `leaderCommonBonus` mehr Gewöhnliches und nur `leaderEpicMul` des Epic-Gewichts.
 - *Inventar:* drei Slots pro Spieler (`balancing.items.slots`), ein gewählter Slot. Sind alle voll, bleibt die
   Box hängen.
-- *Suchdackel:* ein eigenes Objekt in der Simulation. Er dreht mit begrenzter Wendegeschwindigkeit zum Ziel,
-  bleibt knapp über dem Gelände, verpufft an Bäumen, Felsen und Stegen und kann nach kurzer Zeit auch den
-  Schützen treffen. Solange er ein Ziel hat, ist dort `locked` gesetzt (Warnung in Kachel und Handy).
 - *Korkenknaller:* wenig Zielhilfe – angetippt im Kegel `tapAssistDeg` 30°, beim Zielen rastet er nur im Kegel
   `assistDeg` 7° ein (60 m), danach ein Strahl gegen
   feste Hindernisse – hinter Deckung ist man sicher. Beim Zielen zeigt `ItemViews` auf jedem Ziel ein
@@ -605,7 +602,7 @@ nicht im Code.
   Rückstoss `recoil`, in der Luft `airBoost` nach oben; `blastCone` löst Standbild (`hitstop`), Kamerastoss und
   Rauch aus.
 
-Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`, `itemUse`, `tracer`, `lockOn`,
+Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`, `itemUse`, `tracer`,
 `rocketEnd`, `scopeCancel`, `blastCone`); `Game.ts` macht daraus Effekte, Killfeed, Handy-Feedback und – bei
 `knocked` durch einen anderen Spieler – einen Knockout im Match (+5, drei in 5 s zusätzlich +15).
 
@@ -614,7 +611,7 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
 - **`shared/data/balancing.json`** – alle Spielwerte: Spieler, Schlag, Ball, Loch, Untergründe, Respawn,
   Nahkampf, Knockout, Sprungpilze, Items, Cart, Wind, Match, Scoring. Der Typ `Balancing` stellt beim Kompilieren sicher,
   dass kein Feld fehlt.
-- **`shared/data/items.json`** – die 15 Items. Jede Wirkung liest ihre Zahlen aus `params`.
+- **`shared/data/items.json`** – die 14 Items. Jede Wirkung liest ihre Zahlen aus `params`.
 - **`shared/data/courses/<kurs>/`** – `kurs.json` und eine Datei pro Loch. Ein neues Loch wird in
   `shared/src/courses.ts` eingetragen; die Tests prüfen es dann automatisch (Daten, Wegenetz, vier Bots müssen
   einlochen). Schluchten sind Gelände unter `killY` (`rect` mit `h: -22`), Brücken sind `box`-Objekte aus Holz, Sprungpilze `pad`-Objekte.
@@ -636,7 +633,6 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
 
 | Name | Funktion | Tier | Spielbar |
 |---|---|---|---|
-| Suchdackel | Zielsuchrakete | Rare | ja |
 | Bauchklatscher | Flug in Seitenlage, Aufprall schleudert alle im Umkreis von 7 m weg (ersetzt den Flummi-Treter) | Rare | ja |
 | Korkenknaller | Pistole, 1 Schuss | Common | ja |
 | Knallrohr | Raketenwerfer, 2 Schuss: Explosion mit Umkreis, Annäherungszünder, Raketensprung | Rare | ja |
@@ -698,7 +694,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Tastatur-Spieler | Dev-Hilfe in der Lobby (Taste T); `?solo` startet sofort | testen ohne Handy |
 | Zielen mit Items | für alle gleich: antippen = sofort mit Zielhilfe, halten und ziehen = zielen, auf ✕ = abbrechen; Himmelspost und Wolke mit Zielkreis (hoch/runter ziehen = Entfernung) statt Zielwahl auf der Minikarte | eine Geste für alles; der Daumen bleibt auf der Karte, der andere auf dem Joystick |
 | Kontext-Knopf am Handy | ein einziger Knopf, der nur erscheint, wenn etwas geht (Einsteigen, Aussteigen) | weniger Knöpfe, die man suchen muss |
-| Entfernte Items | Frostbeule, Tröööte und Maulwurfshügel samt Schleichen und Entschärfen | Überarbeitung in Meilenstein 11 |
+| Entfernte Items | Frostbeule, Tröööte und Maulwurfshügel samt Schleichen und Entschärfen; später der Suchdackel (Zielsuchrakete) | Überarbeitung in Meilenstein 11; Suchdackel nach dem Feinschliff 13b |
 | Strahlemann | ersetzt durch das Adlerauge (Fernrohr-Schuss) | ein Laser über die ganze Bahn wäre mit dem Daumen kaum zu kontern |
 | Schutz nach dem Knockout | 1 s nach dem Aufstehen, dazu Flug, Liegen und Aufstehen | ersetzt den dreistufigen Trefferschutz; wer fliegt, ist ohnehin aus dem Spiel genommen |
 | Sniper-Zielhilfe | das Fadenkreuz bremst nahe einem Gegner, rastet aber nicht ein | Treffen soll Können bleiben |
@@ -709,7 +705,6 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Eigener Ball | trifft seinen Besitzer nie | sonst träfe man sich beim Abschlag gegen einen Baum selbst |
 | Knockout-Punkte | zählt jeder Treffer, der einen Spieler wegschleudert und den ein anderer auslöst – auch durch seinen Ball; abgewehrte Treffer zählen nicht | „durch dich weggeflogen“ |
 | Abstand am Abschlag | 2,1 m | Nachbarn stehen gerade ausser Reichweite des Schlägers; sonst begänne jedes Loch mit einer Keilerei |
-| Suchdackel und Deckung | verpufft an Bäumen, Felsen und Stegen | man kann sich retten, ohne dass es ein Hechtsprung sein muss |
 | Zielhilfe des Korkenknallers | 8° um die Zielrichtung | mit dem Daumen am Handy zielt niemand auf den Punkt |
 | Item wegwerfen | der Slot wird frei, das Item verschwindet | einfach und eindeutig |
 | Lobby-Optionen für Items | jedes Item einzeln im Modus „Eigene Regeln“; „Pure Golf“ lässt nur Items ohne `combat` zu | ein Schalter pro Item ist eindeutig; Pure Golf braucht keine Liste |
@@ -741,6 +736,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 12 | Schnellere Bewegung, Raketenwerfer, Bauchklatscher (eigene Figur statt einer bekannten Spielfigur), Comic-Effekte, Handy-Layout mit Minikarte in der Ecke, Kurs-Vorschau | **fertig** |
 | 13 | Zwei neue Welten (Strand, Vulkan) mit je drei langen Löchern, Deko und Leben in allen Welten, Zufällige Welten pro Match neu, Trickschuss-Tore und Hochabschlag, Item-Gewichte, flache Raketen, Fadenkreuz für Schuss und Schrotflinte, Feuerschläger, ruhigere Kurs-Vorschau | **fertig** |
 | 13b | Feinschliff: kürzer ausser Gefecht (`knockout.gravity` 26, `lie` 0,35 s, `getUp` 0,3 s), Box-Reihen eine Box kürzer und Respawn 6 s, Wolke 6 m Blitzradius, Korkenknaller mit wenig Zielhilfe, Schrotflinte 14 m, XXL-Riese rennt Gegner um (Knockout-Stufe 2), Minikarte ganz aussen über dem Joystick ohne Antippen | **fertig** |
+| 13c | Suchdackel entfernt (14 Items); Warnung auf Kachel und Handy nur noch beim Sniper-Laser, Paparazzo-Gewicht 3 | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.

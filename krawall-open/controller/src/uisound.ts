@@ -40,7 +40,6 @@ const SOUNDS: Record<string, [number, number, OscillatorType, number?][]> = {
   hit: [[180, 0.12, 'square', 80]],
   stun: [[300, 0.2, 'square', 90]],
   holeIn: [[523, 0.1, 'square'], [659, 0.1, 'square'], [784, 0.18, 'square']],
-  lockOn: [[1500, 0.05, 'square'], [1500, 0.05, 'square']],
   pickup: [[660, 0.06, 'square'], [990, 0.08, 'square']],
   checkpoint: [[784, 0.08, 'triangle'], [1046, 0.1, 'triangle']],
   countdown: [[660, 0.08, 'square']],

@@ -401,8 +401,6 @@ export interface MsgYou {
   yaw: number;
   bx: number;
   bz: number;
-  /** Zielsuch-Warnung aktiv. */
-  lock: boolean;
   /** Ein fremder Sniper-Laser liegt auf dir. */
   laser: boolean;
   /** Zielfernrohr: Ladung 0..1, -1 = nicht im Anschlag. */
@@ -422,7 +420,7 @@ export interface MsgYou {
 /** Punktuelles Feedback: Vibration (oder Blinken auf iOS). */
 export interface MsgFeedback {
   t: 'fx';
-  k: 'hit' | 'stun' | 'holeIn' | 'lockOn' | 'pickup' | 'respawn' | 'checkpoint' | 'shot' | 'lipOut' | 'countdown' | 'warn' | 'boom';
+  k: 'hit' | 'stun' | 'holeIn' | 'pickup' | 'respawn' | 'checkpoint' | 'shot' | 'lipOut' | 'countdown' | 'warn' | 'boom';
 }
 
 /** Eine Zeile der Rangliste; die Reihenfolge der Zeilen ist die Platzierung. */

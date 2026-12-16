@@ -45,7 +45,6 @@ const GET_UP_TIME = 0.3;
 
 /** Wie der Golfer ein Item benutzt: werfen, zielen/schiessen, trinken/essen, hochhalten, abstellen. */
 const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'raise' | 'plant'> = {
-  suchdackel: 'throw',
   korkenknaller: 'aim',
   donnerbuechse: 'aim',
   adlerauge: 'aim',

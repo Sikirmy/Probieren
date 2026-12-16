@@ -154,7 +154,7 @@ describe('Knockout', () => {
     intents.get('p0')!.dive = true;
     run(0.1);
     expect(p.mode).toBe('dive');
-    const spec = { by: 'x', cause: 'suchdackel', ko: 2 as const, dirX: 0, dirZ: 1 };
+    const spec = { by: 'x', cause: 'knallrohr', ko: 2 as const, dirX: 0, dirZ: 1 };
     expect(sim.hitPlayer(p, { ...spec, kind: 'projectile' })).toBe('dodged');
     expect(sim.hitPlayer(p, { ...spec, kind: 'hitscan' })).toBe('dodged');
     expect(sim.hitPlayer(p, { ...spec, kind: 'melee' })).toBe('knocked');
@@ -251,10 +251,10 @@ describe('Ball trifft Spieler', () => {
 });
 
 describe('Inventar und Item-Boxen', () => {
-  it('hat für alle 15 Items eine Wirkung', () => {
+  it('hat für alle 14 Items eine Wirkung', () => {
     const implemented = ITEMS.filter((item) => ItemSystem.implemented(item.id));
     expect(implemented).toHaveLength(ITEMS.length);
-    expect(ITEMS.length).toBe(15);
+    expect(ITEMS.length).toBe(14);
   });
 
   it('Box platzt beim Durchlaufen, Roulette vergibt das Item, nach 6 s schwebt sie wieder da', () => {
@@ -594,70 +594,7 @@ describe('Items', () => {
     expect(tracer.to.z).toBeLessThan(110);
   });
 
-  it('Suchdackel: ist vorn niemand, erfasst er den nächsten ringsum, warnt ihn und trifft auch um die Ecke', () => {
-    const w = world(3);
-    const [shooter, target, other] = w.players;
-    w.put(shooter, 0, 100, 0); // zielt nach +Z
-    w.put(target, 25, 100); // steht genau seitlich
-    w.put(other, 0, 70); // hinter dem Schützen, weiter weg
-    w.run(0.2);
-    useItem(w, 'suchdackel');
-    expect(w.sim.items.rockets).toHaveLength(1);
-    expect(w.events.find((e) => e.type === 'lockOn')).toMatchObject({ playerId: 'p1', by: 'p0' });
-    w.run(0.2);
-    expect(target.locked).toBe(true);
-    expect(other.locked).toBe(false);
-    w.run(4);
-    expect(target.mode === 'stunned' || target.stunLeft === 0).toBe(true);
-    expect(w.hits()[0]).toMatchObject({ playerId: 'p1', by: 'p0', cause: 'suchdackel', result: 'knocked' });
-    expect(w.sim.items.rockets).toHaveLength(0);
-    expect(target.locked).toBe(false);
-    expect(w.events.find((e) => e.type === 'rocketEnd')).toMatchObject({ reason: 'hit' });
-  });
-
-  it('Suchdackel: Hechtsprung im richtigen Moment weicht aus', () => {
-    const w = world(2);
-    const [shooter, target] = w.players;
-    w.put(shooter, 0, 100, 0);
-    w.put(target, 0, 130, Math.PI); // schaut dem Dackel entgegen
-    w.run(0.2);
-    useItem(w, 'suchdackel');
-    // Kurz bevor der Dackel da ist, hechtet das Ziel ihm entgegen – unter ihm durch.
-    let dived = false;
-    for (let i = 0; i < 300 && w.sim.items.rockets.length > 0; i++) {
-      const rocket = w.sim.items.rockets[0];
-      if (!dived && Math.hypot(rocket.pos.x - target.pos.x, rocket.pos.z - target.pos.z) < 4) {
-        w.intents.get('p1')!.dive = true;
-        dived = true;
-      }
-      w.tick();
-      // Nach dem Ausweichen hat der Dackel kein Ziel mehr.
-      if (w.hits().some((h) => h.result === 'dodged')) break;
-    }
-    expect(w.hits().map((h) => h.result)).toEqual(['dodged']);
-    expect(target.mode).not.toBe('stunned');
-    expect(w.sim.items.rockets[0].targetId).toBeNull();
-    w.run(0.3);
-    expect(target.locked).toBe(false);
-    // Ohne Ziel fliegt er geradeaus weiter und verpufft irgendwann.
-    w.run(8);
-    expect(w.sim.items.rockets).toHaveLength(0);
-    expect(w.hits().some((h) => h.result === 'knocked' && h.playerId === 'p1')).toBe(false);
-  });
-
-  it('Suchdackel: ohne Ziel in 60 m fliegt er geradeaus und verpufft', () => {
-    const w = world(2);
-    w.put(w.players[0], 0, 100, 0);
-    w.put(w.players[1], 0, 300);
-    w.run(0.2);
-    useItem(w, 'suchdackel');
-    expect(w.sim.items.rockets[0].targetId).toBeNull();
-    w.run(9);
-    expect(w.sim.items.rockets).toHaveLength(0);
-    expect(w.hits()).toHaveLength(0);
-  });
-
-  it('Vorschau: zeigt beim Zielen, wen Korkenknaller, Donnerbüchse und Suchdackel treffen würden', () => {
+  it('Vorschau: zeigt beim Zielen, wen Korkenknaller und Donnerbüchse treffen würden', () => {
     const w = world(3, { props: [{ type: 'box', x: -10, z: 110, size: [6, 4, 1], surface: 'rock' }] });
     const [aimer, front, behindCover] = w.players;
     w.put(aimer, 0, 100, 0);
@@ -682,14 +619,11 @@ describe('Items', () => {
     aimer.aimYaw = 0;
     w.sim.items.give(aimer, 'donnerbuechse');
     preview = w.sim.items.preview(aimer)!;
-    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit (Reichweite 18 m)
+    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit (Reichweite 14 m)
     w.put(front, 1, 110);
     preview = w.sim.items.preview(aimer)!;
     expect(preview.targets).toEqual(['p1']);
 
-    aimer.items[0] = null;
-    w.sim.items.give(aimer, 'suchdackel');
-    expect(w.sim.items.preview(aimer)).toMatchObject({ shape: 'lock', range: 60, targets: ['p1'] });
     aimer.items[0] = null;
     w.sim.items.give(aimer, 'espresso');
     expect(w.sim.items.preview(aimer)).toMatchObject({ shape: 'self', targets: [] });

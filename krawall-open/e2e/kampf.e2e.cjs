@@ -1,7 +1,7 @@
 // End-to-End-Test für Meilenstein 5: Items, Nahkampf, Stun und Trefferschutz mit zwei Handys.
 // Prüft Item-Boxen und Roulette, Item-Karten am Handy (Tippen = einsetzen, Halten = zielen mit Vorschau auf dem
 // Display, nach oben ziehen = wegwerfen, nach unten = abbrechen), Käseglocke, Nahkampf mit
-// Stun und dreistufigem Schutz, Suchdackel mit Lock-on-Warnung, Korkenknaller, Tröööte, den Killfeed und
+// Stun und dreistufigem Schutz, Korkenknaller (gezielt und angetippt), Sniper mit Laser-Warnung, den Killfeed und
 // die Punkte für Knockouts samt Erklärung auf der Ergebnistafel.
 //
 // Die Spieler werden für jede Szene an eine freie Stelle des Fairways gestellt (window.game.world), damit
@@ -41,7 +41,7 @@ let diag = async () => {};
 
   /** Zustand eines Spielers in der Simulation (Index 0 = Simi, 1 = Lena). */
   const st = (i) => display.evaluate((index) => { const g = window.game; const p = g.world.players[index]; return { mode: p.mode, stun: p.stunLeft, shield: p.shieldLeft, invulnerable: p.invulnerableLeft, espresso: p.espressoLeft,
-    locked: p.locked, selected: p.selected, items: p.items.map((x) => (x ? x.id : null)), strokes: p.strokes, speedMul: p.speedMul, total: g.currentMatch.total(p.id), pos: [p.pos.x, p.pos.z] }; }, i);
+    selected: p.selected, items: p.items.map((x) => (x ? x.id : null)), strokes: p.strokes, speedMul: p.speedMul, total: g.currentMatch.total(p.id), pos: [p.pos.x, p.pos.z] }; }, i);
   /** Spieler auf den Fairway vor dem Abschlag stellen: x seitlich, z nach vorn, Blick/Zielrichtung yaw (0 = nach vorn). */
   const put = (i, x, z, yaw = 0) => display.evaluate(([index, px, pz, a]) => { const w = window.game.world; w.players[index].teleport(px, w.groundY(px, pz), pz, a); }, [i, x, z, yaw]);
   const give = (i, ...ids) => display.evaluate(([index, list]) => { const w = window.game.world; const p = w.players[index]; p.items.fill(null); p.selected = 0; for (const id of list) w.items.give(p, id); }, [i, ids]);
@@ -131,10 +131,10 @@ let diag = async () => {};
   await put(0, 0, 14);
   await put(1, 6, 14);
   await run(simi);
-  await give(0, 'espresso', 'kaeseglocke', 'suchdackel');
+  await give(0, 'espresso', 'kaeseglocke', 'korkenknaller');
   await simi.page.waitForFunction(() => document.querySelectorAll('.pad .slot.filled').length === 3, null, { timeout: 10000 });
   const cards = await simi.page.evaluate(() => [...document.querySelectorAll('.pad .slot')].map((s) => s.textContent));
-  check('Drei Karten mit Icon und Kurzbeschreibung', cards.join(' | ').replace(/\u00a0/g, ' ') === '☕Tempo +40 % | 🛡️Schild 6 s | 🐕Zielsuch-Rakete', cards.join(' | '));
+  check('Drei Karten mit Icon und Kurzbeschreibung', cards.join(' | ').replace(/\u00a0/g, ' ') === '☕Tempo +40 % | 🛡️Schild 6 s | 🍾Schuss · 60 m', cards.join(' | '));
   check('Es gibt keinen extra Item-Knopf mehr', (await simi.page.locator('.run .item').count()) === 0);
   await simi.page.screenshot({ path: `${out}/m5-1-handy-items.png` });
   await simi.tap('.pad .slot:nth-child(2)');
@@ -156,7 +156,7 @@ let diag = async () => {};
   await waitSim(() => window.game.world.players[0].espressoLeft > 0);
   s = await st(0);
   check('Loslassen nach dem Halten setzt ein', s.espresso > 0 && s.items[0] === null && !(await display.evaluate(() => window.game.world.players[0].aimingItem)), JSON.stringify(s.items));
-  await give(0, 'espresso', 'suchdackel');
+  await give(0, 'espresso', 'korkenknaller');
   await display.evaluate(() => { const p = window.game.world.players[0]; p.espressoLeft = 0; });
   await simi.page.waitForFunction(() => document.querySelectorAll('.pad .slot.filled').length === 2, null, { timeout: 10000 });
   await simi.dragTo('.pad .slot:nth-child(1)', '.item-zone.drop');
@@ -166,7 +166,7 @@ let diag = async () => {};
   await simi.up();
   await waitSim(() => window.game.world.players[0].items[0] === null);
   s = await st(0);
-  check('Auf 🗑 loslassen wirft das Item weg', s.items[0] === null && s.items[1] === 'suchdackel' && s.espresso === 0, JSON.stringify(s.items));
+  check('Auf 🗑 loslassen wirft das Item weg', s.items[0] === null && s.items[1] === 'korkenknaller' && s.espresso === 0, JSON.stringify(s.items));
   // Auf ✕ ziehen bricht ab – das Item bleibt.
   await simi.dragTo('.pad .slot:nth-child(2)', '.item-zone.cancel');
   await simi.page.waitForFunction(() => document.querySelector('.item-zone.cancel.hot') !== null, null, { timeout: 5000 });
@@ -174,7 +174,7 @@ let diag = async () => {};
   await simi.up();
   await display.waitForTimeout(300);
   s = await st(0);
-  check('Auf ✕ loslassen bricht ab: Item bleibt, kein Dackel unterwegs', s.items[1] === 'suchdackel' && (await display.evaluate(() => window.game.world.items.rockets.length)) === 0 && !(await display.evaluate(() => window.game.world.players[0].aimingItem)), JSON.stringify(s.items));
+  check('Auf ✕ loslassen bricht ab: Item bleibt, kein Schuss', s.items[1] === 'korkenknaller' && (await st(1)).mode === 'normal' && !(await display.evaluate(() => window.game.world.players[0].aimingItem)), JSON.stringify(s.items));
   // Beim Zielen weiterlaufen: ein Daumen hält die Karte, der andere schiebt den Joystick.
   {
     const c = await simi.center('.pad .slot:nth-child(2)');
@@ -196,7 +196,7 @@ let diag = async () => {};
     await touch('touchEnd', []);
     check('Beim Zielen läuft man mit dem Joystick weiter', aiming && Math.hypot(after[0] - before[0], after[1] - before[1]) > 1.5, `${Math.hypot(after[0] - before[0], after[1] - before[1]).toFixed(1)} m`);
     await display.waitForTimeout(200);
-    check('… und auf ✕ abgebrochen bleibt das Item', (await st(0)).items[1] === 'suchdackel');
+    check('… und auf ✕ abgebrochen bleibt das Item', (await st(0)).items[1] === 'korkenknaller');
   }
 
   // ═══ C) Nahkampf: leichter Knockout (~5 m), Punkte, danach kurz nicht treffbar ═══
@@ -242,12 +242,12 @@ let diag = async () => {};
   s = await st(1);
   check('Unter der Käseglocke prallt der Schläger ab – kein Knockout, keine Punkte', s.mode === 'normal' && (await st(0)).total === 10, (await feed()).join(' | '));
 
-  // ═══ E) Suchdackel: zielen, Lock-on-Warnung, Treffer ═══
+  // ═══ E) Korkenknaller gezielt: Halten zeigt das Ziel, Loslassen schiesst ═══
   await calm(1);
   await put(0, 0, 4, 0);
-  await put(1, 3, 24, Math.PI);
+  await put(1, 1, 24, Math.PI); // fast genau vorn: die schmale Zielhilfe rastet ein
   await run(lena);
-  // Halten: Das Display zeigt Reichweite und Ziel, Handy und Kachel nennen das Ziel.
+  // Halten: Das Display zeigt Linie und Fadenkreuz, Handy und Kachel nennen das Ziel.
   await simi.drag('.pad .slot:nth-child(2)', 0, 0, 450);
   await simi.page.waitForFunction(() => /Trifft: Lena/.test(document.querySelector('.item-detail .detail-target')?.textContent ?? ''), null, { timeout: 5000 });
   check('Beim Zielen nennt das Handy das Ziel', true, await simi.page.textContent('.item-detail .detail-target'));
@@ -256,17 +256,10 @@ let diag = async () => {};
   await display.screenshot({ path: `${out}/m5-4b-zielen.png` });
   await simi.page.screenshot({ path: `${out}/m5-4c-handy-zielen.png` });
   await simi.up(); // loslassen = feuern
-  await waitSim(() => window.game.world.items.rockets.length === 1);
-  await lena.page.waitForSelector('.lock-alert.show', { timeout: 10000 });
-  check('Handy des Ziels warnt vor dem Suchdackel', await lena.page.evaluate(() => document.querySelector('.pad').classList.contains('locked')));
-  check('Die Kachel des Ziels warnt ebenfalls', await display.evaluate(() => document.querySelectorAll('.tile')[1].querySelector('.alert').classList.contains('show')));
-  await lena.page.screenshot({ path: `${out}/m5-6-handy-lockon.png` });
   const hit = await (await waitSim(() => { const p = window.game.world.players[1]; return p.mode === 'stunned' ? { ko: p.koLevel, feed: [...document.querySelectorAll('.feed-entry')].map((n) => n.textContent) } : false; })).jsonValue();
-  check('Der Suchdackel trifft: mittlerer Knockout (Stufe 2)', hit.ko === 2, `Stufe ${hit.ko}`);
-  check('Killfeed und Punkte nach dem Dackel-Treffer', hit.feed.includes('🐕 Simi → Lena') && (await st(0)).total === 15, `${hit.feed.join(' | ')} · ${(await st(0)).total} Punkte`);
-  await display.screenshot({ path: `${out}/m5-5-suchdackel.png` });
-  await lena.page.waitForFunction(() => !document.querySelector('.lock-alert.show'), null, { timeout: 10000 });
-  check('Nach dem Treffer ist die Warnung weg', (await st(1)).locked === false);
+  check('Der Korkenknaller trifft: mittlerer Knockout (Stufe 2)', hit.ko === 2, `Stufe ${hit.ko}`);
+  check('Killfeed und Punkte nach dem Treffer', hit.feed.includes('🍾 Simi → Lena') && (await st(0)).total === 15, `${hit.feed.join(' | ')} · ${(await st(0)).total} Punkte`);
+  await display.screenshot({ path: `${out}/m5-5-korkenknaller.png` });
 
   // ═══ F) Korkenknaller: Antippen mit Zielhilfe auf den Gegner vorn ═══
   await waitSim(() => window.game.world.players[1].mode === 'normal');

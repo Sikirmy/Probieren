@@ -1,27 +1,5 @@
 [
   {
-    "id": "suchdackel",
-    "name": "Suchdackel",
-    "short": "Zielsuch-Rakete",
-    "icon": "🐕",
-    "tier": "rare",
-    "weight": 7,
-    "category": "angriff",
-    "use": "auto",
-    "description": "Fliegt von selbst zum Gegner, den du anvisierst (Antippen: der nächste vor dir) und schleudert ihn rund 15 m weit. Bäume geben Deckung, ein Hechtsprung weicht aus.",
-    "combat": true,
-    "targeted": false,
-    "params": {
-      "lockRange": 60,
-      "speed": 22,
-      "turnRate": 2.6,
-      "lifetime": 8,
-      "hitRadius": 1.2,
-      "armTime": 0.6,
-      "ko": 2
-    }
-  },
-  {
     "id": "bauchklatscher",
     "name": "Bauchklatscher",
     "short": "Flug + Aufprall",
@@ -237,7 +215,7 @@
     "short": "Blitz · 25 m",
     "icon": "📸",
     "tier": "common",
-    "weight": 4,
+    "weight": 3,
     "category": "angriff",
     "use": "aim",
     "description": "Blitzlicht in Blickrichtung (25 m): Kachel und Handy aller Getroffenen sind 3 s lang weiss.",

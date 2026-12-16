@@ -43,8 +43,6 @@ export interface TileState {
   slot: number;
   /** Hinweis, solange die Item-Karte gehalten wird ('' = keiner). */
   aim: string;
-  /** Ein Suchdackel hat diesen Spieler erfasst. */
-  locked: boolean;
   /** Ein fremder Sniper-Laser liegt auf diesem Spieler. */
   lasered: boolean;
   /** Zielfernrohr: Ladung 0..1, -1 = nicht im Anschlag. `scopeOnTarget` = Fadenkreuz auf einem Gegner. */
@@ -189,10 +187,10 @@ export class TileHud {
     this.effectChip = el('div', 'chip', chips);
     this.diveChip = el('div', 'chip', chips);
 
-    // Item-Slots am linken Rand, Lock-on-Warnung oben in der Mitte.
+    // Item-Slots am linken Rand, Laser-Warnung oben in der Mitte.
     const slots = el('div', 'slots', this.root);
     for (let i = 0; i < 3; i++) this.slotNodes.push(el('div', 'slot', slots));
-    this.alert = el('div', 'alert', this.root, '⚠ Suchdackel im Anflug – Hechtsprung!');
+    this.alert = el('div', 'alert', this.root, '🔴 Sniper-Laser auf dir – weg da!');
     this.aimNode = el('div', 'aim-hint', this.root);
     this.interactChip = el('div', 'interact card', this.root);
     // Zielfernrohr: runder Ausschnitt, Fadenkreuz, Ladering.
@@ -334,8 +332,8 @@ export class TileHud {
     }
     if (this.aimNode.textContent !== state.aim) this.aimNode.textContent = state.aim;
     this.aimNode.classList.toggle('show', aiming && !state.finished);
-    const warn = (state.locked || state.lasered) && !state.finished;
-    const alertText = state.lasered ? '🔴 Sniper-Laser auf dir – weg da!' : '⚠ Suchdackel im Anflug – Hechtsprung!';
+    const warn = state.lasered && !state.finished;
+    const alertText = '🔴 Sniper-Laser auf dir – weg da!';
     if (alertText !== this.lastAlert) {
       this.alert.textContent = alertText;
       this.lastAlert = alertText;

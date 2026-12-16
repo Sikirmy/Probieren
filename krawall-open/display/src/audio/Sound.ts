@@ -427,20 +427,7 @@ export class Sound {
     this.tone(1320, 0.07, { type: 'square', volume: 0.06, at: 0.12 });
   }
 
-  /** Suchdackel hat jemanden erfasst. */
-  lockOn(): void {
-    if (!this.ready('lockOn', 0.4)) return;
-    for (let i = 0; i < 4; i++) this.tone(1600, 0.05, { type: 'square', volume: 0.1, at: i * 0.09 });
-  }
-
-  /** Suchdackel startet: Bellen. */
-  bark(): void {
-    if (!this.ready('bark', 0.15)) return;
-    this.tone(600, 0.08, { type: 'sawtooth', volume: 0.18, slideTo: 380 });
-    this.tone(640, 0.09, { type: 'sawtooth', volume: 0.16, slideTo: 400, at: 0.14 });
-  }
-
-  /** Explosion (Luftschlag, Suchdackel). */
+  /** Explosion (Luftschlag, Knallrohr). */
   boom(size = 1): void {
     if (!this.ready('boom', 0.06)) return;
     this.noise(0.9 * size, { volume: 0.6, filter: 'lowpass', freq: 1800, freqTo: 80 });

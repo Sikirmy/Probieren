@@ -1,4 +1,4 @@
-// Sichtbare Teile des Item-Systems: schwebende Item-Boxen, fliegende Suchdackel, Schusslinien,
+// Sichtbare Teile des Item-Systems: schwebende Item-Boxen, fliegende Raketen, Schusslinien,
 // Golfcarts, Luftschläge, Gewitterwolken und die Ziel-Vorschau,
 // solange jemand die Item-Karte hält. Platzhalter-Grafik aus Primitives.
 
@@ -715,21 +715,6 @@ export class ItemViews {
         }
         break;
       }
-      case 'lock':
-        // Reichweite als Ring um den Spieler; das Ziel bekommt zusätzlich eine Linie.
-        this.patch().set(ring(px, pz, preview.range - 0.5, preview.range), height, color, 0.5);
-        for (const id of preview.targets) {
-          const target = sim.getPlayer(id);
-          if (!target) continue;
-          const dx = target.pos.x - px;
-          const dz = target.pos.z - pz;
-          this.patch().set((u, v) => {
-            const side = (v - 0.5) * 0.3;
-            const length = Math.hypot(dx, dz) || 1;
-            return [px + dx * u + (dz / length) * side, pz + dz * u - (dx / length) * side];
-          }, height, TARGET_COLOR, 0.45);
-        }
-        break;
       case 'arc': {
         // Sprungbogen und Landepunkt.
         if (!preview.at) break;
@@ -846,39 +831,28 @@ export class ItemViews {
       group.position.y = crate.pos.y + Math.sin(this.time * 2.4 + i * 0.9) * 0.18;
     });
 
-    // Suchdackel: Körper in Flugrichtung, dahinter eine Rauchspur.
+    // Knallrohr-Raketen: Spitze in Flugrichtung, dahinter eine Rauchspur.
     const seen = new Set<number>();
     for (const rocket of this.items.rockets) {
       seen.add(rocket.id);
       let group = this.rockets.get(rocket.id);
       if (!group) {
-        group = rocket.kind === 'rakete' ? buildBlastRocket() : this.buildRocket();
+        group = buildBlastRocket();
         this.rockets.set(rocket.id, group);
         this.root.add(group);
       }
       group.position.set(rocket.pos.x, rocket.pos.y, rocket.pos.z);
       this.dir.set(rocket.dir.x, rocket.dir.y, rocket.dir.z);
       group.quaternion.setFromUnitVectors(UP, this.dir);
-      if (rocket.kind === 'rakete') {
-        // Rakete: drehen, Flamme flackert, dicke Rauchspur mit Funken.
-        group.rotateY(rocket.age * 14);
-        const flame = group.userData.flame as THREE.Object3D;
-        flame.scale.set(1, 0.8 + Math.random() * 0.7, 1);
-        const bx = rocket.pos.x - rocket.dir.x * 0.75;
-        const by = rocket.pos.y - rocket.dir.y * 0.75;
-        const bz = rocket.pos.z - rocket.dir.z * 0.75;
-        particles.burst(bx, by, bz, { count: 3, colors: [0xf2f2f2, 0xd8d8d8, 0xbdbdbd], speed: 0.5, up: 0.5, life: 0.9, gravity: -0.8 });
-        particles.burst(bx, by, bz, { count: 1, colors: [0xffd53b, 0xff7a1a], speed: 1.5, up: 0.2, life: 0.25 });
-        continue;
-      }
-      particles.burst(rocket.pos.x - rocket.dir.x * 0.6, rocket.pos.y - rocket.dir.y * 0.6, rocket.pos.z - rocket.dir.z * 0.6, {
-        count: 2,
-        colors: [0xffffff, 0xffd9a0, 0xff9a3c],
-        speed: 0.8,
-        up: 0.6,
-        life: 0.45,
-        gravity: -1,
-      });
+      // Drehen, Flamme flackert, dicke Rauchspur mit Funken.
+      group.rotateY(rocket.age * 14);
+      const flame = group.userData.flame as THREE.Object3D;
+      flame.scale.set(1, 0.8 + Math.random() * 0.7, 1);
+      const bx = rocket.pos.x - rocket.dir.x * 0.75;
+      const by = rocket.pos.y - rocket.dir.y * 0.75;
+      const bz = rocket.pos.z - rocket.dir.z * 0.75;
+      particles.burst(bx, by, bz, { count: 3, colors: [0xf2f2f2, 0xd8d8d8, 0xbdbdbd], speed: 0.5, up: 0.5, life: 0.9, gravity: -0.8 });
+      particles.burst(bx, by, bz, { count: 1, colors: [0xffd53b, 0xff7a1a], speed: 1.5, up: 0.2, life: 0.25 });
     }
     for (const [id, group] of this.rockets) {
       if (seen.has(id)) continue;
@@ -897,29 +871,6 @@ export class ItemViews {
         this.tracers.splice(i, 1);
       }
     }
-  }
-
-  /** Der Suchdackel: ein braunes Würstchen mit Kopf, Ohren und rotem Halsband – fliegt mit der Nase voran (+Y). */
-  private buildRocket(): THREE.Group {
-    const group = new THREE.Group();
-    const fur = new THREE.MeshLambertMaterial({ color: 0x9a5a2c });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x5e3416 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.8, 3, 8), fur);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), fur);
-    head.position.y = 0.68;
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0x1a1a1a }));
-    nose.position.y = 0.9;
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 5, 10), new THREE.MeshLambertMaterial({ color: 0xff4b4b }));
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.46;
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.16), dark);
-      ear.position.set(side * 0.22, 0.6, 0);
-      ear.rotation.z = side * 0.5;
-      group.add(ear);
-    }
-    group.add(body, head, nose, collar);
-    return group;
   }
 
   dispose(): void {

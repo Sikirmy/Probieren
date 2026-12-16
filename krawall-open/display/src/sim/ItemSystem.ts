@@ -1,7 +1,7 @@
 // Item-System: schwebende Boxen (einzeln und in Reihen) des Lochs, Inventar, Zufallsvergabe mit Rubber-Banding
 // und die Wirkung der Items. Alle Zahlen kommen aus items.json (params) und balancing.json (items).
 //
-// Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Dackel, Luftschläge, Wolken)
+// Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Raketen, Luftschläge, Wolken)
 // laufen in step().
 
 import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff, clamp, itemBoxPositions } from '@krawall/shared';
@@ -22,11 +22,10 @@ export interface Crate {
 /** So hoch schweben die Boxen über dem Boden (Mitte), und so nah muss man durchlaufen. */
 export const CRATE_HOVER = 1.2;
 
-/** Suchdackel oder Knallrohr-Rakete im Flug. */
+/** Knallrohr-Rakete im Flug. */
 export interface Rocket {
   id: number;
-  /** dackel = zielsuchend, folgt dem Gelände; rakete = geradeaus, explodiert beim Aufprall. */
-  kind: 'dackel' | 'rakete';
+  kind: 'rakete';
   ownerId: PlayerId;
   /** Erfasstes Ziel oder null (fliegt geradeaus). */
   targetId: PlayerId | null;
@@ -34,7 +33,7 @@ export interface Rocket {
   /** Flugrichtung (Einheitsvektor). */
   dir: Vec3;
   age: number;
-  /** Wer dem Dackel schon ausgewichen ist – den lässt er in Ruhe. */
+  /** Wer der Rakete schon ausgewichen ist – die lässt ihn in Ruhe. */
   dodgedBy: PlayerId[];
   /** Knallrohr: fliegt flach übers Gelände (sonst gerade, z. B. beim Raketensprung nach unten). */
   hug?: boolean;
@@ -61,7 +60,7 @@ export interface Cloud {
 export interface ItemAim {
   /** Richtung (rad). Beim Antippen zum Gegner gedreht, beim Zielen die Blickrichtung. */
   yaw: number;
-  /** Gegner, auf den die Zielhilfe zeigt bzw. den der Suchdackel erfasst. */
+  /** Gegner, auf den die Zielhilfe zeigt. */
   target: PlayerSim | null;
   /** Zielpunkt am Boden: Mitte des Zielkreises bzw. Landepunkt des Sprungs. */
   at: Vec3 | null;
@@ -84,13 +83,13 @@ type Handler = (system: ItemSystem, player: PlayerSim, params: Record<string, nu
 
 /**
  * Was das gewählte Item gerade bewirken würde – für die Vorschau, solange die Item-Taste/-Karte gehalten wird.
- * line = Schuss bis `reach` · cone = Kegel · lock = sucht das Ziel selbst (Reichweite `range`)
+ * line = Schuss bis `reach` · cone = Kegel
  * arc = Sprungbogen bis `at` · place = wird vor die Füsse gelegt · area = Zielkreis (`radius` um `at`)
  * scope = Zielfernrohr (Laser, siehe `lasers`) · self = wirkt auf einen selbst.
  */
 export interface ItemPreview {
   itemId: string;
-  shape: 'line' | 'cone' | 'lock' | 'arc' | 'place' | 'area' | 'scope' | 'self';
+  shape: 'line' | 'cone' | 'arc' | 'place' | 'area' | 'scope' | 'self';
   /** Wirkungsradius (area), sonst 0. */
   radius: number;
   /** Zielpunkt (area) bzw. Landepunkt (arc), sonst null. */
@@ -302,8 +301,6 @@ export class ItemSystem {
         const shot = this.aimShot(player, params, aim.yaw);
         return { ...base, shape: 'line', range: params.range, reach: shot.reach, targets: shot.target && !shot.blocked ? [shot.target.id] : [] };
       }
-      case 'suchdackel':
-        return { ...base, shape: 'lock', range: params.lockRange, reach: params.lockRange, targets: aim.target ? [aim.target.id] : [] };
       case 'adlerauge': {
         const ray = this.scopeRay(player);
         return { ...base, shape: 'scope', range: params.range, reach: ray.dist, targets: ray.target ? [ray.target.id] : [] };
@@ -346,17 +343,12 @@ export class ItemSystem {
     const bal = this.sim.bal.items;
     let yaw = player.aimYaw;
     let target: PlayerSim | null = null;
-    const reach = def.id === 'suchdackel' ? params.lockRange : def.id === 'bauchklatscher' ? params.distance : (params.range ?? 0);
+    const reach = def.id === 'bauchklatscher' ? params.distance : (params.range ?? 0);
     if (assist && def.combat && reach > 0 && def.use !== 'scope') {
       // Ein Item kann eine eigene, engere Antipp-Hilfe haben (z. B. der Korkenknaller).
       target = this.frontOpponent(player, reach, params.tapAssistDeg ?? bal.tapAssistDeg, 'nearest');
-      // Der Suchdackel findet sein Ziel selbst: vor einem niemand, dann der nächste ringsum.
-      if (!target && def.id === 'suchdackel') target = this.nearestOpponent(player, reach);
-    } else if (def.id === 'suchdackel') {
-      // Gezielt: der Gegner, der am genauesten in Blickrichtung steht.
-      target = this.frontOpponent(player, reach, 45, 'angle');
     }
-    if (target && def.id !== 'suchdackel') yaw = Math.atan2(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
+    if (target) yaw = Math.atan2(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
     let at: Vec3 | null = null;
     if (def.use === 'area') {
       if (target) {
@@ -589,9 +581,9 @@ export class ItemSystem {
     }
   }
 
-  // ───────────────────────── Suchdackel ─────────────────────────
+  // ───────────────────────── Gegner in der Nähe ─────────────────────────
 
-  /** Nächster Gegner in Reichweite, der gerade treffbar ist. */
+  /** Nächster Gegner in Reichweite, der gerade treffbar ist (für die Bots). */
   nearestOpponent(player: PlayerSim, range: number): PlayerSim | null {
     let best: PlayerSim | null = null;
     let bestDist = range;
@@ -604,22 +596,6 @@ export class ItemSystem {
       }
     }
     return best;
-  }
-
-  spawnRocket(owner: PlayerSim, target: PlayerSim | null, yaw: number): void {
-    const sin = Math.sin(yaw);
-    const cos = Math.cos(yaw);
-    this.rockets.push({
-      id: this.nextRocketId++,
-      kind: 'dackel',
-      ownerId: owner.id,
-      targetId: target ? target.id : null,
-      pos: { x: owner.pos.x + sin, y: owner.pos.y + CHEST, z: owner.pos.z + cos },
-      dir: { x: sin, y: 0, z: cos },
-      age: 0,
-      dodgedBy: [],
-    });
-    if (target) this.sim.emit({ type: 'lockOn', playerId: target.id, by: owner.id });
   }
 
   /** Bauchklatscher schlägt auf: alle Gegner im Umkreis fliegen weit weg, Bälle hüpfen. */
@@ -674,88 +650,10 @@ export class ItemSystem {
   }
 
   private stepRockets(dt: number): void {
-    const sim = this.sim;
-    const params = ITEMS_BY_ID.get('suchdackel')?.params;
-    for (const player of sim.players) player.locked = false;
-    if (!params) return;
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const rocket = this.rockets[i];
       rocket.age += dt;
-      if (rocket.kind === 'rakete') {
-        if (this.stepBlastRocket(rocket, dt)) this.rockets.splice(i, 1);
-        continue;
-      }
-      const target = rocket.targetId ? sim.getPlayer(rocket.targetId) : undefined;
-      if (target && this.canTarget(target, rocket.ownerId)) {
-        target.locked = true;
-        // Zum Ziel eindrehen – aber nur so schnell, wie der Dackel wenden kann.
-        const tx = target.pos.x - rocket.pos.x;
-        const ty = target.pos.y + CHEST - rocket.pos.y;
-        const tz = target.pos.z - rocket.pos.z;
-        const length = Math.hypot(tx, ty, tz) || 1;
-        const dot = (rocket.dir.x * tx + rocket.dir.y * ty + rocket.dir.z * tz) / length;
-        const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
-        const t = angle > 1e-4 ? Math.min(1, (params.turnRate * dt) / angle) : 1;
-        rocket.dir.x += (tx / length - rocket.dir.x) * t;
-        rocket.dir.y += (ty / length - rocket.dir.y) * t;
-        rocket.dir.z += (tz / length - rocket.dir.z) * t;
-        const norm = Math.hypot(rocket.dir.x, rocket.dir.y, rocket.dir.z) || 1;
-        rocket.dir.x /= norm;
-        rocket.dir.y /= norm;
-        rocket.dir.z /= norm;
-      } else {
-        rocket.targetId = null;
-      }
-
-      // Hindernis auf dem Weg (Baum, Fels, Steg, Hang)?
-      const step = params.speed * dt;
-      const blocked = sim.rayStatic(rocket.pos, rocket.dir, step + 0.2);
-      rocket.pos.x += rocket.dir.x * step;
-      rocket.pos.y += rocket.dir.y * step;
-      rocket.pos.z += rocket.dir.z * step;
-      // Knapp über dem Gelände bleiben, statt in den nächsten Hügel zu fliegen.
-      const floor = sim.terrain.heightAt(rocket.pos.x, rocket.pos.z) + 0.7;
-      const water = sim.hole.waterLevel;
-      const minY = water !== null ? Math.max(floor, water + 0.7) : floor;
-      let end: 'hit' | 'obstacle' | 'expired' | null = null;
-      if (rocket.pos.y < minY) {
-        rocket.pos.y = minY;
-        if (rocket.dir.y < 0) rocket.dir.y = 0;
-      } else if (blocked !== null) {
-        end = 'obstacle';
-      }
-      if (!end && (rocket.age > params.lifetime || !sim.terrain.inBounds(rocket.pos.x, rocket.pos.z, 0))) end = 'expired';
-
-      // Treffer: jeder in Reichweite – nach kurzer Zeit auch der Schütze selbst.
-      if (!end) {
-        for (const player of sim.players) {
-          if (!player.targetable) continue;
-          if (player.id === rocket.ownerId && rocket.age < params.armTime) continue;
-          if (rocket.dodgedBy.includes(player.id)) continue;
-          const d = Math.hypot(player.pos.x - rocket.pos.x, player.pos.y + CHEST - rocket.pos.y, player.pos.z - rocket.pos.z);
-          if (d > params.hitRadius) continue;
-          const result = sim.hitPlayer(player, {
-            by: rocket.ownerId,
-            cause: 'suchdackel',
-            kind: 'projectile',
-            ko: koLevel(params.ko),
-            dirX: rocket.dir.x,
-            dirZ: rocket.dir.z,
-          });
-          if (result === 'dodged') {
-            // Ausgewichen: Der Dackel verliert die Spur und fliegt geradeaus weiter.
-            rocket.dodgedBy.push(player.id);
-            if (rocket.targetId === player.id) rocket.targetId = null;
-            continue;
-          }
-          end = 'hit';
-          break;
-        }
-      }
-      if (end) {
-        sim.emit({ type: 'rocketEnd', pos: { ...rocket.pos }, reason: end });
-        this.rockets.splice(i, 1);
-      }
+      if (this.stepBlastRocket(rocket, dt)) this.rockets.splice(i, 1);
     }
   }
 
@@ -1026,12 +924,6 @@ const HANDLERS: Record<string, Handler | undefined> = {
       player.vel.z -= Math.cos(yaw) * 3;
     }
     sim.emit({ type: 'rocketFire', playerId: player.id, pos: from, yaw });
-    return true;
-  },
-
-  /** Suchdackel: zielsuchende Rakete auf den nächsten Gegner. */
-  suchdackel(system, player, _params, aim) {
-    system.spawnRocket(player, aim.target, aim.yaw);
     return true;
   },
 

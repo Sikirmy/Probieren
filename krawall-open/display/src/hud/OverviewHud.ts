@@ -19,7 +19,7 @@ export interface OverviewPlayer {
   screen: { x: number; y: number } | null;
   /** 0..1.1 beim Aufladen, sonst null. */
   charge: number | null;
-  /** Kurzer Zustand für das Schild ("💫 2,1 s", "⚠ Suchdackel!", "🏁 1."). */
+  /** Kurzer Zustand für das Schild ("💫 2,1 s", "🔴 Laser!", "🏁 1."). */
   status: string;
   alert: boolean;
   hidden: boolean;

@@ -209,9 +209,9 @@ export class BotBrain {
       this.willSwing = false;
     }
 
-    // Käseglocke sofort, wenn ein Suchdackel kommt.
+    // Käseglocke sofort, wenn ein Sniper-Laser auf einem liegt.
     const shield = player.items.findIndex((item) => item?.id === 'kaeseglocke');
-    if (player.locked && shield >= 0 && player.shieldLeft <= 0) {
+    if (player.lasered && shield >= 0 && player.shieldLeft <= 0) {
       intent.itemSlot = shield;
       intent.useItem = true;
       return;
@@ -232,13 +232,6 @@ export class BotBrain {
       switch (item.id) {
         case 'espresso':
           if (walking && toBall > 20 && player.espressoLeft <= 0) {
-            intent.itemSlot = slot;
-            intent.useItem = true;
-            return;
-          }
-          break;
-        case 'suchdackel':
-          if (sim.items.nearestOpponent(player, params.lockRange * 0.8)) {
             intent.itemSlot = slot;
             intent.useItem = true;
             return;

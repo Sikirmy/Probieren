@@ -42,7 +42,6 @@ const PATTERNS: Record<string, number | number[]> = {
   hit: 120,
   stun: [150, 60, 150],
   holeIn: [70, 50, 70, 50, 220],
-  lockOn: [40, 40, 40, 40, 40],
   pickup: 25,
   respawn: 200,
   checkpoint: 40,

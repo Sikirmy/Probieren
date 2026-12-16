@@ -278,7 +278,7 @@ export class Pad {
     this.lobbyButton = el('button', 'again second', veilButtons, 'Zur Lobby');
     this.lobbyButton.addEventListener('click', () => this.conn.send({ t: 'vip', action: 'backToLobby' }));
     // Countdown vor dem Abschlag: liegt über allem, fängt aber keine Berührung ab (umsehen geht schon).
-    this.lockAlert = el('div', 'lock-alert', this.root, '⚠ Suchdackel im Anflug – Hecht!');
+    this.lockAlert = el('div', 'lock-alert', this.root, '🔴 Sniper-Laser auf dir – weg da!');
     this.count = el('div', 'count', this.root);
     this.toast = el('div', 'toast', this.root);
     this.pickupCard = el('div', 'pickup-card', this.root);
@@ -708,9 +708,8 @@ export class Pad {
           this.lastItems = items;
           this.paintSlots();
         } else if (this.holding) this.paintHolding();
-        const warn = msg.lock || msg.laser;
-        const alertText = msg.laser ? '🔴 Sniper-Laser auf dir – weg da!' : '⚠ Suchdackel im Anflug – Hecht!';
-        if (this.lockAlert.textContent !== alertText) this.lockAlert.textContent = alertText;
+        // Warnung, solange ein fremder Sniper-Laser auf einem liegt.
+        const warn = msg.laser;
         this.lockAlert.classList.toggle('show', warn);
         this.root.classList.toggle('locked', warn);
         this.minimap.target = this.holding?.aiming ? msg.aimAt : null;
