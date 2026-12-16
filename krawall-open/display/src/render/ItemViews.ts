@@ -3,12 +3,14 @@
 // solange jemand die Item-Karte hält. Platzhalter-Grafik aus Primitives.
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ITEMS_BY_ID, ITEM_CATEGORIES } from '@krawall/shared';
 import type { Vec3 } from '@krawall/shared';
 import type { Cart } from '../sim/CartSystem';
 import type { ItemPreview, ItemSystem } from '../sim/ItemSystem';
 import type { PlayerSim } from '../sim/PlayerSim';
 import { disposeObject } from './dispose';
+import { toy } from './toon';
 import type { Particles } from './Particles';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -137,8 +139,9 @@ export class ItemViews {
   private readonly crateScale: number[] = [];
   private readonly crateSpeed: number[] = [];
   /** Hülle der Würfel: eine Farbe für alle, die langsam durch warme Töne wandert. */
-  private readonly crateShell = new THREE.MeshPhongMaterial({ color: 0xffc533, transparent: true, opacity: 0.62, shininess: 90, specular: 0xffffff, depthWrite: false });
-  private readonly crateEdges = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+  private readonly crateShell = new THREE.MeshPhongMaterial({ color: 0xffc533, transparent: true, opacity: 0.72, shininess: 120, specular: 0xffffff, depthWrite: false });
+  /** Innen leuchtet der Würfel leicht (Rückseiten, additiv). */
+  private readonly crateInner = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
   private readonly rockets = new Map<number, THREE.Group>();
   private readonly tracers: Tracer[] = [];
   private readonly dir = new THREE.Vector3();
@@ -194,21 +197,30 @@ export class ItemViews {
     this.arcDots.count = 0;
     this.arcDots.frustumCulled = false;
     this.root.add(this.arcDots);
-    // Krawall-Würfel: glänzende, halb durchsichtige Hülle mit weissen Kanten, darin ein goldenes Juwel.
-    const shellGeo = new THREE.BoxGeometry(1.05, 1.05, 1.05);
-    const edgeGeo = new THREE.EdgesGeometry(shellGeo);
-    const gemGeo = new THREE.OctahedronGeometry(0.34, 0);
-    const gemMat = new THREE.MeshLambertMaterial({ color: 0xffe14a, emissive: 0xb86a00, emissiveIntensity: 0.6, flatShading: true });
+    // Krawall-Würfel: abgerundete, glänzende Hülle in wechselnden Farben, darin ein weisser Funkelstern.
+    const shellGeo = new RoundedBoxGeometry(1.1, 1.1, 1.1, 4, 0.24);
+    const sparkle = new THREE.Shape();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 === 0 ? 0.36 : 0.11;
+      if (i === 0) sparkle.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else sparkle.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const gemGeo = new THREE.ExtrudeGeometry(sparkle, { depth: 0.08, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3 });
+    gemGeo.center();
+    const gemMat = toy(0xffffff, { emissive: 0xfff2b0, rim: 0.3 });
     for (const crate of items.crates) {
       const group = new THREE.Group();
       const spin = new THREE.Group();
       const shell = new THREE.Mesh(shellGeo, this.crateShell);
       shell.renderOrder = 2;
-      const edges = new THREE.LineSegments(edgeGeo, this.crateEdges);
+      const inner = new THREE.Mesh(shellGeo, this.crateInner);
+      inner.scale.setScalar(0.9);
+      inner.renderOrder = 1;
       const gem = new THREE.Mesh(gemGeo, gemMat);
       gem.castShadow = true;
-      spin.add(gem, shell, edges);
-      spin.rotation.set(Math.PI / 5, 0, Math.PI / 4);
+      spin.add(gem, inner, shell);
+      spin.rotation.set(0.25, 0, 0.18);
       group.add(spin);
       group.userData.spin = spin;
       group.userData.gem = gem;
@@ -502,7 +514,10 @@ export class ItemViews {
 
     // Würfel: drehen sich, schweben auf und ab und ploppen nach dem Wiedererscheinen federnd auf.
     const active = this.items.enabled.length > 0;
-    this.crateShell.color.setHSL((0.08 + 0.07 * Math.sin(this.time * 0.8)) % 1, 0.95, 0.58);
+    // Regenbogen: der Farbton wandert langsam einmal rundherum.
+    this.crateShell.color.setHSL((this.time * 0.12) % 1, 0.95, 0.6);
+    this.crateShell.emissive.setHSL((this.time * 0.12) % 1, 0.9, 0.22);
+    this.crateInner.color.setHSL((this.time * 0.12 + 0.5) % 1, 0.8, 0.5);
     this.items.crates.forEach((crate, i) => {
       const group = this.crates[i];
       const target = active && crate.respawnLeft === 0 ? 1 : 0;
@@ -521,7 +536,7 @@ export class ItemViews {
       group.visible = scale > 0.02;
       group.scale.setScalar(Math.max(0, scale));
       group.rotation.y = this.time * 1.3 + i * 0.7;
-      (group.userData.gem as THREE.Object3D).rotation.y = -this.time * 3;
+      (group.userData.gem as THREE.Object3D).rotation.y = -this.time * 2.2;
       group.position.y = crate.pos.y + Math.sin(this.time * 2.4 + i * 0.9) * 0.18;
     });
 
@@ -606,36 +621,47 @@ export class ItemViews {
 /** Golfcart: Wanne, Dach auf vier Stangen, Sitzbänke, Räder, Lenkrad. Vorn = +Z. */
 function buildCart(): THREE.Group {
   const group = new THREE.Group();
-  const body = new THREE.MeshLambertMaterial({ color: 0xf4f1e8 });
-  const trim = new THREE.MeshLambertMaterial({ color: 0x2f8f5b });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x2a2d33 });
-  const seat = new THREE.MeshLambertMaterial({ color: 0x7a3df0 });
-  const tub = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.45, 3.0), body);
+  const body = toy(0xf4f1e8, { rim: 0.3 });
+  const trim = toy(0x2f9f62, { rim: 0.3 });
+  const dark = toy(0x2a2d33, { rim: 0.2 });
+  const seat = toy(0x7a3df0, { rim: 0.25 });
+  const rounded = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r);
+  const tub = new THREE.Mesh(rounded(1.7, 0.5, 3.0, 0.2), body);
   tub.position.y = 0.55;
   tub.castShadow = true;
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.12, 3.02), trim);
+  const stripe = new THREE.Mesh(rounded(1.74, 0.12, 3.04, 0.06), trim);
   stripe.position.y = 0.62;
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.7), body);
-  hood.position.set(0, 0.9, 1.15);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 2.4), trim);
+  const hood = new THREE.Mesh(rounded(1.6, 0.4, 0.8, 0.18), body);
+  hood.position.set(0, 0.9, 1.1);
+  const roof = new THREE.Mesh(rounded(1.85, 0.14, 2.45, 0.07), trim);
   roof.position.set(0, 2.35, -0.2);
   roof.castShadow = true;
+  // Scheinwerfer
+  const lampMat = toy(0xfff4b0, { emissive: 0x6a5a10 });
+  for (const x of [-0.5, 0.5]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), lampMat);
+    lamp.position.set(x, 0.72, 1.5);
+    group.add(lamp);
+  }
   group.add(tub, stripe, hood, roof);
   for (const [x, z] of [[-0.78, 0.8], [0.78, 0.8], [-0.78, -1.3], [0.78, -1.3]]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 5), dark);
+    const post = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 1.55, 3, 8), dark);
     post.position.set(x, 1.55, z);
     group.add(post);
   }
   for (const z of [0.15, -0.6, -1.3]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.15, 0.5), seat);
+    const bench = new THREE.Mesh(rounded(1.4, 0.18, 0.52, 0.08), seat);
     bench.position.set(0, 0.85, z);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.1), seat);
+    const back = new THREE.Mesh(rounded(1.4, 0.48, 0.14, 0.06), seat);
     back.position.set(0, 1.1, z - 0.27);
     group.add(bench, back);
   }
   const wheels: THREE.Object3D[] = [];
   for (const [x, z] of [[-0.85, 1.0], [0.85, 1.0], [-0.85, -1.0], [0.85, -1.0]]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10), dark);
+    // Rad: dicker, runder Reifen mit heller Nabe.
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.11, 8, 18).rotateX(Math.PI / 2), dark);
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8).scale(1, 0.5, 1), body);
+    wheel.add(hub);
     wheel.rotation.order = 'ZXY';
     wheel.rotation.z = Math.PI / 2;
     const holder = new THREE.Group();

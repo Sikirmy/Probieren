@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { hash2 } from '@krawall/shared';
 import type { Terrain } from '@krawall/shared';
 import { swayMaterial } from './trees';
+import { toy } from './toon';
 import type { BiomeTheme, HslRange } from './biome';
 
 /** Mindestabstand zu Abschlag, Loch und Spielfläche, damit nichts Wichtiges verdeckt wird. */
@@ -64,19 +65,19 @@ function flower(): THREE.BufferGeometry {
 function bush(): THREE.BufferGeometry {
   if (bushGeo) return bushGeo;
   bushGeo = mergeGeometries([
-    new THREE.IcosahedronGeometry(0.75, 0).translate(0, 0.45, 0),
-    new THREE.IcosahedronGeometry(0.55, 0).translate(0.6, 0.35, 0.2),
-    new THREE.IcosahedronGeometry(0.5, 0).translate(-0.55, 0.3, -0.15),
+    new THREE.SphereGeometry(0.75, 14, 10).translate(0, 0.45, 0),
+    new THREE.SphereGeometry(0.55, 12, 9).translate(0.6, 0.35, 0.2),
+    new THREE.SphereGeometry(0.5, 12, 9).translate(-0.55, 0.3, -0.15),
   ]);
   return bushGeo;
 }
 
-let materials: { tuft: THREE.MeshLambertMaterial; flower: THREE.MeshLambertMaterial; bush: THREE.MeshLambertMaterial } | null = null;
+let materials: { tuft: THREE.MeshLambertMaterial; flower: THREE.MeshLambertMaterial; bush: THREE.Material } | null = null;
 function mats() {
   materials ??= {
     tuft: swayMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.25),
     flower: swayMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.3),
-    bush: new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
+    bush: toy(0xffffff, { rim: 0.25 }),
   };
   return materials;
 }

@@ -6,6 +6,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 import { hash2 } from '@krawall/shared';
 import type { BiomeTheme, HslRange, TreeKind } from './biome';
+import { toy } from './toon';
+
+const lerpNum = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export interface TreeShape {
   /** Stamm (braun); fehlt beim Kaktus. */
@@ -20,18 +23,21 @@ export interface TreeShape {
 
 export interface TreeKit {
   shapes: Record<TreeKind, TreeShape>;
-  trunkMaterial: THREE.MeshLambertMaterial;
-  crownMaterial: THREE.MeshLambertMaterial;
-  stiffMaterial: THREE.MeshLambertMaterial;
-  capMaterial: THREE.MeshLambertMaterial;
+  trunkMaterial: THREE.Material;
+  crownMaterial: THREE.Material;
+  stiffMaterial: THREE.Material;
+  capMaterial: THREE.Material;
 }
 
 /** Gemeinsame Zeit für das Wiegen aller Pflanzen (Sekunden). */
 export const windUniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0.6, 0.3) } };
 
 /** Material mit Wind-Wiegen: `sway` = wie stark (m pro m Höhe). */
-export function swayMaterial(material: THREE.MeshLambertMaterial, sway: number): THREE.MeshLambertMaterial {
-  material.onBeforeCompile = (shader) => {
+export function swayMaterial<M extends THREE.Material>(material: M, sway: number): M {
+  const previous = material.onBeforeCompile.bind(material);
+  const previousKey = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
     shader.uniforms.uTime = windUniforms.uTime;
     shader.uniforms.uWind = windUniforms.uWind;
     shader.vertexShader = shader.vertexShader
@@ -51,7 +57,7 @@ export function swayMaterial(material: THREE.MeshLambertMaterial, sway: number):
         }`,
       );
   };
-  material.customProgramCacheKey = () => `sway${sway}`;
+  material.customProgramCacheKey = () => `${previousKey()}|sway${sway}`;
   return material;
 }
 
@@ -69,29 +75,54 @@ function pineLayers(): [number, number, number][] {
 /** Einmal gebaut, von Platz und Landschaft gemeinsam benutzt (nie entsorgt). */
 export function treeGeometries(): TreeKit {
   if (kit) return kit;
-  const pineTrunk = new THREE.CylinderGeometry(0.2, 0.32, 2.6, 6).translate(0, 1.3, 0);
-  const pineCrown = mergeGeometries(pineLayers().map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y, 0)));
+  // Tannenlage als Drehkörper: Spitze oben, unten ein runder, leicht eingerollter Rand – wie ein Spielzeugbaum.
+  const tier = (r: number, h: number, y: number) => {
+    const top = y + h / 2;
+    const bottom = y - h / 2;
+    const pts = [
+      new THREE.Vector2(0.001, top),
+      new THREE.Vector2(r * 0.3, top - h * 0.2),
+      new THREE.Vector2(r * 0.62, top - h * 0.55),
+      new THREE.Vector2(r * 0.9, bottom + h * 0.2),
+      new THREE.Vector2(r * 1.02, bottom + h * 0.06),
+      new THREE.Vector2(r * 0.96, bottom - h * 0.02),
+      new THREE.Vector2(r * 0.7, bottom + h * 0.02),
+      new THREE.Vector2(0.001, bottom + h * 0.12),
+    ];
+    return new THREE.LatheGeometry(pts, 14);
+  };
+  const trunk = (r0: number, r1: number, h: number) => {
+    const pts: THREE.Vector2[] = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      pts.push(new THREE.Vector2(lerpNum(r0, r1, t) + 0.18 * (1 - t) ** 4, t * h));
+    }
+    return new THREE.LatheGeometry(pts, 10);
+  };
+  const pineTrunk = trunk(0.32, 0.2, 2.8);
+  const pineCrown = mergeGeometries(pineLayers().map(([r, h, y]) => tier(r, h, y)));
   // Haube: ein kleinerer Kegel, dessen Spitze auf der Spitze der Lage sitzt und unten etwas herausschaut.
-  const snowCap = mergeGeometries(
-    pineLayers().map(([r, h, y]) => new THREE.ConeGeometry(r * 0.68, h * 0.56, 7).translate(0, y + h / 2 - (h * 0.56) / 2 + 0.06, 0)),
-  );
-  const roundTrunk = new THREE.CylinderGeometry(0.22, 0.36, 3.2, 6).translate(0, 1.6, 0);
+  const snowCap = mergeGeometries(pineLayers().map(([r, h, y]) => tier(r * 0.7, h * 0.56, y + h / 2 - (h * 0.56) / 2 + 0.06)));
+  const roundTrunk = trunk(0.36, 0.22, 3.4);
+  // Laubbaum: Krone aus runden, glatten Kugeln.
+  const ball = (r: number, x: number, y: number, z: number) => new THREE.SphereGeometry(r, 16, 12).translate(x, y, z);
   const roundCrown = mergeGeometries([
-    new THREE.IcosahedronGeometry(1.9, 0).translate(0, 4.4, 0),
-    new THREE.IcosahedronGeometry(1.3, 0).translate(1.1, 3.8, 0.5),
-    new THREE.IcosahedronGeometry(1.25, 0).translate(-1.0, 4.0, -0.6),
-    new THREE.IcosahedronGeometry(1.1, 0).translate(0.2, 5.6, -0.3),
+    ball(1.9, 0, 4.4, 0),
+    ball(1.35, 1.15, 3.85, 0.5),
+    ball(1.3, -1.05, 4.0, -0.6),
+    ball(1.15, 0.2, 5.6, -0.3),
+    ball(1.0, -0.4, 3.7, 1.1),
   ]);
 
   // Kaktus: Säule mit zwei Armen (abgerundete Enden).
   const column = (r: number, h: number) =>
     mergeGeometries([
-      new THREE.CylinderGeometry(r, r, h, 8).translate(0, h / 2, 0),
-      new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0),
+      new THREE.CylinderGeometry(r, r, h, 14, 1, true).translate(0, h / 2, 0),
+      new THREE.SphereGeometry(r, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0),
     ]);
   const arm = (side: number, y: number, out: number, up: number) =>
     mergeGeometries([
-      new THREE.CylinderGeometry(0.24, 0.24, out, 7).rotateZ(Math.PI / 2).translate((side * out) / 2, y, 0),
+      new THREE.CylinderGeometry(0.24, 0.24, out, 12, 1, true).rotateZ(Math.PI / 2).translate((side * out) / 2, y, 0),
       column(0.24, up).translate(side * out, y, 0),
     ]);
   const cactusBody = mergeGeometries([column(0.42, 3.6), arm(1, 1.5, 0.95, 1.3), arm(-1, 2.2, 0.8, 1.0)]);
@@ -118,7 +149,7 @@ export function treeGeometries(): TreeKit {
     frond.translate(top.x, top.y, top.z);
     fronds.push(frond);
   }
-  fronds.push(new THREE.IcosahedronGeometry(0.38, 0).translate(top.x, top.y - 0.15, top.z));
+  fronds.push(new THREE.SphereGeometry(0.38, 10, 8).translate(top.x, top.y - 0.15, top.z));
   const palmCrown = mergeGeometries(fronds.map((g) => (g.index ? g.toNonIndexed() : g)));
 
   kit = {
@@ -129,10 +160,10 @@ export function treeGeometries(): TreeKit {
       cactus: { trunk: null, crown: cactusBody, cap: null, sways: false },
       palm: { trunk: palmTrunk, crown: palmCrown, cap: null, sways: true },
     },
-    trunkMaterial: new THREE.MeshLambertMaterial({ color: 0x7a4a26, flatShading: true }),
-    crownMaterial: swayMaterial(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 0.035),
-    stiffMaterial: new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
-    capMaterial: swayMaterial(new THREE.MeshLambertMaterial({ color: 0xf6fbff, flatShading: true }), 0.035),
+    trunkMaterial: toy(0x8a5530, { rim: 0.15 }),
+    crownMaterial: swayMaterial(toy(0xffffff, { rim: 0.28 }), 0.035),
+    stiffMaterial: toy(0xffffff, { rim: 0.28 }),
+    capMaterial: swayMaterial(toy(0xf6fbff, { rim: 0.2 }), 0.035),
   };
   return kit;
 }

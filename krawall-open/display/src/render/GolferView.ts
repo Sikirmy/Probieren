@@ -420,7 +420,8 @@ export class GolferView {
     };
     if (kind === 'kappe') {
       add(new THREE.SphereGeometry(0.285, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1.64, 0);
-      add(new THREE.BoxGeometry(0.34, 0.04, 0.26), 0, 1.68, 0.32);
+      // Schirm: flache, runde Halbscheibe.
+      add(new THREE.CylinderGeometry(0.2, 0.2, 0.035, 20, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.9), 0, 1.68, 0.24);
     } else if (kind === 'bommel') {
       add(new THREE.ConeGeometry(0.28, 0.38, 8), 0, 1.97, 0);
       add(new THREE.SphereGeometry(0.09, 6, 5), 0, 2.2, 0);
@@ -429,7 +430,7 @@ export class GolferView {
       add(new THREE.CylinderGeometry(0.21, 0.21, 0.36, 10), 0, 2.02, 0);
     } else {
       add(new THREE.CylinderGeometry(0.285, 0.285, 0.1, 10, 1, true), 0, 1.74, 0);
-      add(new THREE.BoxGeometry(0.4, 0.04, 0.3), 0, 1.72, 0.34);
+      add(new THREE.CylinderGeometry(0.22, 0.22, 0.035, 20, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.95), 0, 1.72, 0.22);
     }
     return hat;
   }

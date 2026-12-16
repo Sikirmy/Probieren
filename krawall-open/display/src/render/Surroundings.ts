@@ -3,6 +3,7 @@
 // Mesh, damit acht Kacheln nicht leiden.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, hash2, lerp, smoothstep, valueNoise2D } from '@krawall/shared';
 import type { Terrain } from '@krawall/shared';
 import type { BiomeTheme } from './biome';
@@ -116,35 +117,47 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
     const r = reach + hash2(i, 2, 3) * 120;
     const h = 90 + hash2(i, 3, 3) * 110;
     const r0 = h * (0.9 + hash2(i, 4, 3) * 0.6);
-    // Wüste: flache Tafelberge statt Spitzen.
-    const cone = theme.land.mesas
-      ? new THREE.CylinderGeometry(r0 * 0.45, r0 * 0.7, h * 0.75, 7).translate(0, -h * 0.125, 0)
-      : new THREE.ConeGeometry(r0, h, 6 + (i % 3));
+    // Runde Kuppenberge wie aus Knete; in der Wüste flache, oben abgerundete Tafelberge.
+    const cone = theme.land.mesas ? mesaGeometry(r0 * 0.7, h * 0.75) : hillGeometry(r0, h, 0.35 + hash2(i, 6, 3) * 0.3);
     cone.rotateY(hash2(i, 5, 3) * Math.PI);
-    cone.translate(cxm + Math.cos(a) * r, h / 2 - 10, czm + Math.sin(a) * r);
-    peaks.push(cone.toNonIndexed());
+    cone.translate(cxm + Math.cos(a) * r, -10, czm + Math.sin(a) * r);
+    peaks.push(cone);
   }
   const mountains = new THREE.Mesh(
-    mergeAll(peaks),
-    new THREE.MeshLambertMaterial({ color: theme.land.mountain, emissive: theme.land.mountainGlow, emissiveIntensity: 0.45, flatShading: true }),
+    mergeGeometries(peaks),
+    new THREE.MeshLambertMaterial({ color: theme.land.mountain, emissive: theme.land.mountainGlow, emissiveIntensity: 0.45 }),
   );
   mountains.name = 'mountains';
   group.add(mountains);
   return group;
 }
 
-function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  let count = 0;
-  for (const g of list) count += g.attributes.position.count;
-  const pos = new Float32Array(count * 3);
-  let o = 0;
-  for (const g of list) {
-    pos.set(g.attributes.position.array as Float32Array, o);
-    o += g.attributes.position.count * 3;
-    g.dispose();
+/** Kuppenberg: Drehkörper mit runder Kuppe (`round` = wie stumpf, 0–1). Fuss auf y = 0. */
+function hillGeometry(radius: number, height: number, round: number): THREE.BufferGeometry {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    // Glockenform: unten flach auslaufend, oben gewölbt.
+    const y = height * (1 - Math.pow(t, 2 + round * 2));
+    pts.push(new THREE.Vector2(Math.max(0.01, radius * t), y));
   }
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  merged.computeVertexNormals();
-  return merged;
+  pts.reverse();
+  const g = new THREE.LatheGeometry(pts, 18);
+  g.deleteAttribute('uv');
+  return g;
+}
+
+/** Tafelberg: steile Flanke, oben flach mit abgerundeter Kante. */
+function mesaGeometry(radius: number, height: number): THREE.BufferGeometry {
+  const pts = [
+    new THREE.Vector2(0.01, height),
+    new THREE.Vector2(radius * 0.55, height),
+    new THREE.Vector2(radius * 0.64, height * 0.97),
+    new THREE.Vector2(radius * 0.7, height * 0.85),
+    new THREE.Vector2(radius * 0.78, height * 0.45),
+    new THREE.Vector2(radius, 0),
+  ].reverse();
+  const g = new THREE.LatheGeometry(pts, 12);
+  g.deleteAttribute('uv');
+  return g;
 }

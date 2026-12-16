@@ -12,6 +12,8 @@ import { buildVegetation } from './vegetation';
 import { plantTrees, windUniforms } from './trees';
 import { CHECKPOINT_ACTIVE, CHECKPOINT_INACTIVE } from './palette';
 import { biomeTheme, type BiomeTheme } from './biome';
+import { buildProp, pebbleGeometry } from './props';
+import { toy } from './toon';
 
 export class CourseView {
   readonly root = new THREE.Group();
@@ -79,9 +81,10 @@ export class CourseView {
       const c = Math.max(1, count[v]);
       color.setRGB(sum[v * 3] / c, sum[v * 3 + 1] / c, sum[v * 3 + 2] / c);
       const n = terrain.normalAt(x, z);
-      let light = valueNoise2D(x / 14, z / 14, 5) * 0.03 + valueNoise2D(x / 4, z / 4, 8) * 0.012;
-      light += (mown[v] / c) * (Math.floor(z / 5) % 2 === 0 ? 0.045 : -0.025);
-      light += (green[v] / c) * ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) % 2 === 0 ? 0.035 : -0.02);
+      let light = valueNoise2D(x / 14, z / 14, 5) * 0.022 + valueNoise2D(x / 4, z / 4, 8) * 0.008;
+      // Mähstreifen: breite, schräge Bahnen auf dem Fairway, Schachbrett auf dem Grün.
+      light += (mown[v] / c) * (Math.floor((z + x * 0.35) / 4.5) % 2 === 0 ? 0.06 : -0.03);
+      light += (green[v] / c) * ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) % 2 === 0 ? 0.045 : -0.025);
       light -= (1 - n.y) * 0.2;
       color.offsetHSL(0, 0, light);
       colors.set([color.r, color.g, color.b], v * 3);
@@ -119,22 +122,9 @@ export class CourseView {
         group.add(this.buildPad(prop, index));
         continue;
       }
-      const color = new THREE.Color(prop.color ?? this.theme.surfaces[prop.surface]);
-      const material = new THREE.MeshLambertMaterial({ color, flatShading: true });
-      let mesh: THREE.Mesh;
-      if (prop.type === 'box') {
-        mesh = new THREE.Mesh(new THREE.BoxGeometry(prop.size[0], prop.size[1], prop.size[2]), material);
-      } else {
-        // Zylinder werden als kantige Felsbrocken gezeichnet (Kollision bleibt ein Zylinder).
-        mesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(prop.size[0] * 0.78, prop.size[0], prop.size[1], 7),
-          material,
-        );
-      }
+      const mesh = buildProp(prop, index, this.theme);
       mesh.position.set(prop.x, this.sim.propCenterY(prop), prop.z);
       mesh.rotation.set((prop.pitch ?? 0) * DEG2RAD, (prop.rot ?? 0) * DEG2RAD, 0, 'YXZ');
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
       group.add(mesh);
     }
     return group;
@@ -151,14 +141,16 @@ export class CourseView {
     pad.rotation.y = (prop.rot ?? 0) * DEG2RAD;
     const squash = new THREE.Group();
     pad.add(squash);
-    const stem = new THREE.Mesh(
-      new THREE.CylinderGeometry(r * 0.45, r * 0.55, h * 0.7, 10),
-      new THREE.MeshLambertMaterial({ color: 0xfff1d6 }),
-    );
-    stem.position.y = h * 0.35;
+    // Stiel: bauchig, unten mit Wurzelwulst (Drehkörper statt Zylinder).
+    const stemProfile: THREE.Vector2[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      stemProfile.push(new THREE.Vector2(r * (0.42 + 0.12 * Math.sin(t * Math.PI) + 0.14 * (1 - t) ** 3), t * h * 0.75));
+    }
+    const stem = new THREE.Mesh(new THREE.LatheGeometry(stemProfile, 18), toy(0xfff1d6, { rim: 0.2 }));
     const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshLambertMaterial({ color: new THREE.Color(prop.color ?? '#ff4f7b') }),
+      new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      toy(new THREE.Color(prop.color ?? '#ff4f7b'), { rim: 0.35 }),
     );
     cap.scale.y = (h * 0.55) / r;
     cap.position.y = h * 0.45;
@@ -220,11 +212,7 @@ export class CourseView {
     }
 
     if (rocks.length > 0) {
-      const mesh = new THREE.InstancedMesh(
-        new THREE.IcosahedronGeometry(1, 0),
-        new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
-        rocks.length,
-      );
+      const mesh = new THREE.InstancedMesh(pebbleGeometry(4.2, 2, 0.16), toy(0xffffff, { rim: 0.2 }), rocks.length);
       rocks.forEach((s, i) => {
         quat.setFromAxisAngle(up, s.rot);
         matrix.compose(
