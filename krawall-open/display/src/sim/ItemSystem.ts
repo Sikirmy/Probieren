@@ -495,13 +495,16 @@ export class ItemSystem {
     return { from, dir, dist, target };
   }
 
-  /** Neigung, mit der das Zielfernrohr angelegt wird: auf Brusthöhe über dem Gelände 30 m voraus. */
+  /**
+   * Neigung, mit der das Zielfernrohr angelegt wird: entlang der Steigung des Geländes voraus (auf flachem Boden
+   * waagrecht, in Augenhöhe) – nicht auf einen Gegner.
+   */
   restPitch(player: PlayerSim): number {
     const d = 30;
     const x = player.pos.x + Math.sin(player.aimYaw) * d;
     const z = player.pos.z + Math.cos(player.aimYaw) * d;
-    const eye = player.pos.y + SCOPE_EYE * player.giantScale;
-    return Math.max(-0.6, Math.min(0.45, Math.atan2(this.sim.groundY(x, z) + CHEST - eye, d)));
+    const rise = this.sim.groundY(x, z) - this.sim.groundY(player.pos.x, player.pos.z);
+    return Math.max(-0.6, Math.min(0.45, Math.atan2(rise, d)));
   }
 
   /** Zielfernrohr: feine Drehung, nahe an einem Gegner noch feiner (das Fadenkreuz bremst, rastet aber nicht ein). */
