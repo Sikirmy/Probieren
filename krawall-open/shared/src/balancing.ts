@@ -33,9 +33,15 @@ export interface Balancing {
     height: number;
     runSpeed: number;
     groundAccel: number;
+    /** Abbremsen ohne Stick-Eingabe (m/s²) – höher als groundAccel, damit der Golfer sofort steht. */
+    groundDecel: number;
+    /** Faktor auf die Beschleunigung beim Richtungswechsel (Stick gegen die Laufrichtung). */
+    turnBoost: number;
     /** Anteil der Bodenbeschleunigung in der Luft (0.3 = 30 %). */
     airControl: number;
     gravity: number;
+    /** Schwerkraft-Faktor im Fallen nach einem normalen Sprung (knackiger Bogen; nicht nach Sprungpilzen). */
+    fallGravityMul: number;
     jumpSpeed: number;
     coyoteTime: number;
     jumpBuffer: number;

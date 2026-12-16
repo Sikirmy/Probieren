@@ -2,7 +2,7 @@
 // Prozedurale Animation (Laufen, Springen, Hechtsprung, Ausholen, Schwung, Jubel) mit Squash & Stretch.
 
 import * as THREE from 'three';
-import { DEFAULT_COSMETICS, clamp, damp, lerp } from '@krawall/shared';
+import { DEFAULT_COSMETICS, angleDiff, clamp, damp, lerp } from '@krawall/shared';
 import type { CharacterDef, Cosmetics, PlayerMode } from '@krawall/shared';
 import { buildClub, buildCosmeticHat, buildFace, outfitMaterial } from './cosmetics';
 import { faceGeometry, faceTexture, type Expression } from './face';
@@ -32,6 +32,9 @@ export interface GolferPose {
   koTime: number;
   koLevel: number;
   koImpact: number;
+  /** Bauchklatscher in der Luft und Sekunden seit dem Abflug. */
+  slamPending?: boolean;
+  slamTime?: number;
 }
 
 /** Höhe des Körperschwerpunkts, um den sich der Golfer im Flug überschlägt (m). */
@@ -45,6 +48,7 @@ const ITEM_GESTURE: Record<string, 'throw' | 'aim' | 'eat' | 'raise' | 'plant'> 
   korkenknaller: 'aim',
   donnerbuechse: 'aim',
   adlerauge: 'aim',
+  knallrohr: 'aim',
   paparazzo: 'aim',
   espresso: 'eat',
   xxlbrezel: 'eat',
@@ -175,6 +179,8 @@ export class GolferView {
   private walkPhase = 0;
   private time = 0;
   private lean = 0;
+  private bank = 0;
+  private lastYaw = 0;
   private crouch = 0;
   private dive = 0;
   /** Überschlag im Knockout (rad um die Querachse). */
@@ -561,6 +567,17 @@ export class GolferView {
         armLx = -0.3;
         armRx = Math.sin(this.time * 2) > 0.6 ? Math.PI - 0.4 + Math.sin(this.time * 16) * 0.3 : -0.3;
       }
+    } else if (player.slamPending && !player.grounded) {
+      // Bauchklatscher: flach wie ein Brett in der Luft, Bauch nach unten, Arme weit nach vorn gestreckt,
+      // Beine gespreizt nach hinten. Im Sinkflug kippt die Nase etwas nach unten.
+      const t = Math.min(1, (player.slamTime ?? 0) / 0.25);
+      dive = (Math.PI / 2) * t + (player.vel.y < 0 ? 0.25 : -0.1) * t;
+      armLx = armRx = -2.95;
+      armLz = 0.75 + Math.sin(this.time * 18) * 0.12;
+      armRz = -0.75 - Math.sin(this.time * 18) * 0.12;
+      legL = 0.35 + Math.sin(this.time * 20) * 0.15;
+      legR = 0.35 - Math.sin(this.time * 20) * 0.15;
+      snapArms = true;
     } else if (player.mode === 'dive') {
       dive = 1.35;
       armLx = armRx = -2.9;
@@ -572,12 +589,17 @@ export class GolferView {
       armLz = 0.5;
       armRz = -0.5;
     } else {
-      this.walkPhase += speed * dt * 2.3;
+      // Laufen: Schrittfrequenz wächst mit dem Tempo, bei vollem Lauf weiter ausholen und nach vorn lehnen.
+      this.walkPhase += speed * dt * 2.1;
+      const run = clamp(speed / 8, 0, 1);
       const swing = Math.sin(this.walkPhase) * clamp(speed / 3, 0, 1);
-      legL = swing * 0.9;
-      legR = -swing * 0.9;
-      armLx = -swing * 0.7;
-      armRx = swing * 0.7;
+      legL = swing * (0.9 + run * 0.35);
+      legR = -swing * (0.9 + run * 0.35);
+      armLx = -swing * (0.7 + run * 0.5);
+      armRx = swing * (0.7 + run * 0.5);
+      armLz = 0.08 + run * 0.18;
+      armRz = -0.08 - run * 0.18;
+      lean = run * 0.24;
     }
 
     // Schlag: Der Golfer steht seitlich zum Ziel (Ziel auf seiner linken Seite). Der Schwung dreht
@@ -657,6 +679,12 @@ export class GolferView {
     this.lean = lerp(this.lean, lean, k);
     this.crouch = lerp(this.crouch, crouch, k);
     this.body.rotation.x = this.lean;
+    // In Kurven legt sich der Golfer hinein (Drehrate × Tempo), wie ein Spielzeug auf Rädern.
+    const turnRate = dt > 0 ? angleDiff(this.lastYaw, yaw) / dt : 0;
+    this.lastYaw = yaw;
+    const bankTarget = player.grounded && player.mode === 'normal' ? clamp(-turnRate * speed * 0.012, -0.32, 0.32) : 0;
+    this.bank = lerp(this.bank, bankTarget, damp(10, dt));
+    this.body.rotation.z = this.bank;
     // Hüpfender Gang: bei jedem Schritt kurz hoch, der Kopf wackelt nach.
     const stride = player.grounded && player.mode === 'normal' ? clamp(speed / 3, 0, 1) : 0;
     const bob = Math.abs(Math.sin(this.walkPhase)) * 0.07 * stride;
@@ -665,14 +693,14 @@ export class GolferView {
     this.head.rotation.z = this.headWobble;
     this.head.rotation.x = -this.lean * 0.4 + Math.sin(this.time * 1.3) * 0.02;
     this.body.position.z = this.lean * 0.25;
-    this.dive = lerp(this.dive, dive, damp(26, dt));
+    this.dive = lerp(this.dive, dive, damp(player.slamPending ? 14 : 26, dt));
     if (player.mode === 'stunned' && player.koPhase) {
       this.ragdoll(dt, player, yaw);
       return;
     }
     this.tumble = 0;
     this.root.rotation.x = this.dive;
-    this.root.position.y += hop + this.dive * 0.25;
+    this.root.position.y += hop + this.dive * (player.slamPending ? 0.55 : 0.25);
     // Squash & Stretch: Volumen bleibt ungefähr erhalten.
     const sq = clamp(this.squash, -0.45, 0.45);
     this.root.scale.y *= 1 + sq;

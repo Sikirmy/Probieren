@@ -114,6 +114,12 @@ export type SimEvent =
   /** Ein Suchdackel hat `playerId` als Ziel erfasst. */
   | { type: 'lockOn'; playerId: PlayerId; by: PlayerId }
   | { type: 'rocketEnd'; pos: Vec3; reason: 'hit' | 'obstacle' | 'expired' }
+  /** Knallrohr-Rakete explodiert. */
+  | { type: 'explosion'; pos: Vec3; radius: number; playerId: PlayerId; victims: PlayerId[] }
+  /** Knallrohr abgefeuert (Mündungsfeuer, Rückstoss). */
+  | { type: 'rocketFire'; playerId: PlayerId; pos: Vec3; yaw: number }
+  /** Bauchklatscher: Abflug und Aufprall mit Schockwelle. */
+  | { type: 'slam'; action: 'start' | 'impact'; playerId: PlayerId; pos: Vec3; radius: number; victims: PlayerId[] }
   /** Meilenstein 6: sichtbare Item-Wirkungen. */
   | { type: 'strike'; action: 'warn' | 'boom'; id: number; pos: Vec3; radius: number; playerId: PlayerId }
   | { type: 'bolt'; pos: Vec3; radius: number; from: Vec3 }

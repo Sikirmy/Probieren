@@ -251,10 +251,10 @@ describe('Ball trifft Spieler', () => {
 });
 
 describe('Inventar und Item-Boxen', () => {
-  it('hat für alle 14 Items eine Wirkung', () => {
+  it('hat für alle 15 Items eine Wirkung', () => {
     const implemented = ITEMS.filter((item) => ItemSystem.implemented(item.id));
     expect(implemented).toHaveLength(ITEMS.length);
-    expect(ITEMS.length).toBe(14);
+    expect(ITEMS.length).toBe(15);
   });
 
   it('Box platzt beim Durchlaufen, Roulette vergibt das Item, nach 4 s schwebt sie wieder da', () => {
@@ -396,8 +396,8 @@ describe('Items', () => {
     w.intents.get('p0')!.moveY = 1;
     const z0 = p.pos.z;
     w.run(2);
-    expect((p.pos.z - z0) / 2).toBeGreaterThan(7.8);
-    expect((p.pos.z - z0) / 2).toBeLessThan(8.5);
+    expect((p.pos.z - z0) / 2).toBeGreaterThan(11);
+    expect((p.pos.z - z0) / 2).toBeLessThan(11.95);
     melee(p, w.sim);
     expect(p.speedMul).toBe(1);
     expect(w.events.some((e) => e.type === 'itemUse' && e.itemId === 'espresso')).toBe(true);
@@ -413,23 +413,88 @@ describe('Items', () => {
     expect(melee(p, w.sim)).toBe('knocked');
   });
 
-  it('Flummi-Treter: springt rund 25 m weit und 8 m hoch', () => {
+  it('Bauchklatscher: fliegt flach in Zielrichtung und schleudert beim Aufprall alle im Umkreis weg', () => {
+    const w = world(4);
+    const [p, near, edge, far] = w.players;
+    w.put(p, 0, 100, 0);
+    w.put(near, 0.5, 122); // direkt am Einschlag (22 m voraus)
+    w.put(edge, 5.5, 121); // noch im 7-m-Kreis
+    w.put(far, 12, 122); // ausserhalb
+    w.run(0.2);
+    w.sim.items.give(p, 'bauchklatscher');
+    p.selected = p.items.findIndex((item) => item?.id === 'bauchklatscher');
+    // Gehalten und nach oben gezogen (volle Weite), dann losgelassen = gezielter Einsatz.
+    w.intents.get(p.id)!.aimItem = true;
+    w.intents.get(p.id)!.aimPitch = 1;
+    w.run(0.5);
+    expect(p.itemDist).toBe(1);
+    w.intents.get(p.id)!.aimPitch = 0;
+    w.intents.get(p.id)!.aimItem = false;
+    w.intents.get(p.id)!.useItem = true;
+    w.tick();
+    expect(p.slamPending).toBe(true);
+    let top = 0;
+    for (let i = 0; i < 300 && p.slamPending; i++) {
+      w.tick();
+      top = Math.max(top, p.pos.y);
+    }
+    expect(p.slamPending).toBe(false);
+    expect(top).toBeGreaterThan(5);
+    expect(p.pos.z - 100).toBeGreaterThan(18);
+    expect(p.pos.z - 100).toBeLessThan(26);
+    expect(w.events.some((e) => e.type === 'slam' && e.action === 'impact')).toBe(true);
+    expect(near.koPhase).toBe('fly');
+    expect(near.koLevel).toBe(3);
+    expect(edge.koPhase).toBe('fly');
+    expect(far.koPhase).toBeNull();
+    expect(p.mode).toBe('normal');
+  });
+
+  it('Knallrohr: Rakete fliegt geradeaus, explodiert am Gegner und erwischt auch den daneben', () => {
+    const w = world(4);
+    const [shooter, front, beside, away] = w.players;
+    w.put(shooter, 0, 100, 0);
+    w.put(front, 0, 125);
+    w.put(beside, 3, 126); // im Explosionskreis (4,5 m)
+    w.put(away, 9, 126);
+    w.run(0.2);
+    useItem(w, 'knallrohr');
+    expect(w.sim.items.rockets.length).toBe(1);
+    expect(shooter.items[0]?.charges).toBe(1); // 2 Schuss
+    w.run(1.2);
+    expect(w.sim.items.rockets.length).toBe(0);
+    const boom = w.events.find((e) => e.type === 'explosion');
+    expect(boom).toBeDefined();
+    expect(front.koPhase).toBe('fly');
+    expect(front.koLevel).toBe(3); // Volltreffer
+    expect(beside.koPhase).toBe('fly');
+    expect(beside.koLevel).toBe(2);
+    expect(away.koPhase).toBeNull();
+    expect(shooter.koPhase).toBeNull();
+  });
+
+  it('Knallrohr: unter die eigenen Füsse = Raketensprung ohne Knockout', () => {
     const w = world(1);
     const p = w.players[0];
     w.put(p, 0, 100, 0);
     w.run(0.2);
-    useItem(w, 'flummitreter');
-    let top = 0;
-    for (let i = 0; i < 300 && (!p.grounded || i < 5); i++) {
+    w.sim.items.give(p, 'knallrohr');
+    p.selected = 0;
+    w.intents.get(p.id)!.aimItem = true;
+    w.intents.get(p.id)!.aimPitch = -1; // ganz nach unten ziehen
+    w.run(0.4);
+    w.intents.get(p.id)!.aimPitch = 0;
+    w.intents.get(p.id)!.aimItem = false;
+    w.intents.get(p.id)!.useItem = true;
+    w.tick();
+    let top = p.pos.y;
+    for (let i = 0; i < 60; i++) {
       w.tick();
       top = Math.max(top, p.pos.y);
     }
-    expect(top).toBeGreaterThan(7);
-    expect(top).toBeLessThan(9);
-    expect(p.pos.z - 100).toBeGreaterThan(22);
-    expect(p.pos.z - 100).toBeLessThan(28);
-    expect(p.launched).toBe(false);
-    expect(p.items.every((item) => item === null)).toBe(true);
+    expect(w.events.some((e) => e.type === 'explosion')).toBe(true);
+    expect(p.koPhase).toBeNull();
+    expect(top).toBeGreaterThan(1.8);
   });
 
   it('Korkenknaller: trifft den Gegner in Zielrichtung auf 40 m, nicht den daneben oder dahinter', () => {

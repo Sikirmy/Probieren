@@ -213,7 +213,7 @@ describe('Ballphysik', () => {
 });
 
 describe('Spielersteuerung', () => {
-  it('läuft 6 m/s, im Sand halb so schnell', () => {
+  it('läuft 8,5 m/s, im Sand halb so schnell', () => {
     const speed = (surface: 'fairway' | 'sand') => {
       const h = createHarness(flatHole(surface));
       h.intent.moveY = 1;
@@ -222,8 +222,8 @@ describe('Spielersteuerung', () => {
       h.run(2);
       return (h.sim.players[0].pos.z - z1) / 2;
     };
-    expect(speed('fairway')).toBeCloseTo(6, 1);
-    expect(speed('sand')).toBeCloseTo(3, 1);
+    expect(speed('fairway')).toBeCloseTo(8.5, 1);
+    expect(speed('sand')).toBeCloseTo(4.25, 1);
   });
 
   it('läuft relativ zur Zielrichtung', () => {
@@ -255,7 +255,7 @@ describe('Spielersteuerung', () => {
     expect(player.pos.y).toBeCloseTo(y0, 1);
   });
 
-  it('hechtet rund 4 m weit, mit i-Frames und Cooldown', () => {
+  it('hechtet rund 5,5 m weit, mit i-Frames und Cooldown', () => {
     const h = createHarness(flatHole());
     const player = h.sim.players[0];
     h.run(0.2);
@@ -265,8 +265,8 @@ describe('Spielersteuerung', () => {
     expect(player.mode).toBe('dive');
     expect(player.iframesLeft).toBeGreaterThan(0);
     h.run(0.3);
-    expect(player.pos.z - z0).toBeGreaterThan(3.6);
-    expect(player.pos.z - z0).toBeLessThan(5);
+    expect(player.pos.z - z0).toBeGreaterThan(4.8);
+    expect(player.pos.z - z0).toBeLessThan(6.6);
     expect(player.mode).toBe('normal');
     const dives = () => h.events.filter((e) => e.type === 'dive').length;
     h.intent.dive = true;
@@ -382,12 +382,12 @@ describe('Loch "Mooslichtung"', () => {
     // Start am Südufer vor der ersten Brücke, Blick entlang der Brücke
     player.teleport(6, h.sim.groundY(6, 46), 46, Math.atan2(2, 39));
     h.intent.moveY = 1;
-    h.run(8.5);
+    h.run(6);
     expect(player.mode).toBe('normal');
     expect(player.pos.z).toBeGreaterThan(90);
     expect(h.sim.terrain.surfaceAt(player.pos.x, player.pos.z)).toBe('fairway');
     player.teleport(8, h.sim.groundY(8, 104), 104, Math.atan2(2, 44.5));
-    h.run(9);
+    h.run(6.5);
     expect(player.mode).toBe('normal');
     expect(player.pos.z).toBeGreaterThan(153);
   });

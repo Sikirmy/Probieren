@@ -80,8 +80,13 @@ export class PlayerSim {
   espressoBonus = 0;
   /** Ein Suchdackel hat diesen Spieler erfasst (setzt das Item-System jeden Schritt). */
   locked = false;
-  /** Riesensprung (Flummi-Treter): bis zur Landung bleibt das Tempo erhalten. */
+  /** Weiter Sprung (Sprungpilz, Bauchklatscher, Raketensprung): bis zur Landung bleibt das Tempo erhalten. */
   launched = false;
+  /** Bauchklatscher in der Luft: Beim Aufprall gibt es eine Schockwelle. `slamAt` = berechneter Einschlag. */
+  slamPending = false;
+  slamAt: Vec3 | null = null;
+  /** Sekunden seit dem Abflug des Bauchklatschers (für die Animation). */
+  slamTime = 0;
   /** XXL-Brezel: riesig, schubst alle weg. */
   giantLeft = 0;
   giantBonus = 0;
@@ -310,7 +315,12 @@ export class PlayerSim {
     } else {
       // Auf Zielgeschwindigkeit beschleunigen; in der Luft nur mit airControl, auf Eis mit wenig Grip.
       const maxSpeed = p.runSpeed * surf.playerSpeedMul * this.speedMul;
-      const accel = p.groundAccel * (this.grounded ? surf.playerGrip : p.airControl);
+      // Anlaufen mit groundAccel, ohne Eingabe stärker bremsen, beim Umdrehen zusätzlich Schub – das fühlt sich
+      // direkt an. Auf Eis (playerGrip) und in der Luft (airControl) bleibt alles weicher.
+      let base = p.groundAccel;
+      if (wishLen < 0.1) base = p.groundDecel;
+      else if (wishX * this.vel.x + wishZ * this.vel.z < 0) base *= p.turnBoost;
+      const accel = base * (this.grounded ? surf.playerGrip : p.airControl);
       const dx = wishX * maxSpeed - this.vel.x;
       const dz = wishZ * maxSpeed - this.vel.z;
       const dv = Math.hypot(dx, dz);
@@ -336,7 +346,10 @@ export class PlayerSim {
       sim.emit({ type: 'jump', playerId: this.id });
     }
 
-    this.vel.y = Math.max(this.vel.y - p.gravity * dt, -45);
+    // Im Fallen nach einem normalen Sprung zieht die Schwerkraft stärker (knackiger Bogen); Sprungpilz-Flüge
+    // behalten die normale Schwerkraft, damit sie genau dort landen, wofür sie eingestellt sind.
+    const gravity = this.vel.y < 0 && !this.launched ? p.gravity * p.fallGravityMul : p.gravity;
+    this.vel.y = Math.max(this.vel.y - gravity * dt, -45);
 
     // ── Kollision: Rapier-Charakter-Controller korrigiert die gewünschte Bewegung ──
     const kcc = sim.characterController;
@@ -363,6 +376,11 @@ export class PlayerSim {
       this.launched = false;
     }
     if (!jumping) this.rideMover(sim, yStart);
+    if (this.slamPending) {
+      this.slamTime += dt;
+      // Aufprall: auf dem Boden – oder an einer Wand hängen geblieben.
+      if (this.grounded && this.slamTime > 0.15) sim.items.slamImpact(this);
+    }
     // Sprungpilz: schleudert hoch und in seine Richtung.
     this.padCooldown -= dt;
     if (this.grounded && this.mode === 'normal' && this.padCooldown <= 0) {
@@ -632,6 +650,7 @@ export class PlayerSim {
   /** Wegschleudern: Abflug so, dass man auf ebenem Boden `distance` m weit fliegt. */
   knockOut(level: KoLevel, dirX: number, dirZ: number): void {
     const ko = this.sim.bal.knockout;
+    this.cancelSlam();
     const spec = ko.levels[clamp(level, 1, ko.levels.length) - 1];
     let length = Math.hypot(dirX, dirZ);
     if (length < 1e-6) {
@@ -809,6 +828,13 @@ export class PlayerSim {
     if (next >= 0) this.selected = next;
   }
 
+  /** Bauchklatscher abbrechen (getroffen, ins Wasser, teleportiert). */
+  cancelSlam(): void {
+    this.slamPending = false;
+    this.slamAt = null;
+    this.slamTime = 0;
+  }
+
   /** Spieler wartet auf den Reset am Checkpoint. */
   beginRespawn(delay: number): void {
     if (this.riding) this.sim.carts.eject(this, false);
@@ -817,6 +843,7 @@ export class PlayerSim {
     this.koPhase = null;
     this.koImpact = 0;
     this.launched = false;
+    this.cancelSlam();
     this.mode = 'respawning';
     this.respawnLeft = delay;
     this.vel.x = this.vel.y = this.vel.z = 0;
@@ -854,6 +881,7 @@ export class PlayerSim {
     this.mode = 'normal';
     this.koPhase = null;
     this.stunLeft = 0;
+    this.cancelSlam();
     this.body.setTranslation({ x, y: y + this.halfHeight + SKIN, z }, true);
     this.body.setNextKinematicTranslation({ x, y: y + this.halfHeight + SKIN, z });
   }

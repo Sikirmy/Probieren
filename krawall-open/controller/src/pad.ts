@@ -537,8 +537,10 @@ export class Pad {
               ? '↔ drehen · ↕ Entfernung · loslassen = einsetzen · auf ✕ = abbrechen'
               : item.use === 'self' || item.use === 'place'
                 ? 'Loslassen = einsetzen · auf ✕ = abbrechen'
-                : item.id === 'flummitreter'
-                  ? '↔ Richtung · ↕ Weite · loslassen = springen · auf ✕ = abbrechen'
+                : item.id === 'bauchklatscher'
+                  ? '↔ Richtung · ↕ Weite · loslassen = abheben · auf ✕ = abbrechen'
+                  : item.id === 'knallrohr'
+                  ? '↔ zielen · ↕ hoch/runter (runter = Raketensprung) · loslassen = Feuer · auf ✕ = abbrechen'
                   : '↔ zielen · loslassen = einsetzen · auf ✕ = abbrechen';
     this.itemDetail.dataset.action = hold.action;
   }
@@ -553,7 +555,8 @@ export class Pad {
       return targets.length > 0 ? `🔭 ${state} · 🎯 ${targets.join(', ')}` : `🔭 ${state}`;
     }
     if (item.use === 'self') return `✨ ${ITEM_USE_HINTS.self}`;
-    if (item.use === 'place' || item.id === 'flummitreter') return `➜ ${ITEM_USE_HINTS[item.use]}`;
+    if (item.use === 'place') return `➜ ${ITEM_USE_HINTS[item.use]}`;
+    if (item.id === 'bauchklatscher') return targets.length > 0 ? `🤸 Landet auf: ${targets.join(', ')}` : '🤸 Kreis = Aufprall – niemand drin';
     if (item.use === 'area' && targets.length === 0) return `➜ ${ITEM_USE_HINTS.area}`;
     if (targets.length > 0) return `🎯 Trifft: ${targets.join(', ')}`;
     return item.use === 'auto' ? '🎯 Kein Gegner in Reichweite' : '🎯 Niemand im Visier – mit ↔ zielen';

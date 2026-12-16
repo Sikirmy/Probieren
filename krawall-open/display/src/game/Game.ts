@@ -203,6 +203,8 @@ export class Game {
   private slowTimer = 0;
   private layoutKey = '';
   private accumulator = 0;
+  /** Stand der Golfer im letzten Bild (für Lande-Staub). */
+  private readonly wasGrounded = new WeakMap<PlayerSim, boolean>();
   /** Hitstop: so lange (s) steht die Simulation kurz still, damit ein Treffer "sitzt". */
   private hitstop = 0;
   private last = 0;
@@ -1022,6 +1024,16 @@ export class Game {
         const color = new THREE.Color(PLAYER_COLORS[view.seat.color].hex).getHex();
         this.particles.burst(x, y + 0.9, z, { count: Math.max(1, Math.round(dt * 70)), colors: [color, color, 0xffffff, 0xffe14a], speed: 0.6, up: 0.3, life: 0.55, gravity: 0 });
       }
+      // Landen und scharfes Anlaufen: kleine Staubwolken an den Füssen.
+      const wasGrounded = this.wasGrounded.get(p) ?? true;
+      if (p.grounded && !wasGrounded && p.mode === 'normal') {
+        this.particles.burst(x, y + 0.1, z, { count: 10, colors: [0xffffff, 0xf2ead8, 0xe9dcc0], speed: 2.6, up: 0.8, life: 0.45, gravity: 1 });
+      }
+      this.wasGrounded.set(p, p.grounded);
+      const runSpeed = Math.hypot(p.vel.x, p.vel.z);
+      if (p.grounded && p.mode === 'normal' && runSpeed > 7 && Math.random() < dt * 7) {
+        this.particles.burst(x, y + 0.1, z, { count: 1, colors: [0xffffff, 0xf2ead8], speed: 0.8, up: 1, life: 0.35 });
+      }
       // Wer mit Tempo-Schub rennt (Espresso, Nahkampf-Treffer), zieht eine Staubfahne hinter sich her.
       if (p.speedMul > 1 && p.grounded && Math.hypot(p.vel.x, p.vel.z) > 4 && Math.random() < dt * 20) {
         this.particles.burst(x, y + 0.15, z, { count: 2, colors: [0xffffff, 0xe9dcc0], speed: 1.2, up: 1.6, life: 0.4 });
@@ -1374,7 +1386,8 @@ export class Game {
           const colors: Record<string, number[]> = {
             espresso: [0x6b4226, 0xffffff],
             kaeseglocke: [0xffe066, 0xffffff],
-            flummitreter: [0xffffff, 0xd9c9a0],
+            bauchklatscher: [0xffffff, 0xffb347],
+            knallrohr: [0xff4a3d, 0xffffff],
             suchdackel: [0xff9a3c, 0xffffff],
             korkenknaller: [0xfff2a8, 0xffffff],
             donnerbuechse: [0xffd53b, 0x555555],
@@ -1388,10 +1401,10 @@ export class Game {
             // Rauchwolke, in der der Spieler verschwindet.
             this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 60, colors: [0xcfd6de, 0xa0a8b2, 0xffffff], speed: 2.5, up: 2.5, life: 1.4, gravity: -0.5 });
           }
-          this.particles.burst(e.pos.x, e.pos.y + (e.itemId === 'flummitreter' ? 0.1 : 1.2), e.pos.z, {
-            count: e.itemId === 'flummitreter' ? 40 : 14,
+          this.particles.burst(e.pos.x, e.pos.y + (e.itemId === 'bauchklatscher' ? 0.1 : 1.2), e.pos.z, {
+            count: e.itemId === 'bauchklatscher' ? 40 : 14,
             colors: colors[e.itemId] ?? [0xffffff],
-            speed: e.itemId === 'flummitreter' ? 5 : 2.5,
+            speed: e.itemId === 'bauchklatscher' ? 5 : 2.5,
             up: 3,
             life: 0.6,
           });
@@ -1414,6 +1427,51 @@ export class Game {
         case 'lockOn':
           this.sound.lockOn();
           this.sendFeedback(e.playerId, 'lockOn');
+          break;
+        case 'rocketFire': {
+          // Mündungsfeuer vorn, Rückstrahl und Rauch hinten aus dem Rohr.
+          this.sound.rocket();
+          const sin = Math.sin(e.yaw);
+          const cos = Math.cos(e.yaw);
+          this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 18, colors: [0xffffff, 0xffe14a, 0xff9a3c], speed: 4, up: 1, life: 0.2, gravity: 0 });
+          this.particles.burst(e.pos.x - sin * 1.6, e.pos.y, e.pos.z - cos * 1.6, { count: 26, colors: [0xdedede, 0xbdbdbd, 0xffffff], speed: 2.4, up: 1, life: 1.1, gravity: -0.6 });
+          this.viewOf(e.playerId)?.rig?.shake(0.3);
+          break;
+        }
+        case 'explosion': {
+          this.sound.boom(1.1);
+          this.itemViews?.addExplosion(e.pos.x, e.pos.y, e.pos.z, e.radius);
+          this.particles.burst(e.pos.x, e.pos.y + 0.4, e.pos.z, { count: 70, colors: [0xff9a3c, 0xffd53b, 0xffffff, 0xff5a3c], speed: 8, up: 8, life: 0.8 });
+          this.particles.burst(e.pos.x, e.pos.y + 0.6, e.pos.z, { count: 30, colors: [0x6b6b6b, 0x8a8a8a, 0xa5a5a5], speed: 2.5, up: 3, life: 1.6, gravity: -0.8 });
+          this.shakeNear(e.pos, 14, 0.7);
+          break;
+        }
+        case 'slam':
+          if (e.action === 'start') {
+            this.sound.jump();
+            this.sound.rocket();
+            this.particles.burst(e.pos.x, e.pos.y + 0.1, e.pos.z, { count: 30, colors: [0xffffff, 0xf2ead8], speed: 4, up: 1.5, life: 0.5 });
+            // Wer im Zielkreis steht, wird gewarnt.
+            const me = this.sim.getPlayer(e.playerId);
+            const at = me?.slamAt;
+            if (at) {
+              for (const v of this.views) {
+                if (v.player.id === e.playerId || Math.hypot(v.player.pos.x - at.x, v.player.pos.z - at.z) > e.radius + 3) continue;
+                v.tile?.toast('🤸 Bauchklatscher im Anflug – weg da!', 1.6);
+                this.sendFeedback(v.seat.id, 'warn');
+              }
+            }
+          } else {
+            this.sound.boom(1.5);
+            this.itemViews?.addShockwave(e.pos.x, e.pos.y - 0.2, e.pos.z, e.radius, 0xffffff, 0.55);
+            this.itemViews?.addShockwave(e.pos.x, e.pos.y - 0.2, e.pos.z, e.radius * 0.7, 0xffb347, 0.4);
+            this.itemViews?.addDustDome(e.pos.x, e.pos.y - 0.3, e.pos.z, e.radius * 0.8);
+            this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 80, colors: [0xfff3dc, 0xe9dcc0, 0xffffff, 0xc9b28a], speed: 9, up: 4, life: 0.9, gravity: 4 });
+            this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 26, colors: [0xffe14a, 0xffffff], speed: 4, up: 7, life: 0.7 });
+            this.shakeNear(e.pos, 22, 1);
+            const who = this.roster.get(e.playerId);
+            if (who && e.victims.length > 0) this.hud.feed(`🤸 ${who.name} klatscht ${e.victims.map((id) => this.roster.get(id)?.name ?? '?').join(', ')} weg`);
+          }
           break;
         case 'rocketEnd':
           if (e.reason !== 'expired') this.sound.boom(0.6);
@@ -1526,8 +1584,20 @@ export class Game {
       case 'duesendriver':
         this.sound.rocket();
         break;
+      case 'knallrohr':
+      case 'bauchklatscher':
+        // klingen bei rocketFire bzw. slam
+        break;
       default:
         this.sound.itemUse(ITEMS_BY_ID.get(itemId)?.category ?? '');
+    }
+  }
+
+  /** Kamerastoss für alle Kacheln, deren Golfer nah genug dran ist – stärker, je näher. */
+  private shakeNear(pos: { x: number; z: number }, range: number, amount: number): void {
+    for (const v of this.views) {
+      const d = Math.hypot(v.player.pos.x - pos.x, v.player.pos.z - pos.z);
+      if (d < range) v.rig?.shake(amount * (1 - d / range) + 0.1);
     }
   }
 

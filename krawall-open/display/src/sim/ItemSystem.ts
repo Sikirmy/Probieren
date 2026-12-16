@@ -4,7 +4,7 @@
 // Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Dackel, Luftschläge, Wolken)
 // laufen in step().
 
-import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff, itemBoxPositions } from '@krawall/shared';
+import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff, clamp, itemBoxPositions } from '@krawall/shared';
 import type { ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
 import type { PlayerSim } from './PlayerSim';
 import { koLevel, type SimWorld } from './SimWorld';
@@ -22,9 +22,11 @@ export interface Crate {
 /** So hoch schweben die Boxen über dem Boden (Mitte), und so nah muss man durchlaufen. */
 export const CRATE_HOVER = 1.2;
 
-/** Suchdackel im Flug. */
+/** Suchdackel oder Knallrohr-Rakete im Flug. */
 export interface Rocket {
   id: number;
+  /** dackel = zielsuchend, folgt dem Gelände; rakete = geradeaus, explodiert beim Aufprall. */
+  kind: 'dackel' | 'rakete';
   ownerId: PlayerId;
   /** Erfasstes Ziel oder null (fliegt geradeaus). */
   targetId: PlayerId | null;
@@ -310,8 +312,15 @@ export class ItemSystem {
         const ray = this.scopeRay(player);
         return { ...base, shape: 'scope', range: params.range, reach: ray.dist, targets: ray.target ? [ray.target.id] : [] };
       }
-      case 'flummitreter':
-        return { ...base, shape: 'arc', range: params.distance, reach: params.distance, at: aim.at };
+      case 'bauchklatscher': {
+        const at = aim.at as Vec3;
+        const targets = this.sim.players.filter((o) => o !== player && this.canTarget(o, player.id) && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) <= params.radius);
+        return { ...base, shape: 'arc', range: params.distance, reach: params.distance, radius: params.radius, at, targets: targets.map((p) => p.id) };
+      }
+      case 'knallrohr': {
+        const shot = this.aimShot(player, params, aim.yaw);
+        return { ...base, shape: 'line', range: params.range, reach: shot.reach, radius: params.radius, targets: shot.target && !shot.blocked ? [shot.target.id] : [] };
+      }
       case 'donnerbuechse':
       case 'paparazzo': {
         const victims = this.inCone(player, params.range, params.coneDeg, true, aim.yaw);
@@ -341,7 +350,7 @@ export class ItemSystem {
     const bal = this.sim.bal.items;
     let yaw = player.aimYaw;
     let target: PlayerSim | null = null;
-    const reach = def.id === 'suchdackel' ? params.lockRange : (params.range ?? 0);
+    const reach = def.id === 'suchdackel' ? params.lockRange : def.id === 'bauchklatscher' ? params.distance : (params.range ?? 0);
     if (assist && def.combat && reach > 0 && def.use !== 'scope') {
       target = this.frontOpponent(player, reach, bal.tapAssistDeg, 'nearest');
       // Der Suchdackel findet sein Ziel selbst: vor einem niemand, dann der nächste ringsum.
@@ -361,9 +370,11 @@ export class ItemSystem {
         const d = min + (params.range - min) * f * f;
         at = this.clampTarget(player, player.pos.x + Math.sin(yaw) * d, player.pos.z + Math.cos(yaw) * d, params.range);
       }
-    } else if (def.id === 'flummitreter') {
+    } else if (def.id === 'bauchklatscher') {
       const min = params.minDistance ?? params.distance;
-      const d = assist ? params.distance : min + (params.distance - min) * player.itemDist;
+      let d = assist ? params.distance : min + (params.distance - min) * player.itemDist;
+      // Angetippt mit Gegner in Reichweite: genau auf ihn.
+      if (target) d = clamp(Math.hypot(target.pos.x - player.pos.x, target.pos.z - player.pos.z), min, params.distance);
       const x = player.pos.x + Math.sin(yaw) * d;
       const z = player.pos.z + Math.cos(yaw) * d;
       at = { x, y: this.sim.groundY(x, z), z };
@@ -419,11 +430,11 @@ export class ItemSystem {
    * Explosion: schleudert alle im Umkreis vom Zentrum weg (Deckung zählt nicht) und schubst Bälle weg.
    * Liefert die Getroffenen.
    */
-  blast(pos: Vec3, radius: number, ko: number, by: PlayerId | null, cause: string): PlayerId[] {
+  blast(pos: Vec3, radius: number, ko: number, by: PlayerId | null, cause: string, exclude?: ReadonlySet<PlayerId>): PlayerId[] {
     const sim = this.sim;
     const victims: PlayerId[] = [];
     for (const player of sim.players) {
-      if (!player.targetable) continue;
+      if (!player.targetable || exclude?.has(player.id)) continue;
       const dx = player.pos.x - pos.x;
       const dz = player.pos.z - pos.z;
       const d = Math.hypot(dx, dz);
@@ -603,6 +614,7 @@ export class ItemSystem {
     const cos = Math.cos(yaw);
     this.rockets.push({
       id: this.nextRocketId++,
+      kind: 'dackel',
       ownerId: owner.id,
       targetId: target ? target.id : null,
       pos: { x: owner.pos.x + sin, y: owner.pos.y + CHEST, z: owner.pos.z + cos },
@@ -613,6 +625,57 @@ export class ItemSystem {
     if (target) this.sim.emit({ type: 'lockOn', playerId: target.id, by: owner.id });
   }
 
+  /** Bauchklatscher schlägt auf: alle Gegner im Umkreis fliegen weit weg, Bälle hüpfen. */
+  slamImpact(player: PlayerSim): void {
+    const params = ITEMS_BY_ID.get('bauchklatscher')?.params;
+    player.cancelSlam();
+    if (!params) return;
+    const pos = { x: player.pos.x, y: player.pos.y + 0.3, z: player.pos.z };
+    const victims = this.blast(pos, params.radius, params.ko, player.id, 'bauchklatscher', new Set([player.id]));
+    // Der Klatscher selbst: kurz plattgedrückt, dann wieder auf den Füssen.
+    player.vel.x *= 0.2;
+    player.vel.z *= 0.2;
+    this.sim.emit({ type: 'slam', action: 'impact', playerId: player.id, pos, radius: params.radius, victims });
+  }
+
+  /** Knallrohr: Rakete von der Schulter, geradeaus in Richtung `yaw` und Neigung `pitch`. */
+  spawnBlastRocket(owner: PlayerSim, yaw: number, pitch: number): Vec3 {
+    const cp = Math.cos(pitch);
+    const dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
+    const pos = { x: owner.pos.x + dir.x * 0.8, y: owner.pos.y + 1.45 + dir.y * 0.8, z: owner.pos.z + dir.z * 0.8 };
+    this.rockets.push({ id: this.nextRocketId++, kind: 'rakete', ownerId: owner.id, targetId: null, pos, dir, age: 0, dodgedBy: [] });
+    return pos;
+  }
+
+  /** Explosion einer Knallrohr-Rakete: Volltreffer weiter, Umkreis normal, der Schütze selbst macht einen Raketensprung. */
+  private explodeRocket(rocket: Rocket, direct: PlayerSim | null): void {
+    const sim = this.sim;
+    const params = ITEMS_BY_ID.get('knallrohr')?.params;
+    if (!params) return;
+    const pos = rocket.pos;
+    const victims: PlayerId[] = [];
+    if (direct) {
+      const result = sim.hitPlayer(direct, { by: rocket.ownerId, cause: 'knallrohr', kind: 'projectile', ko: koLevel(params.directKo), dirX: rocket.dir.x, dirZ: rocket.dir.z });
+      if (result === 'knocked') victims.push(direct.id);
+    }
+    const exclude = new Set<PlayerId>([rocket.ownerId]);
+    if (direct) exclude.add(direct.id);
+    victims.push(...this.blast(pos, params.radius, params.ko, rocket.ownerId, 'knallrohr', exclude));
+    // Raketensprung: Der Schütze wird nur geschubst, nicht ausgeknockt.
+    const owner = sim.getPlayer(rocket.ownerId);
+    if (owner && owner.mode === 'normal' && !owner.riding) {
+      const dx = owner.pos.x - pos.x;
+      const dz = owner.pos.z - pos.z;
+      const d = Math.hypot(dx, dz, owner.pos.y + 0.5 - pos.y);
+      if (d < params.radius) {
+        const f = 1 - d / params.radius;
+        const flat = Math.hypot(dx, dz) || 1;
+        owner.launch((dx / flat) * params.selfBoost * 0.5 * f, params.selfBoost * (0.4 + 0.6 * f), (dz / flat) * params.selfBoost * 0.5 * f);
+      }
+    }
+    sim.emit({ type: 'explosion', pos: { ...pos }, radius: params.radius, playerId: rocket.ownerId, victims });
+  }
+
   private stepRockets(dt: number): void {
     const sim = this.sim;
     const params = ITEMS_BY_ID.get('suchdackel')?.params;
@@ -621,6 +684,10 @@ export class ItemSystem {
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const rocket = this.rockets[i];
       rocket.age += dt;
+      if (rocket.kind === 'rakete') {
+        if (this.stepBlastRocket(rocket, dt)) this.rockets.splice(i, 1);
+        continue;
+      }
       const target = rocket.targetId ? sim.getPlayer(rocket.targetId) : undefined;
       if (target && this.canTarget(target, rocket.ownerId)) {
         target.locked = true;
@@ -693,6 +760,60 @@ export class ItemSystem {
         this.rockets.splice(i, 1);
       }
     }
+  }
+
+  /** Eine Knallrohr-Rakete einen Schritt weiter. Liefert true, wenn sie explodiert (oder verpufft) ist. */
+  private stepBlastRocket(rocket: Rocket, dt: number): boolean {
+    const sim = this.sim;
+    const params = ITEMS_BY_ID.get('knallrohr')?.params;
+    if (!params) return true;
+    const step = params.speed * dt;
+    const blocked = sim.rayStatic(rocket.pos, rocket.dir, step + 0.1);
+    // Spieler auf dem Weg? (Strecke dieses Schritts gegen den Brustpunkt jedes Spielers)
+    let direct: PlayerSim | null = null;
+    let best = Infinity;
+    for (const player of sim.players) {
+      if (!player.targetable) continue;
+      if (player.id === rocket.ownerId && rocket.age < params.armTime + 0.4) continue;
+      if (rocket.dodgedBy.includes(player.id)) continue;
+      const cx = player.pos.x - rocket.pos.x;
+      const cy = player.pos.y + CHEST - rocket.pos.y;
+      const cz = player.pos.z - rocket.pos.z;
+      const along = Math.max(0, Math.min(step, cx * rocket.dir.x + cy * rocket.dir.y + cz * rocket.dir.z));
+      const d = Math.hypot(cx - rocket.dir.x * along, cy - rocket.dir.y * along, cz - rocket.dir.z * along);
+      if (d <= params.directRadius && along < best) {
+        if (player.iframesLeft > 0) {
+          rocket.dodgedBy.push(player.id);
+          continue;
+        }
+        best = along;
+        direct = player;
+      }
+    }
+    let travel = step;
+    if (direct) travel = best;
+    else if (blocked !== null) travel = Math.max(0, blocked - 0.05);
+    rocket.pos.x += rocket.dir.x * travel;
+    rocket.pos.y += rocket.dir.y * travel;
+    rocket.pos.z += rocket.dir.z * travel;
+    const ground = sim.terrain.heightAt(rocket.pos.x, rocket.pos.z);
+    const water = sim.hole.waterLevel;
+    if (water !== null && rocket.pos.y < water) {
+      // Ins Wasser: zischt aus, nur eine Fontäne.
+      sim.emit({ type: 'rocketEnd', pos: { ...rocket.pos }, reason: 'expired' });
+      return true;
+    }
+    const hitGround = rocket.pos.y <= ground + 0.05;
+    if (hitGround) rocket.pos.y = ground + 0.1;
+    if (direct || blocked !== null || hitGround) {
+      this.explodeRocket(rocket, direct);
+      return true;
+    }
+    if (rocket.age * params.speed > params.range || !sim.terrain.inBounds(rocket.pos.x, rocket.pos.z, 0)) {
+      this.explodeRocket(rocket, null);
+      return true;
+    }
+    return false;
   }
 
   // ───────────────────────── Himmelspost ─────────────────────────
@@ -812,14 +933,48 @@ const HANDLERS: Record<string, Handler | undefined> = {
     return true;
   },
 
-  /** Flummi-Treter: Riesensprung in Zielrichtung. */
-  flummitreter(system, player, params, aim) {
-    const g = system.sim.bal.player.gravity;
-    const up = Math.sqrt(2 * g * params.height);
-    const airtime = (2 * up) / g;
-    const at = aim.at ?? { x: player.pos.x + Math.sin(aim.yaw) * params.distance, y: 0, z: player.pos.z + Math.cos(aim.yaw) * params.distance };
-    const forward = Math.hypot(at.x - player.pos.x, at.z - player.pos.z) / airtime;
+  /**
+   * Bauchklatscher: flacher Flug in Zielrichtung, beim Aufprall Schockwelle (slamImpact). Antippen zielt auf den
+   * nächsten Gegner vor einem (Landung neben ihm), sonst die eingestellte Weite.
+   */
+  bauchklatscher(system, player, params, aim) {
+    if (player.riding || player.slamPending) return false;
+    const sim = system.sim;
+    const g = sim.bal.player.gravity;
+    const at = aim.at ?? { x: player.pos.x + Math.sin(aim.yaw) * params.distance, y: player.pos.y, z: player.pos.z + Math.cos(aim.yaw) * params.distance };
+    // Höhe über dem Ziel, damit auch bergauf ein Bogen bleibt.
+    const rise = Math.max(params.height, at.y - player.pos.y + 2.5);
+    const up = Math.sqrt(2 * g * rise);
+    const fall = Math.sqrt(Math.max(0, (2 * (rise + player.pos.y - at.y)) / g));
+    const airtime = up / g + fall;
+    const forward = Math.hypot(at.x - player.pos.x, at.z - player.pos.z) / Math.max(0.3, airtime);
+    if (player.charge !== null) player.cancelCharge();
     player.launch(Math.sin(aim.yaw) * forward, up, Math.cos(aim.yaw) * forward);
+    player.yaw = aim.yaw;
+    player.slamPending = true;
+    player.slamTime = 0;
+    player.slamAt = { x: at.x, y: at.y, z: at.z };
+    sim.emit({ type: 'slam', action: 'start', playerId: player.id, pos: { ...player.pos }, radius: params.radius, victims: [] });
+    return true;
+  },
+
+  /** Knallrohr: Rakete geradeaus; angetippt zum nächsten Gegner vor einem gedreht und auf seine Brust geneigt. */
+  knallrohr(system, player, params, aim) {
+    const sim = system.sim;
+    let pitch = player.aimingItem ? player.aimPitch : 0;
+    if (aim.target) {
+      const dx = aim.target.pos.x - player.pos.x;
+      const dz = aim.target.pos.z - player.pos.z;
+      pitch = Math.atan2(aim.target.pos.y + 1 - (player.pos.y + 1.45), Math.hypot(dx, dz));
+    }
+    const from = system.spawnBlastRocket(player, aim.yaw, pitch);
+    player.yaw = aim.yaw;
+    if (!player.riding && player.grounded) {
+      // Kleiner Rückstoss nach hinten.
+      player.vel.x -= Math.sin(aim.yaw) * 3;
+      player.vel.z -= Math.cos(aim.yaw) * 3;
+    }
+    sim.emit({ type: 'rocketFire', playerId: player.id, pos: from, yaw: aim.yaw });
     return true;
   },
 

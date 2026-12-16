@@ -143,6 +143,8 @@ export class ItemViews {
   /** Innen leuchtet der Würfel leicht (Rückseiten, additiv). */
   private readonly crateInner = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
   private readonly rockets = new Map<number, THREE.Group>();
+  /** Kurze Effekte: Feuerbälle, Schockwellen-Ringe, Staubdome. */
+  private readonly effects: { mesh: THREE.Mesh; life: number; left: number; grow: number; kind: 'fire' | 'ring' | 'dome' }[] = [];
   private readonly tracers: Tracer[] = [];
   private readonly dir = new THREE.Vector3();
   private readonly patches: GroundPatch[] = [];
@@ -153,7 +155,7 @@ export class ItemViews {
   private readonly carts: EntityMeshes<Cart>;
   private readonly strikes: EntityMeshes<ItemSystem['strikes'][number]>;
   private readonly clouds: EntityMeshes<ItemSystem['clouds'][number]>;
-  /** Punkte des Sprungbogens (Vorschau Flummi-Treter). */
+  /** Punkte des Flugbogens (Vorschau Bauchklatscher, Wurf-Items). */
   private readonly arcDots: THREE.InstancedMesh;
   private arcCount = 0;
   private readonly dotMatrix = new THREE.Matrix4();
@@ -264,6 +266,7 @@ export class ItemViews {
       if (preview) this.drawPreview(player, preview);
     }
     this.drawStrikes();
+    this.drawSlams();
     this.drawLasers();
     for (let i = this.patchCount; i < this.patches.length; i++) this.patches[i].mesh.visible = false;
     this.arcDots.count = this.arcCount;
@@ -354,6 +357,104 @@ export class ItemViews {
     }
   }
 
+  /** Bauchklatscher im Anflug: Einschlagkreis am Boden, für alle sichtbar – wer ihn sieht, kann wegrennen. */
+  private drawSlams(): void {
+    const sim = this.items.sim;
+    const radius = ITEMS_BY_ID.get('bauchklatscher')?.params.radius ?? 7;
+    const water = sim.hole.waterLevel;
+    const height = (x: number, z: number) => Math.max(sim.terrain.heightAt(x, z), water ?? -Infinity);
+    const blink = Math.floor(this.time * 12) % 2 === 0;
+    for (const player of sim.players) {
+      if (!player.slamPending || !player.slamAt) continue;
+      // Der Kreis folgt dem echten Flug: Mitte unter dem Spieler, sobald er sinkt.
+      const t = Math.min(1, player.slamTime / 0.9);
+      const x = player.slamAt.x + (player.pos.x - player.slamAt.x) * (player.vel.y < 0 ? 0.6 : 0);
+      const z = player.slamAt.z + (player.pos.z - player.slamAt.z) * (player.vel.y < 0 ? 0.6 : 0);
+      const ring = (r0: number, r1: number) => (u: number, v: number): [number, number] => {
+        const a = u * Math.PI * 2;
+        const rr = r0 + (r1 - r0) * v;
+        return [x + Math.sin(a) * rr, z + Math.cos(a) * rr];
+      };
+      this.patch().set(ring(0, radius), height, 0xff7a1a, 0.12 + 0.18 * t);
+      this.patch().set(ring(radius * (1 - t), radius), height, 0xff7a1a, 0.3);
+      this.patch().set(ring(radius - 0.45, radius), height, blink ? 0xffffff : TARGET_COLOR, 0.9);
+    }
+  }
+
+  /** Explosion: Feuerball, der aufbläht und verblasst, dazu ein Schockwellen-Ring am Boden. */
+  addExplosion(x: number, y: number, z: number, radius: number): void {
+    const fire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1, 2),
+      new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.95, depthWrite: false, fog: false }),
+    );
+    fire.position.set(x, y + 0.4, z);
+    fire.scale.setScalar(0.4);
+    this.root.add(fire);
+    this.effects.push({ mesh: fire, life: 0.45, left: 0.45, grow: radius * 0.75, kind: 'fire' });
+    const core = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 1, depthWrite: false, fog: false }),
+    );
+    core.position.copy(fire.position);
+    core.scale.setScalar(0.3);
+    this.root.add(core);
+    this.effects.push({ mesh: core, life: 0.18, left: 0.18, grow: radius * 0.45, kind: 'fire' });
+    this.addShockwave(x, y, z, radius, 0xffd27a);
+  }
+
+  /** Flacher Ring, der sich am Boden bis `radius` ausbreitet (Aufprall, Explosion). */
+  addShockwave(x: number, y: number, z: number, radius: number, color: number, life = 0.5): void {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.08, 6, 48).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, fog: false }),
+    );
+    ring.position.set(x, y + 0.25, z);
+    ring.scale.setScalar(0.3);
+    this.root.add(ring);
+    this.effects.push({ mesh: ring, life, left: life, grow: radius, kind: 'ring' });
+  }
+
+  /** Halbkugel aus Staub, die beim Aufprall aufbläht (Bauchklatscher). */
+  addDustDome(x: number, y: number, z: number, radius: number): void {
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xfff3dc, transparent: true, opacity: 0.55, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+    );
+    dome.position.set(x, y, z);
+    dome.scale.set(0.5, 0.25, 0.5);
+    this.root.add(dome);
+    this.effects.push({ mesh: dome, life: 0.55, left: 0.55, grow: radius, kind: 'dome' });
+  }
+
+  private updateEffects(dt: number): void {
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const fx = this.effects[i];
+      fx.left -= dt;
+      const t = 1 - Math.max(0, fx.left) / fx.life;
+      // Schnell aufblähen, langsam auslaufen.
+      const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+      const mat = fx.mesh.material as THREE.MeshBasicMaterial;
+      if (fx.kind === 'ring') {
+        fx.mesh.scale.set(0.3 + fx.grow * ease, 1 + (1 - t) * 2, 0.3 + fx.grow * ease);
+        mat.opacity = 0.9 * (1 - t);
+      } else if (fx.kind === 'dome') {
+        const r = 0.5 + fx.grow * ease;
+        fx.mesh.scale.set(r, r * 0.35, r);
+        mat.opacity = 0.55 * (1 - t);
+      } else {
+        fx.mesh.scale.setScalar(0.3 + fx.grow * ease);
+        mat.opacity = (1 - t * t) * 0.95;
+        // Feuerball kühlt ab: gelb → orange → rauchgrau.
+        mat.color.setHSL(0.1 - t * 0.08, 1 - t * 0.7, 0.62 - t * 0.25);
+      }
+      if (fx.left <= 0) {
+        this.root.remove(fx.mesh);
+        disposeObject(fx.mesh);
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+
   /** Strahl vom Himmel bis (x, y, z): Einschlag des Luftschlags oder Blitz der Wolke. */
   addBeam(x: number, y: number, z: number, fromY: number, color: number, width: number): void {
     const length = Math.max(1, fromY - y);
@@ -406,6 +507,12 @@ export class ItemViews {
         if (preview.reach < preview.range - 0.5) {
           this.patch().set(band(preview.reach, preview.range, 0.2), height, 0xffffff, 0.18);
         }
+        if (preview.radius > 0) {
+          // Knallrohr: Explosionskreis am Ende der Flugbahn.
+          const ex = px + sin * preview.reach;
+          const ez = pz + cos * preview.reach;
+          this.patch().set(ring(ex, ez, preview.radius - 0.35, preview.radius), height, color, 0.6 + 0.3 * pulse);
+        }
         break;
       case 'cone': {
         const half = ((preview.coneDeg * Math.PI) / 180) / 2;
@@ -437,8 +544,14 @@ export class ItemViews {
         const { x: lx, y: ly, z: lz } = preview.at;
         const params = def?.params;
         this.drawArc(px, player.pos.y + 0.5, pz, lx, ly + 0.3, lz, params?.height ?? 6, 0xffffff);
-        this.patch().set(ring(lx, lz, 0, 1.6), height, color, 0.3 + 0.25 * pulse);
-        this.patch().set(ring(lx, lz, 1.6, 2.0), height, 0xffffff, 0.7);
+        if (preview.radius > 0) {
+          // Bauchklatscher: Wirkungskreis des Aufpralls.
+          this.patch().set(ring(lx, lz, 0, preview.radius), height, color, 0.14 + 0.14 * pulse);
+          this.patch().set(ring(lx, lz, preview.radius - 0.4, preview.radius), height, 0xffffff, 0.8);
+        } else {
+          this.patch().set(ring(lx, lz, 0, 1.6), height, color, 0.3 + 0.25 * pulse);
+          this.patch().set(ring(lx, lz, 1.6, 2.0), height, 0xffffff, 0.7);
+        }
         break;
       }
       case 'scope':
@@ -481,6 +594,7 @@ export class ItemViews {
   update(dt: number, particles: Particles, alpha = 1): void {
     this.time += dt;
     this.alpha = alpha;
+    this.updateEffects(dt);
     const sim = this.items.sim;
     this.carts.sync(sim.carts.carts);
     this.strikes.sync(this.items.strikes);
@@ -546,13 +660,25 @@ export class ItemViews {
       seen.add(rocket.id);
       let group = this.rockets.get(rocket.id);
       if (!group) {
-        group = this.buildRocket();
+        group = rocket.kind === 'rakete' ? buildBlastRocket() : this.buildRocket();
         this.rockets.set(rocket.id, group);
         this.root.add(group);
       }
       group.position.set(rocket.pos.x, rocket.pos.y, rocket.pos.z);
       this.dir.set(rocket.dir.x, rocket.dir.y, rocket.dir.z);
       group.quaternion.setFromUnitVectors(UP, this.dir);
+      if (rocket.kind === 'rakete') {
+        // Rakete: drehen, Flamme flackert, dicke Rauchspur mit Funken.
+        group.rotateY(rocket.age * 14);
+        const flame = group.userData.flame as THREE.Object3D;
+        flame.scale.set(1, 0.8 + Math.random() * 0.7, 1);
+        const bx = rocket.pos.x - rocket.dir.x * 0.75;
+        const by = rocket.pos.y - rocket.dir.y * 0.75;
+        const bz = rocket.pos.z - rocket.dir.z * 0.75;
+        particles.burst(bx, by, bz, { count: 3, colors: [0xf2f2f2, 0xd8d8d8, 0xbdbdbd], speed: 0.5, up: 0.5, life: 0.9, gravity: -0.8 });
+        particles.burst(bx, by, bz, { count: 1, colors: [0xffd53b, 0xff7a1a], speed: 1.5, up: 0.2, life: 0.25 });
+        continue;
+      }
       particles.burst(rocket.pos.x - rocket.dir.x * 0.6, rocket.pos.y - rocket.dir.y * 0.6, rocket.pos.z - rocket.dir.z * 0.6, {
         count: 2,
         colors: [0xffffff, 0xffd9a0, 0xff9a3c],
@@ -610,6 +736,7 @@ export class ItemViews {
     disposeObject(this.root);
     this.root.clear();
     this.rockets.clear();
+    this.effects.length = 0;
     this.tracers.length = 0;
     this.beams.length = 0;
     for (const set of [this.carts, this.strikes, this.clouds]) set.clear();
@@ -617,6 +744,34 @@ export class ItemViews {
 }
 
 // ───────────────────────── Modelle ─────────────────────────
+
+/** Knallrohr-Rakete: rot-weiss gestreifter Körper, runde Spitze, vier Flossen, Flamme hinten. Nase = +Y. */
+function buildBlastRocket(): THREE.Group {
+  const group = new THREE.Group();
+  const red = toy(0xff4a3d, { rim: 0.35 });
+  const white = toy(0xfff7ea, { rim: 0.35 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.7, 12), red);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.16, 12), white);
+  band.position.y = 0.1;
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.6, 1), white);
+  nose.position.y = 0.35;
+  group.add(body, band, nose);
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.18), white);
+    const a = (i / 4) * Math.PI * 2;
+    fin.position.set(Math.sin(a) * 0.2, -0.28, Math.cos(a) * 0.2);
+    fin.rotation.y = a;
+    group.add(fin);
+  }
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.14, 0.6, 10).rotateX(Math.PI).translate(0, -0.3, 0),
+    new THREE.MeshBasicMaterial({ color: 0xffc23d, transparent: true, opacity: 0.9, depthWrite: false }),
+  );
+  flame.position.y = -0.36;
+  group.add(flame);
+  group.userData.flame = flame;
+  return group;
+}
 
 /** Golfcart: Wanne, Dach auf vier Stangen, Sitzbänke, Räder, Lenkrad. Vorn = +Z. */
 function buildCart(): THREE.Group {

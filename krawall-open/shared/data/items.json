@@ -21,21 +21,22 @@
     }
   },
   {
-    "id": "flummitreter",
-    "name": "Flummi-Treter",
-    "short": "Riesensprung 25 m",
-    "icon": "🥾",
-    "tier": "common",
-    "category": "bewegung",
+    "id": "bauchklatscher",
+    "name": "Bauchklatscher",
+    "short": "Flug + Aufprall",
+    "icon": "🤸",
+    "tier": "rare",
+    "category": "angriff",
     "use": "aim",
-    "description": "Riesensprung in Blickrichtung: 10 bis 25 m weit und 8 m hoch – über Wasser und Hindernisse hinweg. Beim Zielen zeigt ein Bogen, wo du landest.",
-    "combat": false,
+    "description": "Du hebst ab und fliegst flach wie ein Brett 8 bis 22 m weit. Beim Aufprall fliegt jeder im Umkreis von 7 m rund 30 m weit weg. Beim Zielen zeigen Bogen und Kreis, wo du einschlägst.",
+    "combat": true,
     "targeted": false,
     "params": {
-      "charges": 1,
-      "distance": 25,
-      "minDistance": 10,
-      "height": 8
+      "distance": 22,
+      "minDistance": 8,
+      "height": 6,
+      "radius": 7,
+      "ko": 3
     }
   },
   {
@@ -54,6 +55,30 @@
       "range": 40,
       "assistDeg": 8,
       "ko": 2
+    }
+  },
+  {
+    "id": "knallrohr",
+    "name": "Knallrohr",
+    "short": "Raketenwerfer",
+    "icon": "🧨",
+    "tier": "rare",
+    "category": "angriff",
+    "use": "aim",
+    "description": "Raketenwerfer mit 2 Schuss: Die Rakete fliegt geradeaus (bis 70 m) und explodiert beim Aufprall. Wer im Umkreis von 4,5 m steht, fliegt rund 15 m weit, bei einem Volltreffer 30 m. Unter die eigenen Füsse geschossen = Raketensprung.",
+    "combat": true,
+    "targeted": false,
+    "params": {
+      "shots": 2,
+      "speed": 34,
+      "range": 70,
+      "radius": 4.5,
+      "ko": 2,
+      "directKo": 3,
+      "directRadius": 1.1,
+      "armTime": 0.12,
+      "selfBoost": 16,
+      "assistDeg": 8
     }
   },
   {
@@ -220,7 +245,7 @@
     "name": "Adlerauge",
     "short": "Sniper · 150 m",
     "icon": "🔭",
-    "tier": "epic",
+    "tier": "rare",
     "category": "angriff",
     "use": "scope",
     "description": "Präzisionsgewehr: Halten öffnet das Zielfernrohr, nach 0,8 s ist der Schuss geladen, Loslassen feuert – genau aufs Fadenkreuz. Zu früh loslassen bricht ab, ohne Munition. Wände blocken, und das Ziel sieht deinen Laser.",

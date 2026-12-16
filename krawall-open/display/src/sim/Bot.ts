@@ -243,14 +243,24 @@ export class BotBrain {
           }
           break;
         }
-        case 'flummitreter': {
-          // Nur springen, wenn die Landung trocken ist und den Weg deutlich abkürzt.
-          if (!walking || toBall < 30 || !player.grounded) break;
-          const yaw = bearing(player.ball);
-          const lx = player.pos.x + Math.sin(yaw) * params.distance;
-          const lz = player.pos.z + Math.cos(yaw) * params.distance;
-          if (this.nav.isWalkable(lx, lz) && this.nav.hazardAt(lx, lz) >= 5) {
-            this.itemAim = { slot, yaw, tolerance: 0.05 };
+        case 'bauchklatscher': {
+          // Hineinspringen, wenn zwei Gegner nah beieinander stehen – oder einer in Reichweite ist.
+          if (!player.grounded) break;
+          const target = sim.items.nearestOpponent(player, params.distance);
+          if (!target) break;
+          const d = Math.hypot(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
+          if (d < params.minDistance * 0.8) break;
+          if (this.nav.isWalkable(target.pos.x, target.pos.z) && this.nav.hazardAt(target.pos.x, target.pos.z) >= 3) {
+            intent.itemSlot = slot;
+            intent.useItem = true; // Antippen zielt auf den nächsten Gegner
+            return;
+          }
+          break;
+        }
+        case 'knallrohr': {
+          const target = sim.items.nearestOpponent(player, params.range * 0.5);
+          if (walking && target) {
+            this.itemAim = { slot, yaw: bearing(target), tolerance: params.assistDeg * DEG2RAD * 0.5 };
             return;
           }
           break;
