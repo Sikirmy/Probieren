@@ -147,8 +147,13 @@ export interface Balancing {
     respawnTime: number;
     pickupRadius: number;
     tierWeights: Record<ItemTier, number>;
-    /** Zuschlag auf die Gewichte für den Letzten (linear nach Distanz zum Loch). */
-    rubberBand: { rareBonus: number; epicBonus: number };
+    /**
+     * Rubber-Banding (linear nach Distanz zum Loch): Wer hinten liegt, bekommt Zuschläge auf seltene und epische
+     * Items; wer vorn liegt, mehr gewöhnliche und epische nur mit `leaderEpicMul`.
+     */
+    rubberBand: { rareBonus: number; epicBonus: number; leaderEpicMul: number; leaderCommonBonus: number };
+    /** Dauer des Item-Roulettes nach dem Einsammeln (s). */
+    rouletteTime: number;
     /** Kürzer gehalten als das (s) = Antippen: sofort einsetzen, mit Zielhilfe auf den nächsten Gegner vor einem. */
     tapHoldTime: number;
     /** Zielhilfe beim Antippen: Gegner höchstens so weit (Grad) neben der Blickrichtung. */

@@ -317,7 +317,7 @@ export class Game {
     this.stage.scene.add(this.course.root);
     this.stage.setTheme(this.course.theme);
     this.stage.sky.setCenter((this.sim.terrain.minX + this.sim.terrain.maxX) / 2, (this.sim.terrain.minZ + this.sim.terrain.maxZ) / 2);
-    // Regeln des Modus: Nahkampf, Items, Respawn der Koffer, Teams und Eigenbeschuss.
+    // Regeln des Modus: Nahkampf, Items, Respawn der Boxen, Teams und Eigenbeschuss.
     const rules = this.rules;
     this.sim.meleeEnabled = rules.melee;
     this.sim.items.enabled = this.sim.items.enabled.filter((id) => rules.items.includes(id));
@@ -1087,6 +1087,7 @@ export class Game {
           return def && item ? { icon: def.icon, short: def.short, color: ITEM_CATEGORIES[def.category].hex, charges: item.charges } : null;
         }),
         slot: p.selected,
+        roulette: p.roulette ? { slot: p.roulette.slot, icon: this.rouletteIcon(p) } : null,
         aim: p.aimingItem && !finished && p.itemAimTime >= this.sim.bal.items.tapHoldTime ? this.aimText(p) : '',
         locked: p.locked,
         lasered: p.lasered,
@@ -1343,10 +1344,18 @@ export class Game {
         case 'melee':
           this.sound.swing();
           break;
+        case 'crateBreak':
+          // Box platzt: Scherben in Würfelfarben, Glitzer, dann das Roulette.
+          this.sound.boxPop();
+          this.sound.roulette(this.sim.bal.items.rouletteTime);
+          this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 30, colors: [0xffc533, 0xff7ab8, 0xffe14a, 0xffffff], speed: 5, up: 4, life: 0.7 });
+          this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 14, colors: [0xffffff, 0xfff6d8], speed: 2, up: 2, life: 1, gravity: 0 });
+          this.sendFeedback(e.playerId, 'checkpoint');
+          break;
         case 'pickup': {
           this.sound.pickup();
           const item = ITEMS_BY_ID.get(e.itemId);
-          this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 24, colors: [0xffc533, 0x7a3df0, 0xffffff], speed: 3, up: 5, life: 0.7 });
+          this.particles.burst(e.pos.x, e.pos.y + 2, e.pos.z, { count: 16, colors: [0xffc533, 0xffe14a, 0xffffff], speed: 2, up: 3, life: 0.6 });
           if (!item) break;
           tile?.toast(`${item.icon} ${item.name}: ${item.short}`, 2.2);
           tile?.flashSlot(view?.player.items.findIndex((slot) => slot?.id === e.itemId) ?? -1);
@@ -1971,6 +1980,7 @@ export class Game {
       laser: p.lasered,
       scope: round(this.scopeCharge(p), 2),
       aimAt: this.aimPoint(p),
+      roulette: p.roulette ? p.roulette.slot : -1,
       blind: round(Math.max(0, p.blindLeft), 1),
       effects: this.effectsOf(p),
       left: this.phaseLeft(),
@@ -1999,6 +2009,18 @@ export class Game {
     add('invulnerable', p.invulnerableLeft);
     if (p.superShot) out.push({ kind: 'rocketClub', left: 0 });
     return out;
+  }
+
+  /** Icon, das im Roulette gerade vorbeizieht: erst schnell, gegen Ende langsamer; ganz am Ende das echte Item. */
+  private rouletteIcon(p: PlayerSim): string {
+    const spin = p.roulette;
+    if (!spin) return '';
+    const pool = this.sim.items.enabled;
+    if (spin.left < 0.18 || pool.length === 0) return ITEMS_BY_ID.get(spin.itemId)?.icon ?? '❓';
+    const total = this.sim.bal.items.rouletteTime;
+    const t = total - spin.left;
+    const step = Math.floor(t * (14 - t * 7));
+    return ITEMS_BY_ID.get(pool[(step * 7 + p.slot) % pool.length])?.icon ?? '❓';
   }
 
   private viewOf(id: PlayerId): PlayerView | undefined {

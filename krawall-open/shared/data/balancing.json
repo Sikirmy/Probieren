@@ -204,7 +204,7 @@
   },
   "items": {
     "slots": 3,
-    "respawnTime": 20,
+    "respawnTime": 4,
     "pickupRadius": 1.4,
     "tierWeights": {
       "common": 60,
@@ -213,12 +213,15 @@
     },
     "rubberBand": {
       "rareBonus": 25,
-      "epicBonus": 20
+      "epicBonus": 20,
+      "leaderEpicMul": 0.25,
+      "leaderCommonBonus": 30
     },
     "tapHoldTime": 0.15,
     "tapAssistDeg": 70,
     "aimDistDefault": 0.45,
-    "aimDistRate": 1.4
+    "aimDistRate": 1.4,
+    "rouletteTime": 1.1
   },
   "wind": {
     "accelPerStrength": 1.2

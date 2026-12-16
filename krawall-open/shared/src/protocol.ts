@@ -407,6 +407,8 @@ export interface MsgYou {
   scope: number;
   /** Beim Zielen: Mitte des Zielkreises bzw. Landepunkt (für die Minikarte), sonst null. */
   aimAt: Vec2 | null;
+  /** Item-Roulette: Slot, der sich gerade dreht, -1 = keins. */
+  roulette: number;
   /** Rest-Blendung in s (Handy wird weiss). */
   blind: number;
   /** Laufende Effekte mit Restzeit in s (für die Effekt-Chips am Handy). */

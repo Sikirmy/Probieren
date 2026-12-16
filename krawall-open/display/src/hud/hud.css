@@ -1558,3 +1558,18 @@ body {
   text-align: right;
   font-size: 15px;
 }
+
+/* Item-Roulette in der Kachel: Icons ziehen durch, der Slot leuchtet. */
+.tile .slot.spinning {
+  border-color: #ffe14a;
+  box-shadow: 0 0 14px 3px rgba(255, 225, 74, 0.8);
+  animation: slot-spin 0.16s linear infinite;
+}
+.tile .slot.spinning .slot-icon {
+  filter: blur(0.6px);
+}
+@keyframes slot-spin {
+  50% {
+    transform: translateY(-2px) scale(1.06);
+  }
+}

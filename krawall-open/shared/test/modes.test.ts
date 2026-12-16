@@ -42,17 +42,17 @@ describe('Modi', () => {
 
   it('Eigene Regeln: Item-Liste, Nahkampf, Respawn und Zeitfaktor', () => {
     const off = ITEMS[0].id;
-    const rules = rulesFor(settings({ mode: 'custom', items: { [off]: false }, melee: false, itemRespawn: 40, timeScale: 2 }), bal);
+    const rules = rulesFor(settings({ mode: 'custom', items: { [off]: false }, melee: false, itemRespawn: 15, timeScale: 2 }), bal);
     expect(rules.items).not.toContain(off);
     expect(rules.items).toHaveLength(ITEMS.length - 1);
     expect(rules.melee).toBe(false);
-    expect(rules.itemRespawn).toBe(40);
+    expect(rules.itemRespawn).toBe(15);
     expect(rules.timeLimit(4)).toBe(bal.match.timeLimitByPar['4'] * 2);
     expect(rules.finishCountdown).toBe(bal.match.finishCountdown * 2);
   });
 
   it('ignoriert Custom-Werte in anderen Modi', () => {
-    const rules = rulesFor(settings({ mode: 'ffa', melee: false, itemRespawn: 40, timeScale: 2, items: { [ITEMS[0].id]: false } }), bal);
+    const rules = rulesFor(settings({ mode: 'ffa', melee: false, itemRespawn: 15, timeScale: 2, items: { [ITEMS[0].id]: false } }), bal);
     expect(rules.melee).toBe(true);
     expect(rules.itemRespawn).toBe(bal.items.respawnTime);
     expect(rules.timeLimit(4)).toBe(bal.match.timeLimitByPar['4']);

@@ -396,7 +396,7 @@ export class LobbyView {
       option(melee, 'aus', { melee: false }, !settings.melee);
       const time = row('Zeitlimit');
       for (const t of TIME_SCALES) option(time, `×${String(t).replace('.', ',')}`, { timeScale: t }, settings.timeScale === t);
-      const respawn = row('Koffer');
+      const respawn = row('Boxen');
       for (const r of ITEM_RESPAWNS) option(respawn, `${r} s`, { itemRespawn: r }, settings.itemRespawn === r);
       el('h2', '', page, 'Items (antippen = an/aus)');
       const grid = el('div', 'item-grid', page);

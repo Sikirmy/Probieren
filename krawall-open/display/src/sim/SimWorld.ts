@@ -46,7 +46,7 @@ export class SimWorld {
   time = 0;
   /** Erwartete Spielerzahl (für die Verteilung der Startplätze). */
   slotCount = 1;
-  /** Koffer, Inventar und Item-Wirkungen. */
+  /** Item-Boxen, Inventar und Item-Wirkungen. */
   readonly items: ItemSystem;
   /** Golfcarts (Item Caddy-Karre). */
   readonly carts: CartSystem;

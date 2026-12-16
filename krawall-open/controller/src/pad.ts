@@ -2,7 +2,7 @@
 // rechts die Aktions-Buttons bzw. im Schlag-Modus Winkel, Power-Leiste und Schlag-Button.
 // Der Joystick-Zustand geht mit 30 Hz raus, Buttons sofort als Ereignis.
 
-import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS, TEAMS } from '@krawall/shared';
+import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS, TEAMS } from '@krawall/shared';
 import type {
   ButtonId,
   EffectKind,
@@ -105,6 +105,8 @@ export class Pad {
   private readonly powerLabel: HTMLElement;
   private readonly angleNodes: HTMLElement[] = [];
   private readonly slotButtons: HTMLButtonElement[] = [];
+  private rouletteSlot = -1;
+  private rouletteStart = 0;
   private readonly lockAlert: HTMLElement;
   /** Kontext-Knöpfe (Laufen und Cart): Einsteigen, Aussteigen. */
   private readonly interactButtons: HTMLButtonElement[] = [];
@@ -450,6 +452,7 @@ export class Pad {
   private paintSlots(): void {
     const items = this.you?.items ?? [];
     const charges = this.you?.charges ?? [];
+    this.rouletteSlot = -1;
     this.slotButtons.forEach((button, i) => {
       const item = items[i] ? ITEMS_BY_ID.get(items[i] as string) : undefined;
       button.textContent = '';
@@ -462,8 +465,39 @@ export class Pad {
         el('span', 'slot-label', button, 'leer');
       }
       button.classList.toggle('filled', item !== undefined);
+      button.classList.remove('spinning');
     });
     this.paintHolding();
+  }
+
+  /** Item-Roulette nach einer geplatzten Box: die Karte rattert durch die Icons, bis das Display das Item vergibt. */
+  private paintRoulette(): void {
+    const slot = this.you?.roulette ?? -1;
+    if (slot < 0) {
+      if (this.rouletteSlot >= 0) {
+        this.rouletteSlot = -1;
+        this.paintSlots();
+      }
+      return;
+    }
+    const button = this.slotButtons[slot];
+    if (!button) return;
+    if (this.rouletteSlot !== slot) {
+      if (this.rouletteSlot >= 0) this.paintSlots();
+      this.rouletteSlot = slot;
+      this.rouletteStart = performance.now();
+      button.textContent = '';
+      button.classList.add('filled');
+      button.style.setProperty('--cat', '#ffd23f');
+      el('span', 'slot-icon', button, '❓');
+      el('span', 'slot-label', button, '…');
+    }
+    button.classList.add('spinning');
+    const t = (performance.now() - this.rouletteStart) / 1000;
+    const icons = ITEMS.map((item) => item.icon);
+    const icon = icons[Math.floor(t * (14 - Math.min(t, 1) * 7)) % icons.length] ?? '❓';
+    const node = button.querySelector('.slot-icon');
+    if (node && node.textContent !== icon) node.textContent = icon;
   }
 
   /** Zustand der gehaltenen Karte und das Detail-Panel darüber. */
@@ -923,6 +957,7 @@ export class Pad {
       this.linkNode.title = link ? 'Direkt verbunden (WebRTC)' : '';
     }
     this.minimap.draw(this.you, this.angleIndex);
+    this.paintRoulette();
     if (this.mode !== 'shot') return;
 
     // Power-Leiste: beim Halten lokal mitlaufen lassen (flüssiger als die 10-Hz-Meldungen des Displays).

@@ -112,6 +112,8 @@ export class PlayerSim {
   aimPitch = 0;
   /** Entfernung von Zielkreis und Sprungbogen, 0 = so nah wie möglich, 1 = volle Reichweite. */
   itemDist = 0.45;
+  /** Item-Roulette nach dem Einsammeln einer Box: Restzeit, das Ergebnis und der freigehaltene Slot. */
+  roulette: { left: number; itemId: string; slot: number } | null = null;
   /** Ein fremder Sniper-Laser liegt gerade auf diesem Spieler (setzt das Item-System jeden Schritt). */
   lasered = false;
   /** Faktor für Zieldrehung und Neigung (Zielfernrohr: fein, nahe an Gegnern noch feiner). */

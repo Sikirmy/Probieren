@@ -417,6 +417,20 @@ button {
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
 }
 
+/* Item-Roulette nach einer geplatzten Box. */
+.slot.spinning {
+  animation: slot-spin 0.18s ease-in-out infinite alternate;
+}
+
+.slot.spinning .slot-icon {
+  filter: drop-shadow(0 0 6px #ffd23f);
+}
+
+@keyframes slot-spin {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-3px) scale(1.06); }
+}
+
 /* Gehalten: Karte hebt sich; über 🗑 wird sie rot, über ✕ grau. */
 .slot.holding {
   transform: translateY(-8px) scale(1.1);

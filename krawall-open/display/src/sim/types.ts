@@ -101,6 +101,9 @@ export type SimEvent =
   | { type: 'koWall'; playerId: PlayerId; pos: Vec3; speed: number }
   | { type: 'koLand'; playerId: PlayerId; pos: Vec3; speed: number; bounce: boolean }
   | { type: 'melee'; playerId: PlayerId; hits: number }
+  /** Item-Box geplatzt: Das Roulette beginnt. */
+  | { type: 'crateBreak'; playerId: PlayerId; index: number; pos: Vec3 }
+  /** Roulette zu Ende: Das Item liegt im Slot. */
   | { type: 'pickup'; playerId: PlayerId; itemId: string; pos: Vec3 }
   | { type: 'itemUse'; playerId: PlayerId; itemId: string; pos: Vec3 }
   /** Schuss (Korkenknaller, Adlerauge): Linie von `from` bis `to`. */

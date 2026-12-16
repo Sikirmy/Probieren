@@ -1,4 +1,4 @@
-// Sichtbare Teile des Item-Systems: Koffer an den Spawnpunkten, fliegende Suchdackel, Schusslinien,
+// Sichtbare Teile des Item-Systems: schwebende Item-Boxen, fliegende Suchdackel, Schusslinien,
 // Golfcarts, Luftschläge, Gewitterwolken und die Ziel-Vorschau,
 // solange jemand die Item-Karte hält. Platzhalter-Grafik aus Primitives.
 
@@ -135,6 +135,10 @@ export class ItemViews {
   readonly root = new THREE.Group();
   private readonly crates: THREE.Group[] = [];
   private readonly crateScale: number[] = [];
+  private readonly crateSpeed: number[] = [];
+  /** Hülle der Würfel: eine Farbe für alle, die langsam durch warme Töne wandert. */
+  private readonly crateShell = new THREE.MeshPhongMaterial({ color: 0xffc533, transparent: true, opacity: 0.62, shininess: 90, specular: 0xffffff, depthWrite: false });
+  private readonly crateEdges = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
   private readonly rockets = new Map<number, THREE.Group>();
   private readonly tracers: Tracer[] = [];
   private readonly dir = new THREE.Vector3();
@@ -190,21 +194,29 @@ export class ItemViews {
     this.arcDots.count = 0;
     this.arcDots.frustumCulled = false;
     this.root.add(this.arcDots);
-    const body = new THREE.MeshLambertMaterial({ color: 0xffc533 });
-    const band = new THREE.MeshLambertMaterial({ color: 0x7a3df0 });
-    const handle = new THREE.MeshLambertMaterial({ color: 0x40454f });
+    // Krawall-Würfel: glänzende, halb durchsichtige Hülle mit weissen Kanten, darin ein goldenes Juwel.
+    const shellGeo = new THREE.BoxGeometry(1.05, 1.05, 1.05);
+    const edgeGeo = new THREE.EdgesGeometry(shellGeo);
+    const gemGeo = new THREE.OctahedronGeometry(0.34, 0);
+    const gemMat = new THREE.MeshLambertMaterial({ color: 0xffe14a, emissive: 0xb86a00, emissiveIntensity: 0.6, flatShading: true });
     for (const crate of items.crates) {
       const group = new THREE.Group();
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.45), body);
-      box.castShadow = true;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.47), band);
-      const grip = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 5, 10, Math.PI), handle);
-      grip.position.y = 0.36;
-      group.add(box, stripe, grip);
+      const spin = new THREE.Group();
+      const shell = new THREE.Mesh(shellGeo, this.crateShell);
+      shell.renderOrder = 2;
+      const edges = new THREE.LineSegments(edgeGeo, this.crateEdges);
+      const gem = new THREE.Mesh(gemGeo, gemMat);
+      gem.castShadow = true;
+      spin.add(gem, shell, edges);
+      spin.rotation.set(Math.PI / 5, 0, Math.PI / 4);
+      group.add(spin);
+      group.userData.spin = spin;
+      group.userData.gem = gem;
       group.position.set(crate.pos.x, crate.pos.y, crate.pos.z);
       this.root.add(group);
       this.crates.push(group);
       this.crateScale.push(1);
+      this.crateSpeed.push(0);
     }
   }
 
@@ -488,17 +500,29 @@ export class ItemViews {
       }
     }
 
-    // Koffer: drehen sich, wippen und wachsen nach dem Wiedererscheinen wieder heran.
+    // Würfel: drehen sich, schweben auf und ab und ploppen nach dem Wiedererscheinen federnd auf.
     const active = this.items.enabled.length > 0;
+    this.crateShell.color.setHSL((0.08 + 0.07 * Math.sin(this.time * 0.8)) % 1, 0.95, 0.58);
     this.items.crates.forEach((crate, i) => {
       const group = this.crates[i];
       const target = active && crate.respawnLeft === 0 ? 1 : 0;
-      this.crateScale[i] += (target - this.crateScale[i]) * Math.min(1, dt * 8);
+      if (target === 0) {
+        // Geplatzt: sofort weg (die Partikel übernehmen).
+        this.crateScale[i] = 0;
+        this.crateSpeed[i] = 0;
+      } else {
+        // Feder mit wenig Dämpfung: schiesst über 1 hinaus und schwingt ein.
+        const k = 160;
+        const damping = 9;
+        this.crateSpeed[i] += ((1 - this.crateScale[i]) * k - this.crateSpeed[i] * damping) * dt;
+        this.crateScale[i] += this.crateSpeed[i] * dt;
+      }
       const scale = this.crateScale[i];
       group.visible = scale > 0.02;
-      group.scale.setScalar(scale);
-      group.rotation.y = this.time * 1.4 + i;
-      group.position.y = crate.pos.y + Math.sin(this.time * 2.4 + i) * 0.15;
+      group.scale.setScalar(Math.max(0, scale));
+      group.rotation.y = this.time * 1.3 + i * 0.7;
+      (group.userData.gem as THREE.Object3D).rotation.y = -this.time * 3;
+      group.position.y = crate.pos.y + Math.sin(this.time * 2.4 + i * 0.9) * 0.18;
     });
 
     // Suchdackel: Körper in Flugrichtung, dahinter eine Rauchspur.

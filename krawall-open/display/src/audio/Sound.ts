@@ -346,6 +346,26 @@ export class Sound {
     this.tone(big ? 90 : 140, 0.15, { type: 'square', volume: 0.2, slideTo: 40 });
   }
 
+  /** Item-Box platzt: heller Plopp mit Glitzern. */
+  boxPop(): void {
+    if (!this.ready('boxPop', 0.04)) return;
+    this.tone(520, 0.12, { type: 'square', volume: 0.12, slideTo: 1100 });
+    this.noise(0.08, { volume: 0.18, filter: 'highpass', freq: 3000 });
+    for (let i = 0; i < 3; i++) this.tone(1600 + i * 420, 0.08, { type: 'sine', volume: 0.06, at: 0.05 + i * 0.04 });
+  }
+
+  /** Item-Roulette: Klicken, das langsamer wird, bis das Item feststeht. */
+  roulette(seconds: number): void {
+    if (!this.ready('roulette', 0.2)) return;
+    let t = 0;
+    let gap = 0.05;
+    for (let i = 0; t < seconds - 0.05 && i < 30; i++) {
+      this.tone(i % 2 ? 990 : 1320, 0.03, { type: 'square', volume: 0.05, at: t });
+      t += gap;
+      gap *= 1.13;
+    }
+  }
+
   /** Donnerbüchse: voller, tiefer Knall mit Druckwelle, danach das Nachladen (klick-klack). */
   shotgun(): void {
     if (!this.ready('shotgun', 0.05)) return;

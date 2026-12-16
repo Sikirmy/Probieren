@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ITEMS, cloneBalancing } from '@krawall/shared';
 import type { HoleDef } from '@krawall/shared';
-import { ItemSystem } from '../src/sim/ItemSystem';
+import { CRATE_HOVER, ItemSystem } from '../src/sim/ItemSystem';
 import { initPhysics } from '../src/sim/physics';
 import type { PlayerSim } from '../src/sim/PlayerSim';
 import { SimWorld } from '../src/sim/SimWorld';
@@ -250,38 +250,66 @@ describe('Ball trifft Spieler', () => {
   });
 });
 
-describe('Inventar und Koffer', () => {
+describe('Inventar und Item-Boxen', () => {
   it('hat für alle 14 Items eine Wirkung', () => {
     const implemented = ITEMS.filter((item) => ItemSystem.implemented(item.id));
     expect(implemented).toHaveLength(ITEMS.length);
     expect(ITEMS.length).toBe(14);
   });
 
-  it('sammelt beim Darüberlaufen ein, füllt drei Slots und lässt den Koffer nach 20 s wiederkommen', () => {
+  it('Box platzt beim Durchlaufen, Roulette vergibt das Item, nach 4 s schwebt sie wieder da', () => {
     const { sim, bal, intents, players, run, put, events } = world(1, { itemSpawns: [{ x: 0, z: 30 }] });
     const p = players[0];
+    expect(sim.items.crates[0].pos.y).toBeCloseTo(sim.groundY(0, 30) + CRATE_HOVER, 3);
     put(p, 0, 26);
     intents.get('p0')!.moveY = 1;
     run(1);
-    expect(p.items.filter(Boolean)).toHaveLength(1);
+    // Geplatzt, aber das Roulette dreht noch: noch kein Item, der Slot ist reserviert.
+    expect(events.some((e) => e.type === 'crateBreak')).toBe(true);
     expect(sim.items.crates[0].respawnLeft).toBeGreaterThan(bal.items.respawnTime - 1);
+    expect(p.roulette).not.toBeNull();
+    expect(p.items.filter(Boolean)).toHaveLength(0);
+    run(bal.items.rouletteTime);
+    expect(p.roulette).toBeNull();
+    expect(p.items.filter(Boolean)).toHaveLength(1);
     const pickup = events.find((e) => e.type === 'pickup');
     expect(pickup).toMatchObject({ playerId: 'p0', itemId: p.items[0]!.id });
-    // Der Koffer ist weg: Zurücklaufen bringt nichts.
+    // Die Box ist weg: Zurücklaufen bringt nichts.
     intents.get('p0')!.moveY = -1;
-    run(1);
+    run(0.8);
     expect(p.items.filter(Boolean)).toHaveLength(1);
-    // Nach 20 s liegt er wieder da.
+    // Nach rund 4 s schwebt sie wieder da.
     intents.get('p0')!.moveY = 0;
+    expect(bal.items.respawnTime).toBe(4);
     put(p, 0, 30);
-    run(bal.items.respawnTime);
+    run(bal.items.respawnTime + bal.items.rouletteTime);
     expect(p.items.filter(Boolean)).toHaveLength(2);
-    run(bal.items.respawnTime + 0.5);
+    run(bal.items.respawnTime + bal.items.rouletteTime);
     expect(p.items.filter(Boolean)).toHaveLength(3);
-    // Alle Slots voll: Der Koffer bleibt liegen.
+    // Alle Slots voll: Die Box bleibt hängen.
     run(bal.items.respawnTime + 0.5);
     expect(p.items.filter(Boolean)).toHaveLength(3);
     expect(sim.items.crates[0].respawnLeft).toBe(0);
+  });
+
+  it('legt Boxen-Reihen quer zum Weg aufs Loch; wer durchläuft, bekommt genau eine', () => {
+    // Testwiese: Loch liegt in +Z – eine Reihe bei z 40 steht also quer entlang X.
+    const { sim, intents, players, run, put } = world(1, { itemSpawns: [], itemRows: [{ x: 0, z: 40, count: 5 }, { x: 10, z: 60, count: 3, angle: 0, spacing: 4 }] });
+    const spots = sim.items.crates.map((c) => c.pos);
+    expect(spots).toHaveLength(8);
+    expect(sim.items.crates.every((c) => c.row)).toBe(true);
+    const row = spots.slice(0, 5);
+    expect(row.every((s) => Math.abs(s.z - 40) < 1e-6)).toBe(true);
+    expect(row.map((s) => s.x).sort((a, b) => a - b)).toEqual([-5.2, -2.6, 0, 2.6, 5.2].map((x) => expect.closeTo(x, 5)));
+    // Mit festem Winkel 0° zeigt die Reihe entlang Z, Abstand 4 m.
+    const angled = spots.slice(5);
+    expect(angled.every((s) => Math.abs(s.x - 10) < 1e-6)).toBe(true);
+    expect(angled.map((s) => s.z).sort((a, b) => a - b)).toEqual([56, 60, 64].map((z) => expect.closeTo(z, 5)));
+    // Wer durch die Reihe läuft, bekommt genau eine Box.
+    put(players[0], 0, 36);
+    intents.get('p0')!.moveY = 1;
+    run(1.2);
+    expect(sim.items.crates.filter((c) => c.respawnLeft > 0)).toHaveLength(1);
   });
 
   it('wählt, wirft weg und schaltet von selbst auf den nächsten belegten Slot', () => {
@@ -304,7 +332,7 @@ describe('Inventar und Koffer', () => {
     // Leerer Slot: Einsetzen tut nichts.
     intents.get('p0')!.useItem = true;
     run(0.05);
-    expect(sim.items.give(p, 'troeoete')).toBe(true);
+    expect(sim.items.give(p, 'kaeseglocke')).toBe(true);
     sim.items.give(p, 'espresso');
     intents.get('p0')!.cycleItem = true;
     run(0.05);
@@ -316,23 +344,27 @@ describe('Inventar und Koffer', () => {
     const [leader, last] = players;
     leader.ball.place(0, 0.2, 280); // 20 m vor dem Loch
     put(leader, 0, 279);
-    const rare = (player: PlayerSim) => {
+    const share = (player: PlayerSim, tiers: string[]) => {
       let count = 0;
       for (let i = 0; i < 4000; i++) {
         const id = sim.items.roll(player);
-        if (ITEMS.find((item) => item.id === id)!.tier !== 'common') count++;
+        if (tiers.includes(ITEMS.find((item) => item.id === id)!.tier)) count++;
       }
       return count / 4000;
     };
+    const rare = (player: PlayerSim) => share(player, ['rare', 'epic']);
     expect(sim.items.behindFactor(leader)).toBe(0);
     expect(sim.items.behindFactor(last)).toBe(1);
     const leaderShare = rare(leader);
     const lastShare = rare(last);
-    // Selten + Epic: 40 von 100 beim Ersten, 85 von 145 beim Letzten.
-    expect(leaderShare).toBeGreaterThan(0.36);
-    expect(leaderShare).toBeLessThan(0.44);
+    // Selten + Epic: 32,5 von 122,5 beim Ersten (mehr Gewöhnliches, kaum Epic), 85 von 145 beim Letzten.
+    expect(leaderShare).toBeGreaterThan(0.23);
+    expect(leaderShare).toBeLessThan(0.3);
     expect(lastShare).toBeGreaterThan(0.54);
     expect(lastShare).toBeLessThan(0.63);
+    // Epic: Der Führende sieht fast keine (2,5 von 122,5), der Letzte jedes fünfte (30 von 145).
+    expect(share(leader, ['epic'])).toBeLessThan(0.04);
+    expect(share(last, ['epic'])).toBeGreaterThan(0.17);
   });
 
   it('legt keine Items aus, wenn alle abgeschaltet sind', () => {

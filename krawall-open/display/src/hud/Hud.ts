@@ -38,6 +38,8 @@ export interface TileState {
   finished: boolean;
   /** Item-Slots (null = leer) und der gewählte Slot. */
   items: (TileItem | null)[];
+  /** Item-Roulette: Slot, der sich gerade dreht, und das Icon, das gerade vorbeizieht; null = keins. */
+  roulette: { slot: number; icon: string } | null;
   slot: number;
   /** Hinweis, solange die Item-Karte gehalten wird ('' = keiner). */
   aim: string;
@@ -310,7 +312,8 @@ export class TileHud {
 
     // Items: nur anfassen, wenn sich etwas geändert hat.
     const aiming = state.aim !== '';
-    const items = `${state.items.map((item) => (item ? `${item.icon}${item.charges}` : '')).join('|')}#${state.slot}#${aiming}`;
+    const spin = state.roulette;
+    const items = `${state.items.map((item) => (item ? `${item.icon}${item.charges}` : '')).join('|')}#${state.slot}#${aiming}#${spin ? spin.slot + spin.icon : ''}`;
     if (items !== this.lastItems) {
       this.lastItems = items;
       this.slotNodes.forEach((node, i) => {
@@ -322,6 +325,8 @@ export class TileHud {
           if (item.charges > 1) el('span', 'slot-count', node).textContent = `×${item.charges}`;
           node.style.setProperty('--cat', item.color);
         }
+        if (spin && spin.slot === i && !item) el('span', 'slot-icon', node).textContent = spin.icon;
+        node.classList.toggle('spinning', spin !== null && spin.slot === i && !item);
         node.classList.toggle('filled', item !== null);
         node.classList.toggle('active', i === state.slot && item !== null);
         node.classList.toggle('aiming', i === state.slot && item !== null && aiming);

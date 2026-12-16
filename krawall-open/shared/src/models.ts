@@ -188,7 +188,7 @@ export interface ItemDef {
   params: Record<string, number>;
 }
 
-/** Item-Koffer an einem festen Spawnpunkt. */
+/** Einzelne Item-Box an einem festen Spawnpunkt. */
 export interface ItemCrateState {
   spawnIndex: number;
   /** 0 = liegt bereit; sonst Sekunden bis zum Respawn. */
@@ -300,6 +300,15 @@ export interface HazardVolume {
 }
 
 /** Ein Loch als Daten-Datei (data/courses/<kurs>/<loch>.json). */
+/** Reihe aus Item-Boxen quer über den Weg. */
+export interface ItemRow {
+  x: number;
+  z: number;
+  count: number;
+  angle?: number;
+  spacing?: number;
+}
+
 export interface HoleDef {
   id: string;
   name: string;
@@ -327,8 +336,13 @@ export interface HoleDef {
   hole: Vec2;
   /** 2–4 Checkpoints, Aktivierung durch Durchlaufen. */
   checkpoints: Vec2[];
-  /** 6–12 Spawnpunkte für Item-Koffer. */
+  /** Einzelne Item-Boxen an riskanten Stellen und Abkürzungen. */
   itemSpawns: Vec2[];
+  /**
+   * Reihen aus 3–5 Item-Boxen quer über den Weg. `angle` = Richtung der Reihe in Grad (0 = entlang +Z);
+   * ohne Angabe quer zur Richtung aufs Loch. `spacing` = Abstand der Boxen in m (Standard 2,6).
+   */
+  itemRows?: ItemRow[];
   hazards: HazardVolume[];
   /** Windstärke 0–3; pro Loch wird ein Wert aus dem Bereich gewürfelt. */
   wind: { min: number; max: number };
@@ -450,7 +464,7 @@ export const DEFAULT_SETTINGS: MatchSettings = {
   wind: true,
   melee: true,
   items: {},
-  itemRespawn: 20,
+  itemRespawn: 4,
   teamCount: 2,
   friendlyFire: false,
   bots: 0,

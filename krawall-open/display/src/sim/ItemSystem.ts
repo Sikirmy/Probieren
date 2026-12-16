@@ -1,20 +1,26 @@
-// Item-System: Koffer an den Spawnpunkten des Lochs, Inventar, Zufallsvergabe mit Rubber-Banding
+// Item-System: schwebende Boxen (einzeln und in Reihen) des Lochs, Inventar, Zufallsvergabe mit Rubber-Banding
 // und die Wirkung der Items. Alle Zahlen kommen aus items.json (params) und balancing.json (items).
 //
 // Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Dackel, Luftschläge, Wolken)
 // laufen in step().
 
 import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff } from '@krawall/shared';
-import type { ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
+import type { HoleDef, ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
 import type { PlayerSim } from './PlayerSim';
 import { koLevel, type SimWorld } from './SimWorld';
 
+/** Schwebende Item-Box. */
 export interface Crate {
   index: number;
   pos: Vec3;
-  /** Sekunden bis zum Wiedererscheinen; 0 = liegt bereit. */
+  /** Sekunden bis zum Wiedererscheinen; 0 = schwebt bereit. */
   respawnLeft: number;
+  /** Teil einer Reihe quer über den Weg (sonst eine einzelne Box an einer riskanten Stelle). */
+  row: boolean;
 }
+
+/** So hoch schweben die Boxen über dem Boden (Mitte), und so nah muss man durchlaufen. */
+export const CRATE_HOVER = 1.2;
 
 /** Suchdackel im Flug. */
 export interface Rocket {
@@ -113,19 +119,34 @@ export class ItemSystem {
   private nextEntityId = 1;
   /** Wann sich zwei Spieler (Riese -> Opfer) zuletzt geschubst haben. */
   private readonly shoveCooldown = new Map<string, number>();
-  /** Ids der Items, die in diesem Loch aus Koffern kommen. Leer = keine Koffer. */
+  /** Ids der Items, die in diesem Loch aus Boxen kommen. Leer = keine Boxen. */
   enabled: string[];
-  /** Lobby-Option (Eigene Regeln): Respawn der Koffer in s; null = Wert aus dem Balancing. */
+  /** Lobby-Option (Eigene Regeln): Respawn der Boxen in s; null = Wert aus dem Balancing. */
   respawnTime: number | null = null;
   private nextRocketId = 1;
 
   constructor(readonly sim: SimWorld) {
     this.enabled = ITEMS.filter((item) => HANDLERS[item.id] !== undefined).map((item) => item.id);
-    this.crates = sim.hole.itemSpawns.map((spawn, index) => ({
+    this.crates = ItemSystem.cratePositions(sim.hole).map((spot, index) => ({
       index,
-      pos: { x: spawn.x, y: sim.groundY(spawn.x, spawn.z) + 0.7, z: spawn.z },
+      pos: { x: spot.x, y: sim.groundY(spot.x, spot.z) + CRATE_HOVER, z: spot.z },
       respawnLeft: 0,
+      row: spot.row,
     }));
+  }
+
+  /** Alle Boxen eines Lochs: die einzelnen und die der Reihen (quer zum Weg aufs Loch, falls kein Winkel). */
+  static cratePositions(hole: HoleDef): { x: number; z: number; row: boolean }[] {
+    const spots = hole.itemSpawns.map((s) => ({ x: s.x, z: s.z, row: false }));
+    for (const row of hole.itemRows ?? []) {
+      const yaw = row.angle !== undefined ? row.angle * DEG2RAD : Math.atan2(hole.hole.x - row.x, hole.hole.z - row.z) + Math.PI / 2;
+      const spacing = row.spacing ?? 2.6;
+      for (let i = 0; i < row.count; i++) {
+        const offset = (i - (row.count - 1) / 2) * spacing;
+        spots.push({ x: row.x + Math.sin(yaw) * offset, z: row.z + Math.cos(yaw) * offset, row: true });
+      }
+    }
+    return spots;
   }
 
   /** Ist dieses Item schon umgesetzt? (Die übrigen stehen als Daten bereit.) */
@@ -142,24 +163,47 @@ export class ItemSystem {
           crate.respawnLeft = Math.max(0, crate.respawnLeft - dt);
           continue;
         }
-        // Einsammeln durch Darüberlaufen – wer zuerst da ist und einen Slot frei hat.
+        // Einsammeln durch Durchlaufen – wer zuerst da ist, einen Slot frei hat und nicht schon am Drehen ist.
+        // Die Box platzt, dann dreht ein kurzes Roulette, bis das Item feststeht.
         for (const player of sim.players) {
-          if (player.mode !== 'normal' && player.mode !== 'dive') continue;
+          if (player.mode !== 'normal' && player.mode !== 'dive' && player.mode !== 'driving' && player.mode !== 'passenger') continue;
+          if (player.roulette || !player.items.includes(null)) continue;
           if (Math.hypot(player.pos.x - crate.pos.x, player.pos.z - crate.pos.z) > radius) continue;
-          if (Math.abs(player.pos.y - crate.pos.y) > 2.5) continue;
+          const mid = player.pos.y + 0.9 * player.giantScale;
+          if (Math.abs(mid - crate.pos.y) > 1.6 + player.giantScale * 0.5) continue;
           const itemId = this.roll(player);
-          if (!itemId || !this.give(player, itemId)) continue;
+          if (!itemId) continue;
+          player.roulette = { left: sim.bal.items.rouletteTime, itemId, slot: player.items.indexOf(null) };
           crate.respawnLeft = this.respawnTime ?? sim.bal.items.respawnTime;
-          sim.emit({ type: 'pickup', playerId: player.id, itemId, pos: { ...crate.pos } });
+          sim.emit({ type: 'crateBreak', playerId: player.id, index: crate.index, pos: { ...crate.pos } });
           break;
         }
       }
     }
+    this.stepRoulettes(dt);
     this.stepLasers();
     this.stepRockets(dt);
     this.stepStrikes(dt);
     this.stepClouds(dt);
     this.stepGiants(dt);
+  }
+
+  /** Roulette zu Ende: Das Item kommt in den freigehaltenen Slot (oder den nächsten freien). */
+  private stepRoulettes(dt: number): void {
+    for (const player of this.sim.players) {
+      const spin = player.roulette;
+      if (!spin) continue;
+      spin.left -= dt;
+      if (spin.left > 0) continue;
+      player.roulette = null;
+      const slot = player.items[spin.slot] === null ? spin.slot : player.items.indexOf(null);
+      if (slot < 0) continue;
+      const params = ITEMS_BY_ID.get(spin.itemId)?.params ?? {};
+      player.items[slot] = { id: spin.itemId, charges: params.charges ?? params.shots ?? params.count ?? 1 };
+      // War der gewählte Slot leer, ist jetzt das neue Item gewählt.
+      if (player.items[player.selected] === null) player.selected = slot;
+      this.sim.emit({ type: 'pickup', playerId: player.id, itemId: spin.itemId, pos: { ...player.pos } });
+    }
   }
 
   /** Neue, eindeutige Id für Objekte (Luftschläge, Wolken, ...). */
@@ -179,7 +223,8 @@ export class ItemSystem {
 
   /**
    * Zufälliges Item für einen Spieler. Gewichte je Seltenheit aus dem Balancing; wer weiter vom Loch
-   * entfernt ist als die anderen, bekommt eher seltene Items (Rubber-Banding, linear nach Distanz).
+   * entfernt ist als die anderen, bekommt eher seltene und epische Items, wer vorn liegt, eher gewöhnliche
+   * (Rubber-Banding, linear nach Distanz).
    */
   roll(player: PlayerSim): string | null {
     const sim = this.sim;
@@ -187,8 +232,10 @@ export class ItemSystem {
     if (pool.length === 0) return null;
     const weights = { ...sim.bal.items.tierWeights };
     const behind = this.behindFactor(player);
-    weights.rare += sim.bal.items.rubberBand.rareBonus * behind;
-    weights.epic += sim.bal.items.rubberBand.epicBonus * behind;
+    const band = sim.bal.items.rubberBand;
+    weights.rare += band.rareBonus * behind;
+    weights.epic = (weights.epic + band.epicBonus * behind) * (band.leaderEpicMul + (1 - band.leaderEpicMul) * behind);
+    weights.common += band.leaderCommonBonus * (1 - behind);
     // Seltenheiten ohne Item (in dieser Ausbaustufe: Epic) fallen aus der Wahl.
     const tiers = TIERS.filter((tier) => pool.some((item) => item.tier === tier));
     let pick = sim.rng() * tiers.reduce((sum, tier) => sum + weights[tier], 0);

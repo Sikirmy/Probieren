@@ -1,11 +1,11 @@
 // End-to-End-Test für Meilenstein 5: Items, Nahkampf, Stun und Trefferschutz mit zwei Handys.
-// Prüft Koffer einsammeln, Item-Karten am Handy (Tippen = einsetzen, Halten = zielen mit Vorschau auf dem
+// Prüft Item-Boxen und Roulette, Item-Karten am Handy (Tippen = einsetzen, Halten = zielen mit Vorschau auf dem
 // Display, nach oben ziehen = wegwerfen, nach unten = abbrechen), Käseglocke, Nahkampf mit
 // Stun und dreistufigem Schutz, Suchdackel mit Lock-on-Warnung, Korkenknaller, Tröööte, den Killfeed und
 // die Punkte für Knockouts samt Erklärung auf der Ergebnistafel.
 //
 // Die Spieler werden für jede Szene an eine freie Stelle des Fairways gestellt (window.game.world), damit
-// der Test nicht vom Zufall der Koffer abhängt. Wirkung und Zahlen der Items prüfen die Unit-Tests.
+// der Test nicht vom Zufall der Boxen abhängt. Wirkung und Zahlen der Items prüfen die Unit-Tests.
 //
 // Meldungen des GPU-Treibers ("GL Driver Message … GPU stall due to ReadPixels") kommen vom Software-Renderer
 // beim Screenshot und zählen nicht als Fehler.
@@ -107,13 +107,18 @@ let diag = async () => {};
   await display.evaluate(() => { window.game.currentMatch.phaseLeft = 3000; }); // die Uhr soll dem Test nicht dazwischenkommen
   const run = (phone) => phone.page.waitForFunction(() => document.querySelector('.pad')?.dataset.mode === 'run', null, { timeout: 20000 });
 
-  // ═══ A) Koffer einsammeln ═══
-  const crates = await display.evaluate(() => window.game.world.items.crates.map((c) => [c.pos.x, c.pos.z, c.respawnLeft]));
-  check('Auf dem Loch liegen Item-Koffer (6–12)', crates.length >= 6 && crates.length <= 12 && crates.every((c) => c[2] === 0), `${crates.length} Koffer`);
-  await put(0, crates[0][0], crates[0][1]);
+  // ═══ A) Item-Boxen einsammeln ═══
+  const crates = await display.evaluate(() => window.game.world.items.crates.map((c) => [c.pos.x, c.pos.z, c.respawnLeft, c.row, c.pos.y - window.game.world.groundY(c.pos.x, c.pos.z)]));
+  check('Auf dem Loch schweben Item-Boxen in Reihen quer zum Weg und einzeln', crates.length >= 10 && crates.filter((c) => c[3]).length >= 6 && crates.some((c) => !c[3]) && crates.every((c) => c[2] === 0 && c[4] > 0.8), `${crates.length} Boxen, ${crates.filter((c) => c[3]).length} in Reihen`);
+  const single = crates.findIndex((c) => !c[3]);
+  await put(0, crates[single][0], crates[single][1]);
+  await waitSim(() => window.game.world.players[0].roulette !== null, null, 15000);
+  await simi.page.waitForFunction(() => document.querySelector('.pad .slot.spinning') !== null, null, { timeout: 5000 });
+  check('Durchlaufen lässt die Box platzen; Display und Handy drehen ein kurzes Item-Roulette', (await st(0)).items.every((x) => x === null) && (await display.evaluate(() => document.querySelector('.tile .slot.spinning') !== null)));
   await waitSim(() => window.game.world.players[0].items.some((x) => x !== null), null, 15000);
   const picked = (await st(0)).items[0];
-  check('Darüberlaufen sammelt ein Item ein, der Koffer verschwindet für 20 s', picked !== null && (await display.evaluate(() => window.game.world.items.crates[0].respawnLeft)) > 15, String(picked));
+  const respawn = await display.evaluate((i) => window.game.world.items.crates[i].respawnLeft, single);
+  check('Nach dem Roulette steckt das Item im Slot; die Box kommt nach rund 4 s zurück', picked !== null && respawn > 1 && respawn <= 4, `${picked}, noch ${respawn.toFixed(1)} s`);
   await simi.page.waitForFunction(() => document.querySelector('.pad .slot.filled') !== null, null, { timeout: 10000 });
   check('Handy zeigt das Item als Karte mit Kurzbeschreibung', (await simi.page.locator('.pad .slot.filled').count()) === 1 && (await simi.page.textContent('.pad .slot.filled .slot-label')).length > 3, await simi.page.textContent('.pad .slot.filled'));
   await simi.page.waitForFunction(() => document.querySelector('.pad .pickup-card.show') !== null, null, { timeout: 10000 });

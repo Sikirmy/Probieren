@@ -36,13 +36,13 @@ export const TEAMS: readonly TeamInfo[] = [
 
 /** Wählbare Faktoren für die Zeitlimits im Modus "Eigene Regeln". */
 export const TIME_SCALES = [0.5, 0.75, 1, 1.5, 2] as const;
-/** Wählbare Respawn-Zeiten der Item-Koffer (s). */
-export const ITEM_RESPAWNS = [5, 10, 20, 40] as const;
+/** Wählbare Respawn-Zeiten der Item-Boxen (s). */
+export const ITEM_RESPAWNS = [2, 4, 8, 15] as const;
 
 export interface MatchRules {
   mode: GameMode;
   melee: boolean;
-  /** Ids der Items, die aus Koffern kommen. */
+  /** Ids der Items, die aus Boxen kommen. */
   items: string[];
   wind: boolean;
   itemRespawn: number;
@@ -90,7 +90,7 @@ export function describeSettings(settings: MatchSettings, bal: Balancing): strin
     parts.push(`${rules.items.length} von ${ITEMS.length} Items`);
     if (!rules.melee) parts.push('kein Nahkampf');
     if (settings.timeScale !== 1) parts.push(`Zeit ×${String(settings.timeScale).replace('.', ',')}`);
-    if (rules.itemRespawn !== bal.items.respawnTime) parts.push(`Koffer alle ${rules.itemRespawn} s`);
+    if (rules.itemRespawn !== bal.items.respawnTime) parts.push(`Boxen alle ${rules.itemRespawn} s`);
   }
   parts.push(settings.wind ? 'Wind an' : 'kein Wind');
   if (settings.camera === 'overview') parts.push('Übersichtskamera');
