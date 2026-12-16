@@ -68,7 +68,9 @@
     "previewFraction": 0.3,
     "maxBallSpeedToHit": 6,
     "cooldown": 0.5,
-    "stanceOffset": 0.75
+    "stanceOffset": 0.75,
+    "highTeeMinHeight": 2.5,
+    "highTeeBoost": 1.25
   },
   "ball": {
     "radius": 0.18,

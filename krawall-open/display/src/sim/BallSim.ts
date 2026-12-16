@@ -27,6 +27,8 @@ export class BallSim {
   speed = 0;
   /** Feuerball (Feuerschläger): bis zum ersten Aufprall unterwegs. */
   fireball: { by: PlayerId; homing: number; radius: number; ko: number } | null = null;
+  /** Turbo-Flug aus einem Trickschuss-Tor: kein Wind bis zum ersten Aufsetzen. */
+  noWind = false;
 
   private readonly body: RAPIER.RigidBody;
   private readonly velBefore: Vec3 = { x: 0, y: 0, z: 0 };
@@ -85,6 +87,7 @@ export class BallSim {
   launch(velocity: Vec3, sideAccel: number, by: PlayerId): void {
     if (this.phase === 'holed' || this.phase === 'respawning') return;
     this.fireball = null;
+    this.noWind = false;
     this.phase = 'moving';
     this.sideAccel = sideAccel;
     this.lastHitBy = by;
@@ -103,6 +106,30 @@ export class BallSim {
     this.restTimer = 0;
     this.body.wakeUp();
     this.body.setLinvel({ x: v.x + vx, y: Math.max(v.y, 0) + vy, z: v.z + vz }, true);
+  }
+
+  /**
+   * Trickschuss-Tor: neue Flugbahn setzen (Schütze bleibt). `at` = dorthin zurücksetzen (Abprall am Propeller).
+   * `clean` = ohne Drall und ohne Feuerball weiter (der Turbo-Flug soll genau in der Landezone ankommen).
+   */
+  redirect(velocity: Vec3, at: Vec3 | null, clean = false): void {
+    if (this.phase === 'holed' || this.phase === 'respawning') return;
+    if (at) {
+      this.body.setTranslation(at, true);
+      this.pos.x = at.x;
+      this.pos.y = at.y;
+      this.pos.z = at.z;
+    }
+    if (clean) {
+      this.sideAccel = 0;
+      this.fireball = null;
+      this.noWind = true;
+    }
+    this.phase = 'moving';
+    this.restTimer = 0;
+    this.body.wakeUp();
+    this.body.setLinvel(velocity, true);
+    this.setVel(velocity.x, velocity.y, velocity.z);
   }
 
   /** Ball verschwindet bis zum Neusetzen am Checkpoint. */
@@ -172,7 +199,7 @@ export class BallSim {
     }
     // Wind schiebt nur in der Luft – rollende Bälle bleiben berechenbar.
     const wind = this.sim.wind;
-    if (!this.grounded && wind.strength > 0) {
+    if (!this.grounded && wind.strength > 0 && !this.noWind) {
       const a = wind.strength * this.sim.bal.wind.accelPerStrength * dt;
       v.x += Math.sin(wind.dir) * a;
       v.z += Math.cos(wind.dir) * a;
@@ -261,6 +288,7 @@ export class BallSim {
         v.z = (before.z - vnBefore * n.z) * keep + n.z * out;
         this.sideAccel *= b.spinKeepOnBounce;
         this.restTimer = 0;
+        this.noWind = false;
         changed = true;
         if (this.fireball) {
           // Feuerball schlägt ein: Feuerring schleudert alle in der Nähe weg.

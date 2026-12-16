@@ -1338,7 +1338,28 @@ export class Game {
             up: 3,
             life: 0.5,
           });
+          if (e.highTee) {
+            // Hochabschlag von einer schwebenden Insel.
+            this.itemViews?.addPop('HOCHABSCHLAG!', e.pos.x, e.pos.y + 1.6, e.pos.z, { color: '#59b8ff', size: 1.3, life: 1 });
+            this.views.find((v) => v.player.id === e.playerId)?.tile?.toast('🏝️ Hochabschlag: +25 % Weite', 1.6);
+          }
           break;
+        case 'gate': {
+          this.course.flashGate(e.index, e.action === 'block');
+          if (e.action === 'block') {
+            this.sound.bounce(8);
+            this.itemViews?.addPop('KLONK!', e.pos.x, e.pos.y + 0.6, e.pos.z, { color: '#ff4a3d', size: 1.1, life: 0.7 });
+            break;
+          }
+          this.sound.boing(false);
+          this.sound.whoosh();
+          this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 40, colors: [0xffc533, 0xff4f7b, 0x4fd1ff, 0xffffff], speed: 7, up: 4, life: 0.9 });
+          this.itemViews?.addPop(e.who === 'ball' ? 'TRICKSCHUSS!' : 'KANONE!', e.pos.x, e.pos.y + 1.2, e.pos.z, { color: '#ffc533', size: 1.7, life: 1.1 });
+          const view = this.views.find((v) => v.player.id === e.playerId);
+          view?.tile?.toast(e.who === 'ball' ? '🎯 Trickschuss – ab zur Fahne!' : '🎯 Durchs Tor – ab zur Fahne!', 2);
+          this.sendFeedback(e.playerId, 'checkpoint');
+          break;
+        }
         case 'bounce':
           this.sound.bounce(e.speed);
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, {

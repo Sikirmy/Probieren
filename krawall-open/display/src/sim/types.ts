@@ -85,7 +85,9 @@ export type HazardReason = 'water' | 'abyss' | 'outOfBounds' | 'manual';
 
 /** Ereignisse der Simulation für HUD, Effekte, Sound und (später) Handy-Feedback. */
 export type SimEvent =
-  | { type: 'shot'; playerId: PlayerId; power: number; angleDeg: number; pos: Vec3; boosted: boolean }
+  | { type: 'shot'; playerId: PlayerId; power: number; angleDeg: number; pos: Vec3; boosted: boolean; highTee?: boolean }
+  /** Trickschuss-Tor: durchgeflogen (Ball oder Spieler) oder am Propeller abgeprallt. */
+  | { type: 'gate'; action: 'pass' | 'block'; index: number; playerId: PlayerId; who: 'ball' | 'player'; pos: Vec3 }
   | { type: 'chargeCancel'; playerId: PlayerId }
   | { type: 'bounce'; playerId: PlayerId; surface: SurfaceType; speed: number; pos: Vec3 }
   | { type: 'lipOut'; playerId: PlayerId; pos: Vec3 }

@@ -5,6 +5,7 @@ import { DEG2RAD, ITEMS_BY_ID, angleDiff as angleOf, buildTerrain, generateScatt
 import type { Balancing, HoleDef, InteractKind, MoverDef, PlayerId, ScatterInstance, SurfaceType, Terrain, Vec3, WindState } from '@krawall/shared';
 import { BallSim } from './BallSim';
 import { CartSystem } from './CartSystem';
+import { GateSystem } from './GateSystem';
 import { ItemSystem } from './ItemSystem';
 import { GROUND_QUERY, RAPIER, STATIC_GROUPS } from './physics';
 import { PlayerSim } from './PlayerSim';
@@ -89,6 +90,8 @@ export class SimWorld {
   readonly items: ItemSystem;
   /** Golfcarts (Item Caddy-Karre). */
   readonly carts: CartSystem;
+  /** Trickschuss-Tore und Hochabschlag. */
+  readonly gates: GateSystem;
   /** Wind dieses Lochs: schiebt Bälle in der Luft. */
   wind: WindState = { dir: 0, strength: 0 };
   /** Lobby-Option: Schlägerschwung erlaubt. */
@@ -219,6 +222,7 @@ export class SimWorld {
     this.checkpoints = hole.checkpoints.map((c) => ({ x: c.x, y: this.groundY(c.x, c.z), z: c.z }));
     this.items = new ItemSystem(this);
     this.carts = new CartSystem(this);
+    this.gates = new GateSystem(this);
   }
 
   /** Plattformen auf ihre Bahn setzen; Spieler und ruhende Bälle darauf fahren mit (über `delta`). */
@@ -329,10 +333,12 @@ export class SimWorld {
     this.moveMovers(dt);
     this.carts.step(dt, intents);
     for (const player of this.players) player.step(dt, intents.get(player.id) ?? this.idle);
+    this.gates.stepPlayers();
     for (const ball of this.balls) ball.preStep(dt);
     this.world.timestep = dt;
     this.world.step();
     for (const ball of this.balls) ball.postStep(dt);
+    this.gates.stepBalls(dt);
     this.checkBallHits();
     this.items.step(dt);
   }

@@ -70,5 +70,45 @@ export function renderMinimap(sim: SimWorld): string {
     }
     ctx.restore();
   }
+
+  // Trickschuss-Tore: gepunktete Linie zur Landezone, Ring (quer zur Durchflugrichtung) und Zielscheibe.
+  for (const gate of sim.gates.gates) {
+    const gx = px(gate.center.x);
+    const gy = py(gate.center.z);
+    const tx = px(gate.target.x);
+    const ty = py(gate.target.z);
+    ctx.save();
+    ctx.setLineDash([3 * SCALE, 2.5 * SCALE]);
+    ctx.lineWidth = 1.2 * SCALE;
+    ctx.strokeStyle = 'rgba(255, 197, 51, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.restore();
+    // Zielscheibe
+    for (const [r, color] of [
+      [3.2, '#ffc533'],
+      [2, '#ffffff'],
+      [0.9, '#ff4f7b'],
+    ] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(tx, ty, r * SCALE, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Ring als dicker Balken quer zur Pfeilrichtung (im Bild gespiegelt wie die Boxen).
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(-gate.def.rot * DEG2RAD);
+    ctx.fillStyle = gate.blades > 0 ? '#ff6a3d' : '#ffc533';
+    ctx.strokeStyle = '#2b1d3a';
+    ctx.lineWidth = 0.8 * SCALE;
+    ctx.beginPath();
+    ctx.roundRect(-gate.radius * SCALE, -1.1 * SCALE, gate.radius * 2 * SCALE, 2.2 * SCALE, 1.1 * SCALE);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   return canvas.toDataURL('image/png');
 }

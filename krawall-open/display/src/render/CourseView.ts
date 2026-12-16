@@ -8,6 +8,7 @@ import type { SimWorld } from '../sim/SimWorld';
 import { disposeObject } from './dispose';
 import { buildSurroundings, surroundingsHeight } from './Surroundings';
 import { buildIsland, buildMover } from './islands';
+import { buildGates, type GateView } from './gates';
 import { buildLandmark, type Landmark } from './landmarks';
 import { buildWaterMaterial } from './water';
 import { buildVegetation } from './vegetation';
@@ -24,6 +25,7 @@ export class CourseView {
   private readonly pads = new Map<number, { squash: THREE.Group; scale: number; speed: number }>();
   private readonly movers: THREE.Group[] = [];
   private landmark: Landmark | null = null;
+  private readonly gates: GateView;
   private time = 0;
   private detail = true;
   readonly theme: BiomeTheme;
@@ -66,6 +68,14 @@ export class CourseView {
     this.root.add(this.buildTee());
     this.flag = this.buildHole();
     this.buildCheckpoints();
+    const water = sim.hole.waterLevel;
+    this.gates = buildGates(sim.gates, (x, z) => Math.max(sim.terrain.heightAt(x, z), water ?? -Infinity));
+    this.root.add(this.gates.root);
+  }
+
+  /** Trickschuss-Tor blitzt auf (Durchflug weiss, Abprall rot). */
+  flashGate(index: number, blocked: boolean): void {
+    this.gates.flash(index, blocked);
   }
 
   private buildTerrain(): THREE.Mesh {
@@ -414,6 +424,7 @@ export class CourseView {
   update(dt: number, alpha = 1): void {
     this.time += dt;
     this.landmark?.update(dt, this.time);
+    this.gates.update(this.time, this.sim.time);
     for (let i = 0; i < this.movers.length; i++) {
       const m = this.sim.movers[i];
       this.movers[i].position.set(

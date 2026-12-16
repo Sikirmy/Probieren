@@ -109,6 +109,10 @@
     { "x": -15, "z": 103 }
   ],
   "hazards": [],
+  "gates": [
+    { "x": -6.7, "y": 10.5, "z": 113.9, "radius": 3.2, "rot": 37, "target": { "x": 5, "z": 132 } },
+    { "x": 5, "y": 10.8, "z": 66, "radius": 3.8, "rot": 2, "target": { "x": 8, "z": 126 }, "blades": 3, "spin": 0.2 }
+  ],
   "wind": { "min": 0, "max": 2 },
   "itemRows": [
     { "x": 0, "z": 22, "count": 3 },

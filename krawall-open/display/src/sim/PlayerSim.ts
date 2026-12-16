@@ -529,6 +529,13 @@ export class PlayerSim {
       yaw += sign * over * s.overchargeYawJitterDeg * DEG2RAD * sim.rng();
     }
     const velocity = shotVelocity(sim.bal, this.angleIndex, power, yaw);
+    // Hochabschlag: von einer schwebenden Insel (hoch über dem Gelände) fliegt der Ball weiter.
+    const high = sim.gates.highTeeBonus(this.ball);
+    if (high > 1) {
+      velocity.x *= high;
+      velocity.y *= high;
+      velocity.z *= high;
+    }
     if (boost) {
       velocity.x *= boost.powerMul;
       velocity.y *= boost.powerMul;
@@ -551,6 +558,7 @@ export class PlayerSim {
       angleDeg: s.angles[this.angleIndex].deg,
       pos: { ...this.ball.pos },
       boosted: boost !== null,
+      ...(high > 1 ? { highTee: true } : {}),
     });
   }
 

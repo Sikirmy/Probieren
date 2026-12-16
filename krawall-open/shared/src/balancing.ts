@@ -81,6 +81,10 @@ export interface Balancing {
     /** Bälle, die schneller sind, kann man nicht schlagen. */
     maxBallSpeedToHit: number;
     cooldown: number;
+    /** Hochabschlag: Liegt der Ball so hoch (m) über Gelände oder Wasser (schwebende Insel) … */
+    highTeeMinHeight: number;
+    /** … fliegt der Schlag um diesen Faktor schneller. */
+    highTeeBoost: number;
   };
   ball: {
     radius: number;
