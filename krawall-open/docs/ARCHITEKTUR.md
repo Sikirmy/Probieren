@@ -3,11 +3,12 @@
 Couch-Multiplayer-Party-Golf: Ein grosser Bildschirm zeigt das Spiel, bis zu 8 Handys sind die Controller.
 Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und sabotieren sich unterwegs.
 
-Stand: **Meilenstein 12** (schnellere Bewegung, Raketenwerfer Knallrohr, Bauchklatscher statt Flummi-Treter,
-Comic-Effekte bei Treffern, neues Handy-Layout mit Minikarte in der Ecke, Kurs-Vorschau als Kamerafahrt vor
-jedem Loch; aus Meilenstein 11 längere Löcher mit Box-Reihen, einheitliche Item-Steuerung, Sniper,
-Schrotflinte, Knockout als Ragdoll-Flug; dazu 15 Items, Golfcart, Wind, Modi, Kosmetik, Sound, drei Kurse,
-Gyro, Gamepads und WebRTC).
+Stand: **Meilenstein 13** (fünf Welten mit je drei Löchern – neu Strand und Vulkan –, Deko und Leben in allen
+Welten, Zufällige Welten pro Match neu gemischt, Trickschuss-Tore und Hochabschlag als Abkürzungen, Item-Gewichte,
+flache Lenkraketen, Fadenkreuz für Schuss und Schrotflinte, Feuerschläger; aus Meilenstein 12 schnellere
+Bewegung, Raketenwerfer, Bauchklatscher, Comic-Effekte, Handy-Layout mit Minikarte, Kurs-Vorschau; aus
+Meilenstein 11 längere Löcher mit Box-Reihen, einheitliche Item-Steuerung, Sniper, Schrotflinte, Knockout als
+Ragdoll-Flug; dazu 15 Items, Golfcart, Wind, Modi, Kosmetik, Sound, Gyro, Gamepads und WebRTC).
 Was schon läuft und was erst als Typ/Daten existiert, steht in [Abschnitt 8](#8-stand-der-meilensteine).
 
 ## 1. Überblick
@@ -80,7 +81,7 @@ krawall-open/
 │   │   ├── protocol.ts     alle Nachrichten Handy ↔ Server ↔ Display
 │   │   ├── balancing.ts    Typ der Balancing-Datei
 │   │   ├── items.ts        Item-Register
-│   │   ├── courses.ts      Kurs- und Loch-Register, Kurswahl (COURSE_CHOICES, Tour: courseHoleIds)
+│   │   ├── courses.ts      Kurs- und Loch-Register, Kurswahl (COURSE_CHOICES, Zufällige Welten: courseHoleIds)
 │   │   ├── terrain.ts      Terrain-Generator (Loch-Datei → Höhenraster + Untergrund)
 │   │   ├── scoring.ts      Punkte eines Lochs als erklärte Zeilen (reine Funktion)
 │   │   ├── rules.ts        Modi und Teams; rulesFor(): was im gewählten Modus gilt (Items, Nahkampf, Zeiten, Teams)
@@ -102,7 +103,8 @@ krawall-open/
 │   │   ├── sim/            Simulation ohne Grafik (läuft auch in Node-Tests)
 │   │   │   ├── SimWorld.ts   Physikwelt, Terrain, Objekte, Checkpoints, Resets, Treffer (Nahkampf, Ball)
 │   │   │   ├── PlayerSim.ts  Charakter-Controller, Schlaghaltung, Aufladen, Knockout-Flug, Inventar, Zielen mit Items
-│   │   │   ├── BallSim.ts    Rollen, Aufsetzen, Loch, Gefahrenzonen
+│   │   │   ├── BallSim.ts    Rollen, Aufsetzen, Loch, Gefahrenzonen, Feuerball, Umlenken durch Tore
+│   │   │   ├── GateSystem.ts Trickschuss-Tore (Durchflug, Propeller-Abprall, Flug zur Landezone), Hochabschlag
 │   │   │   ├── shot.ts       Schlag-Mathematik, Flugbahn-Vorschau
 │   │   │   ├── ItemSystem.ts Item-Boxen, Roulette, Inventar, Zufallsvergabe mit Rubber-Banding, Zielhilfe, Wirkung der Items
 │   │   │   ├── NavGrid.ts    Wegenetz für Bots: begehbare Zellen (1 m), Wegsuche (A*)
@@ -118,6 +120,7 @@ krawall-open/
 │   │   │                   ItemViews (Item-Modelle, Vorschauen, Explosionen, Comic-Wörter), cosmetics (Hüte, Gesichter, Muster, Schläger),
 │   │   │                   Sky (Himmel, Wolken), Surroundings (Landschaft, Wald, Berge), water (Wasser-Shader),
 │   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen), biome (Look pro Landschaft),
+│   │   │                   decor (Deko, Tiere, Schnee/Glut, Zuschauer, Abschlag-Schild), gates (Trickschuss-Tore),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
 │   │   │                   ItemViews (Item-Würfel, Suchdackel, Schusslinie, Vorschau, Laser),
 │   │   │                   toon (Spielzeug-Material: Toon-Stufen + Randlicht, Umriss), face (Gesichter als
@@ -260,15 +263,25 @@ Vollständig in [`shared/src/models.ts`](../shared/src/models.ts). Die wichtigst
 `HoleDef` (eine JSON-Datei pro Loch): `id`, `name`, `biome`, `par`, `bounds`, `cell`, `waterLevel`, `killY`, `base`,
 `border`, `shore`, `terrain` (Operationen), `props` (Objekte mit Kollision), `scatter` (Bäume/Felsen), `tee`,
 `hole`, `checkpoints`, `itemSpawns` (Einzelboxen), `itemRows` (Box-Reihen: `x`, `z`, `count`, `angle?`,
-`spacing?`), `hazards`, `wind`, optional `timeLimit`, `movers` und `landmark`. Props: `box`, `cylinder`, `pad`
+`spacing?`), `hazards`, `wind`, optional `timeLimit`, `movers`, `landmark` und `gates`. Props: `box`, `cylinder`, `pad`
 (Sprungpilz; `rot` = Wurfrichtung, `launch` = [vorwärts, hoch] in m/s; mit `y` auch auf Inseln und Stegen) und
 `island` (schwebende Insel, `size` = [Radius, Dicke], `y` = Mitte).
 
 - `movers[]`: `x`, `y`, `z` (Start, Mitte der Platte), `size` [Breite, Höhe, Tiefe], `path` [dx, dy, dz],
-  `period` (s), `phase?` (0–1), `rot?` (Grad), `surface`, `look` (`floss`, `insel`, `scholle`, `platte`).
+  `period` (s), `phase?` (0–1), `rot?` (Grad), `surface`, `look` (`floss`, `insel`, `scholle`, `platte`, `basalt`).
 - `landmark`: `kind` (`windmuehle`, `pilzhaus`, `baumriese`, `riesenkaktus`, `felsbogen`, `sonnentempel`,
-  `schneemann`, `eisschloss`, `seilbahn`), `x`, `z`, `rot?`, `scale?`. Nur Kulisse, ohne Kollision; der Wald
+  `schneemann`, `eisschloss`, `seilbahn`, `leuchtturm`, `wrack`, `sandburg`, `feuerberg`, `schmiede`,
+  `glutturm`), `x`, `z`, `rot?`, `scale?`. Nur Kulisse, ohne Kollision; der Wald
   der Landschaft hält Abstand.
+- `gates[]` (Trickschuss-Tore): `x`, `y` (absolute Höhe der Ringmitte), `z`, `radius`, `rot` (Grad, Richtung,
+  in die man durch muss), `target` (Landezone), optional `blades` (Propeller) und `spin` (Umdrehungen/s).
+  [`GateSystem.ts`](../display/src/sim/GateSystem.ts) prüft jeden Schritt, ob ein Ball (nach dem Physikschritt)
+  oder ein Spieler in der Luft (Brusthöhe) die Ringebene vorwärts kreuzt. Nabe und Flügel blocken: Der Ball
+  prallt mit 45 % zurück. Sonst wird er auf eine Wurfparabel zur Landezone umgelenkt (`launchVelocity`, Bogenhöhe
+  16 m, Spieler 10 m), ohne Wind bis zum nächsten Aufprall; Ereignis `gate` (`pass`/`block`). `highTeeBonus`:
+  Liegt der Ball beim Schlag mindestens `shot.highTeeMinHeight` über Boden oder Wasser (Insel), fliegt er mit
+  `shot.highTeeBoost` weiter. Die Tests (`gates.test.ts`) prüfen für jedes Loch, dass der Insel-Sprungpilz den
+  Spieler durch den freien Ring schiesst und er nahe der Landezone landet.
 
 Terrain-Operationen werden der Reihe nach gemalt:
 
@@ -562,17 +575,26 @@ der Ball prallt ab) und **Items**.
 Zahlen aus `params` in `items.json` liest – Reichweiten, Knockout-Stufen und Tempi ändert man in der Datei,
 nicht im Code.
 
-- *Vergabe:* Seltenheit nach `items.tierWeights`; wer weiter vom Loch entfernt ist als die anderen (gemessen am
-  Ball, linear zwischen dem Nächsten und dem Letzten), bekommt bis zu `rubberBand.rareBonus` bzw. `epicBonus`
-  mehr Gewicht auf seltene Items. Der Führende bekommt dagegen `leaderCommonBonus` mehr Gewöhnliches und nur
-  `leaderEpicMul` des Epic-Gewichts. Innerhalb der Seltenheit entscheidet der Zufall.
+- *Vergabe:* Jedes Item hat ein eigenes `weight` in `items.json` (Blitzkamera und Espresso 4, Raketen und
+  Bauchklatscher 10, Golfcart und Sniper 9 …). Die Chance eines Items ist `weight × (angepasstes Tier-Gewicht /
+  Grund-Tier-Gewicht)`: Wer weiter vom Loch entfernt ist als die anderen (gemessen am Ball, linear zwischen dem
+  Nächsten und dem Letzten), bekommt bis zu `rubberBand.rareBonus` bzw. `epicBonus` mehr Gewicht auf seltene
+  Items; der Führende `leaderCommonBonus` mehr Gewöhnliches und nur `leaderEpicMul` des Epic-Gewichts.
 - *Inventar:* drei Slots pro Spieler (`balancing.items.slots`), ein gewählter Slot. Sind alle voll, bleibt die
   Box hängen.
 - *Suchdackel:* ein eigenes Objekt in der Simulation. Er dreht mit begrenzter Wendegeschwindigkeit zum Ziel,
   bleibt knapp über dem Gelände, verpufft an Bäumen, Felsen und Stegen und kann nach kurzer Zeit auch den
   Schützen treffen. Solange er ein Ziel hat, ist dort `locked` gesetzt (Warnung in Kachel und Handy).
-- *Korkenknaller:* Zielhilfe im Kegel um die Zielrichtung, danach ein Strahl gegen feste Hindernisse –
-  hinter Deckung ist man sicher.
+- *Korkenknaller:* Zielhilfe im Kegel um die Zielrichtung (`assistDeg` 20°, 60 m), danach ein Strahl gegen
+  feste Hindernisse – hinter Deckung ist man sicher. Beim Zielen zeigt `ItemViews` auf jedem Ziel ein
+  Fadenkreuz (Sprite mit fester Bildschirmgrösse; rot und drehend, wenn eingerastet).
+- *Knallrohr:* Die Rakete startet in Brusthöhe und fliegt flach: `steerBlastRocket` hält sie 1,2 m über Gelände
+  bzw. Wasser (Steigen begrenzt), sucht im Flug einen Gegner im Kegel `seekDeg` bis `seekRange` und dreht mit
+  `homing` rad/s auf ihn ein. Zünder `fuseRadius`. Nur ganz nach unten gezielt (`jumpPitch`) wird es ein
+  Raketensprung.
+- *Feuerschläger:* setzt `fireClubLeft` (12 s, Nahkampf mit `meleeRange`-facher Reichweite und Knockout-Stufe
+  `meleeKo`) und `superShot`; der nächste Schlag wird ein Feuerball (`ball.fireball`): ohne Wind und Streuung,
+  lenkt waagrecht aufs Loch, beim ersten Aufprall `blast` mit `radius`/`ko`.
 
 - *Sniper (Adlerauge):* Halten öffnet das Zielfernrohr (`player.scoped`): langsamer laufen
   (`params.scopeSpeed`), feiner zielen (`sensitivity`, nahe einem Gegner zusätzlich `friction`). `stepLasers`
@@ -597,7 +619,16 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
   Messen: `npx tsx display/test/botprobe.ts 4 1 <Loch-Präfix>`.
 - **Biom-Look** (`display/src/render/biome.ts`) – pro Landschaft Bodenfarben, Himmel/Nebel/Licht, Wasserfarbe,
   Baumarten (Tanne/Laubbaum, Kaktus/Palme, verschneite Tanne), Felsen, Landschaft (Hügel, Wald, Berge oder
-  Tafelberge) und Kleinzeug (Gras, Blumen, Büsche). Unbekannte Biome sehen aus wie der Wald.
+  Tafelberge) und Kleinzeug (Gras, Blumen, Büsche). Unbekannte Biome sehen aus wie der Wald. Strand:
+  `land.sea` lässt die Landschaft hinter einem Sandstreifen ins Meer fallen (das Wasser reicht bis zum
+  Horizont), Vulkan: `water.lava` schaltet den Wasser-Shader auf fliessende Lava mit Kruste am Ufer (spielt sich
+  wie Wasser). `island` legt Erde, Fels und Hängendes unter schwebenden Inseln fest.
+- **Deko und Leben** (`display/src/render/decor.ts`) – pro Welt drei bis vier instanzierte Deko-Sorten ohne
+  Kollision (fern von Abschlag, Loch, Checkpoints, Boxen und Objekten), Schmetterlinge und Möwen (CPU,
+  instanziert), Schneefall und Glut (Punkte, Höhe im Shader aus der Zeit), Dampf über Schloten, rollende
+  Steppenläufer, Zuschauer am Grün und Schild/Bank/Ballwäscher am Abschlag. Feines heisst `fine` und fällt bei
+  vielen Kacheln weg.
+- **Zufällige Welten** (`courseHoleIds(TOUR_ID)`) – aus jedem Kurs ein zufälliges Loch, Kurse gemischt.
 
 ### Items (eigene Namen)
 
@@ -612,7 +643,7 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
 | Doppelter Espresso | Tempo-Boost | Common | ja |
 | Himmelspost | Orbitalschlag mit Zielpunkt | Epic | ja |
 | Omas Donnerbüchse | Schrotflinte für die Nähe, Rückstoss als Sprung-Boost | Rare | ja |
-| Düsen-Driver | nächster Schlag 180 % | Rare | ja |
+| Feuerschläger | 12 s brennender Schläger (Nahkampf weiter und stärker), nächster Schlag ein Feuerball (ersetzt den Düsen-Driver) | Rare | ja |
 | XXL-Brezel | Riesenwuchs | Epic | ja |
 | Paparazzo | Blitzkamera | Common | ja |
 | Nebelkerze | Unsichtbarkeit | Rare | ja |
@@ -706,6 +737,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 11 | Überarbeitung: längere Löcher, Box-Reihen mit Roulette, einheitliche Item-Steuerung, Sniper, Schrotflinte, Knockout-Flug; drei Items entfernt | **fertig** (Punkte 1–7) |
 | 11b | Spielzeug-Look (Stil bunter Jump-'n'-Run-Spiele nur als Vorbild): Toon-Licht, satte Paletten, runde Formen; Golfer mit grossem Kopf, Gesicht, Händen, Schuhen und Squash & Stretch; Landmarke pro Loch, schwebende Inseln, bewegliche Plattformen, versteckte Abkürzungen | **fertig** (Punkt 8) |
 | 12 | Schnellere Bewegung, Raketenwerfer, Bauchklatscher (eigene Figur statt einer bekannten Spielfigur), Comic-Effekte, Handy-Layout mit Minikarte in der Ecke, Kurs-Vorschau | **fertig** |
+| 13 | Zwei neue Welten (Strand, Vulkan) mit je drei langen Löchern, Deko und Leben in allen Welten, Zufällige Welten pro Match neu, Trickschuss-Tore und Hochabschlag, Item-Gewichte, flache Raketen, Fadenkreuz für Schuss und Schrotflinte, Feuerschläger, ruhigere Kurs-Vorschau | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.

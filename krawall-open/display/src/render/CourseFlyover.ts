@@ -119,7 +119,7 @@ export class CourseFlyover {
 
   update(dt: number): void {
     // Ein Hänger (z. B. Shader beim ersten Bild) lässt die Fahrt kurz langsamer laufen statt springen.
-    this.time = Math.min(this.duration, this.time + Math.min(dt, 1 / 30));
+    this.time = Math.min(this.duration, this.time + Math.min(dt, 0.1));
     this.apply();
   }
 

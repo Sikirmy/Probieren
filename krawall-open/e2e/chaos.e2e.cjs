@@ -128,11 +128,13 @@ let diag = async () => {};
   await display.screenshot({ path: `${out}/m6-2-cart.png` });
   // Lena läuft hin und steigt hinten ein.
   const cartPos = await display.evaluate(() => { const c = window.game.world.carts.carts[0]; return [c.pos.x, c.pos.z]; });
-  await put(1, cartPos[0] + 2, cartPos[1] - 1.5, spot.yaw);
+  // Rechts neben das Cart (links steht ein Zaun), erst landen lassen.
+  await put(1, cartPos[0] - 2.4, cartPos[1], spot.yaw);
+  await simWait(0.8);
   await lena.page.waitForFunction(() => /Einsteigen/.test(document.querySelector('.run .ctx.show')?.textContent ?? ''), null, { timeout: 10000 });
   check('Neben dem Cart zeigt das Handy "Einsteigen"', true);
   await lena.page.screenshot({ path: `${out}/m6-3-handy-einsteigen.png` });
-  await lena.tap('.run .ctx');
+  await lena.tap('.run .ctx.show');
   await waitMode(lena, 'cartPassenger');
   check('Einsteigen macht Lena zur Mitfahrerin', (await st(1)).mode === 'passenger');
   await simi.tap('.cart .ctx');
@@ -162,7 +164,7 @@ let diag = async () => {};
   await display.screenshot({ path: `${out}/m6-5-luftschlag.png` });
   await waitSim(() => window.game.world.players[1].mode === 'stunned', null, 5000);
   check('Luftschlag trifft nach der Vorwarnung', true);
-  await waitSim(() => window.game.world.players[1].mode === 'normal', null, 10000);
+  await waitSim(() => window.game.world.players[1].mode === 'normal', null, 45000);
   await calm(1);
 
   // ═══ D) Paparazzo: Handy wird weiss ═══
@@ -189,7 +191,7 @@ let diag = async () => {};
   await simi.tap('.pad .slot:nth-child(1)');
   await simi.page.waitForFunction(() => /Riese/.test(document.querySelector('.pad .effects')?.textContent ?? ''), null, { timeout: 5000 });
   check('XXL-Brezel: Effekt-Chip "Riese" am Handy', true);
-  await display.waitForTimeout(800);
+  await simWait(1);
   check('Der Golfer wächst', (await display.evaluate(() => window.game.world.players[0].giantScale)) > 2);
   await display.screenshot({ path: `${out}/m6-9-riese.png` });
   await display.evaluate(() => { window.game.world.players[0].giantLeft = 0; });

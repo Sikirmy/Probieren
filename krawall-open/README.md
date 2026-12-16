@@ -4,8 +4,21 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 12 – schnelleres Laufen, Raketenwerfer, Bauchklatscher, Comic-Effekte, neues Handy-Layout
-und Kurs-Vorschau.** Die Golfer laufen rund 40 % schneller (8,5 m/s), bremsen und wenden sofort, fallen nach
+**Stand: Meilenstein 13 – fünf Welten, Trickschuss-Tore, Item-Balance.** Zu Wald, Wüste und Schnee kommen zwei
+neue Welten mit je drei langen, schweren Löchern: **Korallenbucht** (Strand mit Meer bis zum Horizont, Stegen,
+Flössen und Inseln) und **Feuerschlund** (Vulkan mit fliessender Lava, Basaltplatten und Hängen zum Krater).
+Schwebende Inseln und Hindernisse sind jetzt echte Abkürzungen: **Trickschuss-Tore** (schwebende Ringe)
+schiessen Ball oder Spieler, die in Pfeilrichtung hindurchfliegen, im hohen Bogen bis kurz vor die Fahne –
+manche mit **Propeller**, durch dessen Lücke man genau treffen muss. Wer von einer Insel abschlägt, schlägt
+25 % weiter (**Hochabschlag**). **Zufällige Welten** mischt jedes Match neu: aus jeder Welt ein zufälliges Loch.
+Die Welten haben mehr Leben (Zuschauer am Grün, Schmetterlinge, Möwen, Schneefall, Glut in der Luft, Deko pro
+Welt, Schild und Bank am Abschlag), die Kurs-Vorschau ist ruhiger und länger. Items: Jedes Item hat ein eigenes
+Gewicht – Blitzkamera und Espresso kommen seltener, Schuss, Sniper, Raketen und Golfcart öfter. Raketen fliegen
+flach übers Gelände und lenken ein, Schuss (60 m) und Schrotflinte (18 m) haben ein **Fadenkreuz** und viel
+Zielhilfe, die Blitzkamera reicht 25 m, und der **Feuerschläger** ersetzt den Düsen-Driver.
+
+Aus **Meilenstein 12:** schnelleres Laufen, Raketenwerfer, Bauchklatscher, Comic-Effekte, neues Handy-Layout und
+Kurs-Vorschau. Die Golfer laufen rund 40 % schneller (8,5 m/s), bremsen und wenden sofort, fallen nach
 Sprüngen knackiger und legen sich in die Kurve. Neu ist das **Knallrohr** (Raketenwerfer mit Explosion und
 Raketensprung); der Riesensprung-Stiefel wird zum **Bauchklatscher**: flach durch die Luft, und beim Aufprall
 fliegt jeder im grossen Umkreis weit weg. Treffer zeigen Comic-Wörter im Zackenstern („KAWUMM!“), Explosionen
@@ -31,9 +44,9 @@ Statt Splitscreen gibt es auf Wunsch eine **Übersichtskamera** für alle. Golfe
 alberne Schläger und Ball-Spuren, die man durch Spielen freischaltet, und schicken **Emotes** vom Handy. Das
 Display spielt Musik und Geräusche. Die Welt hat einen Himmel mit Wolken, Hügel und Wald rund um den Platz,
 Wasser mit Schaum am Ufer, Gras und Blumen; die Golfer sind kompakte Spielzeugfiguren mit Umriss und Mimik.
-Drei Kurse mit eigener Landschaft stehen zur Wahl – **Moosgrund** (Wald), **Sonnenkessel** (Wüste mit Oase,
-Canyon und Dünen) und **Frostspitz** (Schnee mit Eissee, Gletscherspalten und Gipfel) – oder die **Grosse Tour**
-durch alle drei.
+Fünf Kurse mit eigener Landschaft stehen zur Wahl – **Moosgrund** (Wald), **Sonnenkessel** (Wüste mit Oase,
+Canyon und Dünen), **Frostspitz** (Schnee mit Eissee, Gletscherspalten und Gipfel), **Korallenbucht** (Strand)
+und **Feuerschlund** (Vulkan) – oder **Zufällige Welten**: jedes Match ein zufälliges Loch aus jeder Welt.
 Gezielt wird auf Wunsch per **Gyro** (Handy drehen), am Bildschirm können **Gamepads** mitspielen, und die
 Eingabe läuft, wo das WLAN es zulässt, **direkt per WebRTC** vom Handy zum Display.
 
@@ -85,7 +98,11 @@ Eingabe läuft, wo das WLAN es zulässt, **direkt per WebRTC** vom Handy zum Dis
 |---|---|
 | ![Wüstenloch Kaktusallee: grünes Fairway im orangen Sand, Kakteen und Palmen, eine Oase, schwebende Inseln mit Sandsteinzapfen und hinten ein riesiger Kaktus als Landmarke](docs/bild-wueste.png) | ![Schneeloch Gletscherspalte: grünes Fairway im Schnee, verschneite Tannen, eine Reihe Item-Boxen, hinten ein Eisschloss mit blauen Turmdächern als Landmarke](docs/bild-schnee.png) |
 
-![Handy, Reiter Match: unter den Modi vier Kurs-Karten – Moosgrund, Sonnenkessel (gewählt), Frostspitz und Grosse Tour](docs/bild-handy-kurswahl.png)
+| Korallenbucht (Strand) | Feuerschlund (Vulkan) |
+|---|---|
+| ![Strandloch Lagunenlauf: grünes Fairway zwischen weissen Sandstränden, Palmen und Sonnenschirme, eine türkise Lagune mit Holzsteg, schwebende Inseln über dem Meer und hinten ein rot-weisser Leuchtturm als Landmarke](docs/bild-strand.png) | ![Vulkanloch Kraterrand: grünes Fairway windet sich durch dunkles Aschegelände an zwei Lavaseen vorbei, kahle Bäume und Tannen, glühende Funken in der Luft, hinten der Glutturm als Landmarke vor orangem Himmel](docs/bild-vulkan.png) |
+
+![Handy, Reiter Match: unter den Modi die Kurs-Karten – Moosgrund, Sonnenkessel (gewählt), Frostspitz und die Tour (Bild aus Meilenstein 9; heute fünf Kurse und Zufällige Welten)](docs/bild-handy-kurswahl.png)
 
 Architektur, Datenmodelle und alle Nachrichtentypen: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
@@ -141,15 +158,17 @@ ersten Start „Zugriff zulassen“ wählen).
 - „Match starten“ ist erst frei, wenn alle verbundenen Spieler bereit sind. Ein getrenntes Handy hält die
   anderen nicht auf. Bots sind immer bereit.
 - Der VIP wählt im Reiter **Match** den **Kurs**; die Lobby am Display wechselt sofort in dessen Landschaft.
-  Jeder Kurs hat drei Löcher und wird bei 6, 9 oder 18 Löchern mehrmals hintereinander gespielt. Die
-  **Grosse Tour** nimmt reihum je ein Loch aus jedem Kurs: Schon bei 3 Löchern kommt jede Landschaft dran, bei 9
-  jedes Loch einmal.
+  Jeder Kurs hat drei Löcher und wird bei 6, 9 oder 18 Löchern mehrmals hintereinander gespielt.
+  **Zufällige Welten** wird bei jedem Match neu gemischt: aus jeder der fünf Welten ein zufälliges Loch, die
+  Welten in zufälliger Reihenfolge – so kommen nicht immer dieselben Strecken.
 
   | Kurs | Landschaft | Löcher |
   |---|---|---|
   | Moosgrund | Wald | Mooslichtung (Par 4, Brücken über den See oder aussen herum, Waldpfad als Abkürzung), Bachsprung (Par 3), Holzweg (Par 5, zwei Seen, viele Wege) |
   | Sonnenkessel | Wüste | Kaktusallee (Par 4, Oase, Dünenpfad als zweiter Weg), Canyonsprung (Par 3, Schlucht mit Brücke oder per Sprungpilz drüber), Dünenmeer (Par 5, Pfade über zwei Dünen) |
   | Frostspitz | Schnee | Eisbahn (Par 4, glatter Eissee als Abkürzung), Gletscherspalte (Par 3, zwei Spalten – Brücke oder Sprungpilz), Gipfelsturm (Par 5, bergauf, zwei Seitenpfade) |
+  | Korallenbucht | Strand | Lagunenlauf (Par 5, 355 m, aussen um die Lagune oder über den langen Steg), Palmenpfad (Par 4, 270 m, Bach mit Brücke, Bucht mit Floss), Schatzinsel (Par 5, 435 m, zwei Kanäle, das Grün hinter einem Graben) |
+  | Feuerschlund | Vulkan | Aschepfad (Par 4, 300 m, zwei Lavaflüsse mit Brücken), Lavafälle (Par 5, 380 m, bergauf zwischen Lavaseen), Kraterrand (Par 5, 450 m, um den Lavasee herum oder über den Steg mit fahrender Basaltplatte) |
 
   Wer in eine Schlucht oder Spalte fällt, landet wie im Wasser am letzten sicheren Punkt.
 - Die Löcher sind lang (Par 3 rund 155 m, Par 4 rund 215 m, Par 5 rund 310 m) und unterwegs voll: Reihen aus
@@ -165,7 +184,7 @@ ersten Start „Zugriff zulassen“ wählen).
 |---|---|
 | ⚔️ Jeder gegen jeden | alle Items, Nahkampf an – wie bisher |
 | 🤝 Teams | 2, 3 oder 4 Teams (Feuer, Wasser, Blitz, Wiese). Jeder Einlocher punktet fürs Team; das Team mit der höchsten Summe gewinnt, alle Mitglieder zählen als Sieger. **Eigenbeschuss** aus (Standard): Treffer auf Mitspieler prallen ab, Suchdackel und Luftschläge verschonen sie. |
-| ⛳ Pure Golf | nur die drei Items ohne Kampf (Käseglocke, Doppelter Espresso, Düsen-Driver), kein Nahkampf |
+| ⛳ Pure Golf | nur die Items ohne Kampf (Käseglocke, Doppelter Espresso), kein Nahkampf |
 | 🛠️ Eigene Regeln | Item-Liste (jedes Item an/aus), Nahkampf an/aus, Box-Respawn 2/4/8/15 s, Zeitfaktor 0,5–2× für Zeitlimit, Schlussphase und Verlängerung |
 
 Für alle Modi wählt der VIP ausserdem Wind, **Kamera** (Splitscreen oder Übersicht), Musik und Schatten. Im
@@ -201,8 +220,9 @@ in den Match-Einstellungen lassen sich leise Klick-Töne einschalten.
 
 Jedes Loch läuft so ab:
 
-1. **Kurs-Vorschau.** Die Kamera fliegt rund 9 Sekunden über das Loch: Rundblick über Fahne und Wahrzeichen,
-   Tiefflug die Bahn entlang zurück zum Abschlag, die Golfer winken, dann setzt sie hinter ihnen auf. Unten
+1. **Kurs-Vorschau.** Die Kamera zeigt das Loch in rund 15 Sekunden in fünf ruhigen Einstellungen mit
+   weichen Überblendungen: Überblick vom Abschlag, Gleitflug über die Bahn, das erste Trickschuss-Tor, ein
+   Bogen um die Fahne und zum Schluss die winkenden Golfer. Unten
    steht der Titel des Lochs mit Par und Länge. **Enter**, **Start** am Gamepad oder der VIP am Handy
    (**⏭ Überspringen**) kürzen ab.
 2. **Countdown** 3–2–1. Umsehen und Winkel wählen geht schon, laufen und schlagen noch nicht.
@@ -252,16 +272,16 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 |---|---|---|---|---|
 | 🐕 Suchdackel | Zielsuch-Rakete | Fliegt von selbst zum anvisierten Gegner (Antippen: der nächste vor dir) und schleudert ihn rund 15 m weit. Bäume geben Deckung, ein Hechtsprung weicht aus. | Ziel-Ring um den Gegner | selten |
 | 🤸 Bauchklatscher | Flug + Aufprall | Du hebst ab und fliegst flach wie ein Brett 8 bis 22 m weit. Beim Aufprall fliegt jeder im Umkreis von 7 m rund 30 m weit weg. Alle sehen vorher den blinkenden Einschlagkreis. | Flugbogen mit Einschlagkreis; ↕ ziehen = Weite | selten |
-| 🧨 Knallrohr | Raketen | Raketenwerfer, 2 Schuss: Die Rakete fliegt geradeaus und explodiert am Ziel, am Boden oder knapp (2 m) an jemandem vorbei. Volltreffer = 30 m, im Umkreis von 4,5 m 15 m. Unter die eigenen Füsse geschossen = Raketensprung. | Linie mit Explosionsring; ↕ ziehen = Höhe | selten |
-| 🍾 Korkenknaller | Schuss · 40 m | Ein Schuss, trifft sofort bis 40 m weit und schleudert den Gegner rund 15 m weg. | Linie | häufig |
+| 🧨 Knallrohr | Raketen | Raketenwerfer, 2 Schuss: Die Rakete fliegt flach übers Gelände (bis 80 m), lenkt auf den Gegner vor dir ein und explodiert am Ziel oder knapp (2,6 m) an jemandem vorbei. Volltreffer = 30 m, im Umkreis von 4,5 m 15 m. Ganz nach unten gezielt = Raketensprung. | Linie mit Fadenkreuz | selten |
+| 🍾 Korkenknaller | Schuss · 60 m | Ein Schuss, trifft sofort bis 60 m weit und schleudert den Gegner rund 15 m weg. Starke Zielhilfe: Das Fadenkreuz springt auf den Gegner vor dir. | Linie mit Fadenkreuz | häufig |
 | 🛡️ Käseglocke | Schild 6 s | 6 Sekunden lang prallt jeder Treffer an dir ab – sogar die Himmelspost. | wirkt sofort | selten |
 | 🛺 Caddy-Karre | Golfcart | Ein Golfcart erscheint vor dir und du sitzt am Steuer. Bis zu 7 fahren mit (E). Rammen schleudert weg, nach 45 s ist Schluss. | Platz vor dir | selten |
 | ☕ Doppelter Espresso | Tempo +40 % | 10 Sekunden lang 40 % schneller. Ein Treffer, und der Rausch ist vorbei. | wirkt sofort | häufig |
 | 🛰️ Himmelspost | Luftschlag | Luftschlag mit Vorwarnung (2,5 s): Wer im Kreis steht, fliegt rund 30 m weit. | Zielkreis mit Wurfbogen; ↕ ziehen = Entfernung | episch |
-| 💥 Omas Donnerbüchse | Schrot · 12 m | Breiter Kegel bis 12 m, trifft alle darin – je näher, desto weiter fliegen sie (bis 30 m). 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost. | Kegel | selten |
-| 🚀 Düsen-Driver | Superschlag 180 % | Dein nächster Schlag fliegt mit 180 % Kraft – aber etwas ungenauer. Der Schläger glüht, bis du schlägst. | wirkt sofort | selten |
+| 💥 Omas Donnerbüchse | Schrot · 18 m | Sehr breiter Kegel (80°) bis 18 m, trifft alle darin – je näher, desto weiter fliegen sie (bis 30 m). 2 Schuss, geht im Laufen und Springen; der Rückstoss schiebt dich weg und ist in der Luft ein Sprung-Boost. | Kegel | selten |
+| 🔥 Feuerschläger | Feuer + Feuerball | 12 s lang brennt dein Schläger: Jeder Schwung reicht weiter und schleudert Gegner rund 30 m weit. Dein nächster Schlag wird ein Feuerball: 30 % weiter, ohne Wind, lenkt in der Luft aufs Loch zu und explodiert beim ersten Aufprall (wer im Umkreis von 5 m steht, fliegt weg). | wirkt sofort | selten |
 | 🥨 XXL-Brezel | Riesenwuchs | 8 s lang 2,5-mal so gross und etwas schneller: Wen du berührst, der fliegt weg – Bälle auch. | wirkt sofort | episch |
-| 📸 Paparazzo | Blitz blendet | Blitzlicht in Blickrichtung (12 m): Kachel und Handy aller Getroffenen sind 3 s lang weiss. | Kegel | häufig |
+| 📸 Paparazzo | Blitz · 25 m | Blitzlicht in Blickrichtung (25 m): Kachel und Handy aller Getroffenen sind 3 s lang weiss. | Kegel | häufig |
 | 💨 Nebelkerze | Unsichtbar | Bis zu 10 s unsichtbar in den Kacheln der anderen – und kein Item kann dich anvisieren. Endet, wenn du schlägst, angreifst oder getroffen wirst. | wirkt sofort | selten |
 | 🔭 Adlerauge | Sniper · 150 m | Präzisionsgewehr mit Zielfernrohr (2 Schuss), siehe unten. Trifft genau aufs Fadenkreuz und schleudert 30 m weit. | Zielfernrohr | selten |
 | ⛈️ Miesepeter-Wolke | Gewitter | Eine Gewitterwolke folgt Gegnern 10 s lang und blitzt alle 1,5 s. | Zielkreis; ↕ ziehen = Entfernung | episch |
@@ -294,13 +314,14 @@ Einschlagkreis, **↕ ziehen** ändert die Weite. Der Golfer fliegt in Seitenlag
 Kreis steht, sieht ihn rot-weiss blinken, bekommt eine Warnung aufs Handy und kann noch weghechten. Beim
 Aufprall: Druckwellen, Staubkuppel, „KLATSCH!“ und Kamerastoss für alle in der Nähe.
 
-**🧨 Raketenwerfer (Knallrohr):** Antippen schiesst mit Zielhilfe auf die Brust des nächsten Gegners, Halten
-zielt geradeaus, **↕ ziehen** neigt das Rohr. Ganz nach unten gezogen und losgelassen: Die Rakete schlägt vor
-den eigenen Füssen ein und schleudert einen hoch (Raketensprung, ohne Knockout). Die Rakete ist rot-weiss, zieht
+**🧨 Raketenwerfer (Knallrohr):** Antippen schiesst mit Zielhilfe auf den nächsten Gegner, Halten zielt. Die
+Rakete fliegt flach in Brusthöhe übers Gelände (auch bergauf und bergab), sucht sich im Flug einen Gegner vor
+sich und lenkt sanft auf ihn ein. Ganz nach unten gezogen und losgelassen: Die Rakete schlägt vor den eigenen
+Füssen ein und schleudert einen hoch (Raketensprung, ohne Knockout). Die Rakete ist rot-weiss, zieht
 Rauch hinter sich her und explodiert mit Feuerball und Druckring.
 
 **💥 Schrotflinte (Donnerbüchse):** für die Nähe, feuert praktisch sofort – auch im Laufen und Springen. Der
-Kegel reicht 12 m und trifft alle darin; wer ganz nah steht, fliegt am weitesten. Jeder Schuss knallt mit
+sehr breite Kegel reicht 18 m und trifft alle darin, auf jedem liegt ein Fadenkreuz; wer ganz nah steht, fliegt am weitesten. Jeder Schuss knallt mit
 kurzem Standbild, Kamerastoss, Rauch, Ton und Vibration und schiebt den Schützen zurück – in der Luft wird
 daraus ein Sprung-Boost.
 
@@ -311,7 +332,7 @@ daraus ein Sprung-Boost.
 Alle Werte der Items stehen in [`shared/data/items.json`](shared/data/items.json) und `balancing.json`.
 
 Jedes Item hat eine eigene Geste am Golfer (werfen, anlegen, essen, hochhalten) und einen sichtbaren Effekt: ein
-roter Ring füllt sich vor dem Luftschlag, der Riese wächst, der Düsen-Driver lässt den Schläger glühen,
+roter Ring füllt sich vor dem Luftschlag, der Riese wächst, der Feuerschläger lässt den Schläger brennen,
 Unsichtbare sieht man selbst nur als Geist. Beim Einsammeln steigt das Symbol des Items auf einer Plakette in der
 Farbe seiner Seltenheit über dem Kopf auf, beim Einsetzen ebenso, dazu ein farbiger Ring am Boden. Wer
 getroffen wird, bekommt ein Comic-Wort im Zackenstern über den Kopf – „PLOPP!“, „WUMMS!“ oder „KAWUMM!“, je
@@ -373,7 +394,7 @@ Bots laufen auf dem kürzesten trockenen Weg zu ihrem Ball (auch über die Stege
 Schlag Richtung, Winkelstufe und Kraft selbst aus. Dafür rechnen sie vor, wo der Ball liegen bleibt, und
 berücksichtigen ihre eigene Ungenauigkeit: Ein Schlag über den See lohnt sich für sie nur, wenn er
 wahrscheinlich ankommt. Im Schnitt brauchen sie gut eine Minute und fünf Schläge pro Loch. Items setzen sie
-ein, wenn es passt (Käseglocke gegen den Suchdackel, Espresso und Golfcart auf langen Wegen, Düsen-Driver vor
+ein, wenn es passt (Käseglocke gegen den Suchdackel, Espresso und Golfcart auf langen Wegen, Feuerschläger vor
 dem Schlag, Brezel und Schrotflinte, wenn jemand nahe ist, Luftschlag und Wolke auf Gegner in Reichweite, den
 Sniper mit Zielfernrohr auf Gegner in freier Sicht), und kommt ihnen jemand in
 die Quere, schlagen sie manchmal zu. Wie genau sie zielen, wie lange sie überlegen und wie rauflustig sie
@@ -546,6 +567,8 @@ und ist reine Kulisse (keine Kollision):
 | Moosgrund | Windmühle (Flügel drehen sich) | Pilzhaus (Rauch aus dem Kamin) | Baumriese mit Baumhaus |
 | Sonnenkessel | Riesenkaktus (Blüte wippt) | Felsbogen | Sonnentempel (Sonne dreht sich) |
 | Frostspitz | Schneemann | Eisschloss (Fahnen flattern) | Seilbahn (Gondel fährt) |
+| Korallenbucht | Leuchtturm (Lichtkegel dreht sich) | Schiffswrack (Segel flattert) | Riesen-Sandburg mit Schaufel und Eimer |
+| Feuerschlund | Feuerberg (raucht, spuckt Glut) | Riesenschmiede (Hammer schlägt, Funken) | Glutturm (Kristallring dreht sich) |
 
 - **Schwebende Inseln** sind versteckte Abkürzungen: Ein Sprungpilz, oft hinter einem Felsen versteckt,
   schleudert auf die Insel; dort liegt eine Item-Box, und ein zweiter Pilz wirft einen weiter Richtung Loch.
@@ -554,7 +577,20 @@ und ist reine Kulisse (keine Kollision):
 - **Bewegliche Plattformen** – Flösse auf Bächen und Seen, Eisschollen über Spalten, Sandsteinplatten, ein
   Lift neben der Oase – fahren auf fester Bahn hin und her. Wer darauf steht, fährt mit; ein Ball, der darauf
   liegt, auch.
-- Über dem Horizont schweben weitere Deko-Inseln, teils mit Wasserfall.
+- Über dem Horizont schweben weitere Deko-Inseln, teils mit Wasserfall (am Vulkan: Lavafall).
+- **Trickschuss-Tore** machen Inseln und Hindernisse zu echten Abkürzungen. Jedes Loch hat zwei schwebende
+  Ringe; ein gepunkteter Bogen zeigt, wohin es geht. Fliegt ein Ball in Pfeilrichtung hindurch, schiesst ihn
+  das Tor ohne Wind im hohen Bogen in die Landezone (Zielscheibe) kurz vor der Fahne – „TRICKSCHUSS!“. Ein
+  Spieler, der hindurchspringt, fliegt ebenso mit. Der **freie Ring** hängt genau in der Flugbahn des
+  Sprungpilzes auf der Insel: Insel-Pilz nehmen, durch den Ring, und man landet vor dem Grün. Der zweite Ring
+  hat einen **Propeller**: Trifft der Ball die Nabe oder einen Flügel, prallt er zurück („KLONK!“) – nur wer
+  die Lücke trifft, kommt durch.
+- **Hochabschlag:** Wer seinen Ball von einer Insel (mindestens 2,5 m über Boden oder Wasser) schlägt, schlägt
+  25 % weiter („HOCHABSCHLAG!“).
+- **Mehr Leben:** Jede Welt hat eigene Deko (Pilze und Baumstümpfe, Krüge und Steppenläufer, Schneewehen und
+  Eiskristalle, Seesterne, Muscheln und Sonnenschirme, leuchtende Kristalle und dampfende Schlote), dazu
+  Schmetterlinge, kreisende Möwen, Schneefall, aufsteigende Glut und rollende Steppenläufer. Am Grün hüpfen
+  Zuschauer, am Abschlag stehen ein Schild mit Lochname und Par, eine Bank und ein Ballwäscher.
 
 ### Schatten und Leistung
 

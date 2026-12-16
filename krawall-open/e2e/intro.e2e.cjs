@@ -67,7 +67,8 @@ const check = (label, ok, detail = '') => { if (!ok) failed++; console.log(`${ok
   await display.evaluate(() => window.game.startHole());
   await display.waitForFunction(() => window.game.flyover, null, { timeout: 10000 });
   const t0 = Date.now();
-  await display.waitForFunction(() => !window.game.flyover, null, { timeout: 30000 }).then(() => check('Ohne Eingriff endet die Vorschau von selbst', true, `${((Date.now() - t0) / 1000).toFixed(1)} s`), () => check('Ohne Eingriff endet die Vorschau von selbst', false));
+  // Die Fahrt dauert gut 15 s Spielzeit; im Software-Renderer läuft sie langsamer.
+  await display.waitForFunction(() => !window.game.flyover, null, { timeout: 90000 }).then(() => check('Ohne Eingriff endet die Vorschau von selbst', true, `${((Date.now() - t0) / 1000).toFixed(1)} s`), () => check('Ohne Eingriff endet die Vorschau von selbst', false));
 
   check('Keine Fehler oder Warnungen in den Browser-Konsolen', logs.length === 0, logs.join('\n'));
   console.log(failed === 0 ? '\nALLE PRÜFUNGEN BESTANDEN' : `\n${failed} PRÜFUNG(EN) FEHLGESCHLAGEN`);
