@@ -301,6 +301,23 @@ export function buildTerrain(hole: HoleDef): Terrain {
 }
 
 /** Startplatz `index` von `count` Spielern: nebeneinander, quer zur Blickrichtung des Abschlags. */
+/**
+ * Alle Item-Boxen eines Lochs: die einzelnen und die der Reihen. Reihen ohne `angle` liegen quer zur
+ * Richtung aufs Loch, die Boxen im Abstand `spacing` (Standard 2,6 m) um die Mitte verteilt.
+ */
+export function itemBoxPositions(hole: HoleDef): { x: number; z: number; row: boolean }[] {
+  const spots = hole.itemSpawns.map((s) => ({ x: s.x, z: s.z, row: false }));
+  for (const row of hole.itemRows ?? []) {
+    const yaw = row.angle !== undefined ? row.angle * DEG2RAD : Math.atan2(hole.hole.x - row.x, hole.hole.z - row.z) + Math.PI / 2;
+    const spacing = row.spacing ?? 2.6;
+    for (let i = 0; i < row.count; i++) {
+      const offset = (i - (row.count - 1) / 2) * spacing;
+      spots.push({ x: row.x + Math.sin(yaw) * offset, z: row.z + Math.cos(yaw) * offset, row: true });
+    }
+  }
+  return spots;
+}
+
 export function teePosition(hole: HoleDef, terrain: Terrain, index: number, count: number): Vec3 & { yaw: number } {
   const yaw = hole.tee.yaw * DEG2RAD;
   const spacing = hole.tee.spacing ?? 1.6;

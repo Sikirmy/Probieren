@@ -327,6 +327,14 @@ export class Sound {
     this.tone(330, 0.14, { type: 'square', volume: 0.06, slideTo: 660 });
   }
 
+  /** Sprungpilz: gummiges Boing (der Ball klingt höher und leiser). */
+  boing(ball = false): void {
+    if (!this.ready(ball ? 'boingBall' : 'boing', 0.08)) return;
+    const f = ball ? 300 : 150;
+    this.tone(f, 0.32, { type: 'sine', volume: ball ? 0.12 : 0.22, slideTo: f * 3.2 });
+    this.tone(f * 1.5, 0.18, { type: 'triangle', volume: ball ? 0.05 : 0.08, slideTo: f * 4, at: 0.03 });
+  }
+
   pickup(): void {
     if (!this.ready('pickup', 0.05)) return;
     this.jingle([76, 79, 84], 0.05, 'square', 0.12);

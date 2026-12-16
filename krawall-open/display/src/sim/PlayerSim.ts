@@ -128,6 +128,7 @@ export class PlayerSim {
   private shotCooldown = 0;
   private prevShotHeld = false;
   private coyote = 0;
+  private padCooldown = 0;
   private jumpBuffer = 0;
   private diveLeft = 0;
   private diveX = 0;
@@ -358,6 +359,16 @@ export class PlayerSim {
     if (this.grounded) {
       this.vel.y = 0;
       this.launched = false;
+    }
+    // Sprungpilz: schleudert hoch und in seine Richtung.
+    this.padCooldown -= dt;
+    if (this.grounded && this.mode === 'normal' && this.padCooldown <= 0) {
+      const pad = sim.padUnder(pos.x, pos.y, pos.z);
+      if (pad) {
+        this.launch(pad.dirX * pad.forward, pad.up, pad.dirZ * pad.forward);
+        this.padCooldown = sim.bal.pads.cooldown;
+        sim.emit({ type: 'pad', playerId: this.id, index: pad.index, pos: { x: pos.x, y: pos.y, z: pos.z }, who: 'player' });
+      }
     }
     else if (jumping && move.y < this.vel.y * dt * 0.5) this.vel.y = 0; // Kopf angestossen
 

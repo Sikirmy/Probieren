@@ -279,6 +279,43 @@ describe('Spielersteuerung', () => {
   });
 });
 
+describe('Sprungpilz', () => {
+  // Pilz bei z 20, schleudert nach +X (rot 90°).
+  const padHole = () => flatHole('fairway', { props: [{ type: 'pad', x: 0, z: 20, size: [1.6, 0.5], rot: 90, surface: 'wood' }] });
+
+  it('schleudert den Golfer hoch und in Pilzrichtung, einmal pro Betreten', () => {
+    const h = createHarness(padHole());
+    const player = h.sim.players[0];
+    player.teleport(0, h.sim.groundY(0, 16), 16, 0);
+    h.intent.moveY = 1;
+    let peak = 0;
+    h.runUntil(() => h.events.some((e) => e.type === 'pad'), 3);
+    h.intent.moveY = 0;
+    expect(h.events.find((e) => e.type === 'pad')).toMatchObject({ playerId: 'p1', who: 'player', index: 0 });
+    h.run(0.6, () => (peak = Math.max(peak, player.pos.y)));
+    expect(peak).toBeGreaterThan(3);
+    expect(player.vel.x).toBeGreaterThan(h.bal.pads.forward * 0.8);
+    h.runUntil(() => player.grounded, 3);
+    // Landet rund forward · Flugzeit weiter in +X, nicht wieder auf dem Pilz.
+    expect(player.pos.x).toBeGreaterThan(10);
+    expect(h.events.filter((e) => e.type === 'pad')).toHaveLength(1);
+  });
+
+  it('lässt einen rollenden Ball hochhüpfen, er behält sein Tempo nach vorn', () => {
+    const h = createHarness(padHole());
+    const ball = h.sim.players[0].ball;
+    ball.place(0, h.sim.groundY(0, 12) + ball.radius + 0.02, 12);
+    ball.launch({ x: 0, y: 0, z: 9 }, 0, 'p1');
+    let peak = 0;
+    h.runUntil(() => h.events.some((e) => e.type === 'pad'), 3);
+    expect(h.events.find((e) => e.type === 'pad')).toMatchObject({ who: 'ball' });
+    h.run(0.5, () => (peak = Math.max(peak, ball.pos.y)));
+    expect(peak).toBeGreaterThan(2);
+    h.runUntil(() => ball.phase !== 'moving', 20);
+    expect(ball.pos.z).toBeGreaterThan(24);
+  });
+});
+
 describe('Loch "Mooslichtung"', () => {
   const hole = getHole('wald-01');
 
@@ -343,16 +380,16 @@ describe('Loch "Mooslichtung"', () => {
     const h = createHarness(hole);
     const player = h.sim.players[0];
     // Start am Südufer vor der ersten Brücke, Blick entlang der Brücke
-    player.teleport(6, h.sim.groundY(6, 34), 34, Math.atan2(2, 29));
+    player.teleport(6, h.sim.groundY(6, 46), 46, Math.atan2(2, 39));
     h.intent.moveY = 1;
-    h.run(6);
+    h.run(8.5);
     expect(player.mode).toBe('normal');
-    expect(player.pos.z).toBeGreaterThan(64);
+    expect(player.pos.z).toBeGreaterThan(90);
     expect(h.sim.terrain.surfaceAt(player.pos.x, player.pos.z)).toBe('fairway');
-    player.teleport(8, h.sim.groundY(8, 77), 77, Math.atan2(2, 33));
-    h.run(7);
+    player.teleport(8, h.sim.groundY(8, 104), 104, Math.atan2(2, 44.5));
+    h.run(9);
     expect(player.mode).toBe('normal');
-    expect(player.pos.z).toBeGreaterThan(112);
+    expect(player.pos.z).toBeGreaterThan(153);
   });
 
   it('lässt den Ball am steilen Randwall hinunterrollen', () => {

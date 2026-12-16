@@ -94,6 +94,7 @@ export type SimEvent =
   | { type: 'respawn'; playerId: PlayerId; pos: Vec3 }
   | { type: 'checkpoint'; playerId: PlayerId; index: number }
   | { type: 'jump'; playerId: PlayerId }
+  | { type: 'pad'; playerId: PlayerId; index: number; pos: Vec3; who: 'player' | 'ball' }
   | { type: 'dive'; playerId: PlayerId }
   /** Ein Spieler wurde getroffen (oder hat den Treffer abgewehrt). `by` = Verursacher, falls es einen gibt. */
   | { type: 'hit'; playerId: PlayerId; by: PlayerId | null; cause: HitCause; result: HitResult; ko: number; pos: Vec3 }

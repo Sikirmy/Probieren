@@ -29,6 +29,19 @@ export function koLevel(value: number | undefined): KoLevel {
 /** Abstand Spieler -> Ball beim Abschlag und nach einem Reset. */
 const BALL_AHEAD = 1.3;
 
+export interface PadInstance {
+  /** Index in hole.props (für die Grafik). */
+  index: number;
+  x: number;
+  z: number;
+  top: number;
+  r: number;
+  dirX: number;
+  dirZ: number;
+  forward: number;
+  up: number;
+}
+
 export class SimWorld {
   readonly world: RAPIER.World;
   readonly characterController: RAPIER.KinematicCharacterController;
@@ -37,6 +50,8 @@ export class SimWorld {
   /** Mittelpunkt des Lochs auf Höhe des Grüns. */
   readonly holePos: Vec3;
   readonly checkpoints: Vec3[];
+  /** Sprungpilze des Lochs: Oberkante, Radius und Abwurf (Richtung schon als Vektor). */
+  readonly pads: PadInstance[] = [];
   readonly players: PlayerSim[] = [];
   readonly balls: BallSim[] = [];
   /** Ereignisse seit dem letzten Leeren; der Aufrufer holt sie mit drainEvents(). */
@@ -83,8 +98,24 @@ export class SimWorld {
     );
     this.terrainHandle = terrainCollider.handle;
 
-    for (const prop of hole.props) {
+    for (const [index, prop] of hole.props.entries()) {
       const y = this.propCenterY(prop);
+      if (prop.type === 'pad') {
+        const dir = (prop.rot ?? 0) * DEG2RAD;
+        this.pads.push({
+          index,
+          x: prop.x,
+          z: prop.z,
+          top: y + prop.size[1] / 2,
+          r: prop.size[0],
+          dirX: Math.sin(dir),
+          dirZ: Math.cos(dir),
+          forward: prop.launch?.[0] ?? bal.pads.forward,
+          up: prop.launch?.[1] ?? bal.pads.up,
+        });
+        // Kein fester Körper: Der Pilz ist eine Auslösefläche auf dem Boden, Bälle rollen ungehindert drauf.
+        continue;
+      }
       const yaw = (prop.rot ?? 0) * DEG2RAD;
       const pitch = (prop.pitch ?? 0) * DEG2RAD;
       const desc =
@@ -132,10 +163,22 @@ export class SimWorld {
     this.carts = new CartSystem(this);
   }
 
+  /** Sprungpilz unter diesem Punkt (Füsse bzw. Ballunterkante), sonst null. */
+  padUnder(x: number, y: number, z: number): PadInstance | null {
+    for (const pad of this.pads) {
+      const dy = y - pad.top;
+      if (dy < -0.3 || dy > 0.45) continue;
+      if ((x - pad.x) ** 2 + (z - pad.z) ** 2 <= pad.r * pad.r) return pad;
+    }
+    return null;
+  }
+
   /** Höhe der Objektmitte: aus der Datei oder auf dem Terrain stehend (leicht eingesunken). */
   propCenterY(prop: HoleDef['props'][number]): number {
     if (prop.y !== undefined) return prop.y;
-    const height = prop.type === 'box' ? prop.size[1] : prop.size[1];
+    // Sprungpilz: Auslösefläche 10 cm über dem Boden.
+    if (prop.type === 'pad') return this.terrain.heightAt(prop.x, prop.z) + 0.1 - prop.size[1] / 2;
+    const height = prop.size[1];
     return this.terrain.heightAt(prop.x, prop.z) + height / 2 - 0.3;
   }
 

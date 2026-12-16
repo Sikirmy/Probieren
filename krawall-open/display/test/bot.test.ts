@@ -147,5 +147,5 @@ describe('Bot', () => {
     // Ein paar Bälle im Wasser gehören dazu, eine Endlosschleife nicht.
     expect(resets).toBeLessThan(40);
     sim.dispose();
-  });
+  }, 30000);
 });

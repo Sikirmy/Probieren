@@ -61,7 +61,7 @@ describe('Ablauf eines Lochs', () => {
     expect(types(run(bal.match.introCountdown + 0.05))).toEqual(['tick3', 'tick2', 'tick1', 'go']);
     expect(match.phase).toBe('playing');
     expect(match.active).toBe(true);
-    expect(match.phaseLeft).toBeCloseTo(240, 0);
+    expect(match.phaseLeft).toBeCloseTo(bal.match.timeLimitByPar['4'], 0);
     expect(match.holeTime).toBeLessThan(0.1);
   });
 
@@ -302,9 +302,9 @@ describe('Ablauf eines Matches', () => {
   });
 
   it('teilt sich den Sieg bei Punktgleichheit', () => {
-    const { match, run } = setup(['a', 'b'], ['h1']);
+    const { match, run, bal } = setup(['a', 'b'], ['h1']);
     run(3.1);
-    run(240.1 + 20.1);
+    run(bal.match.timeLimitByPar['4'] + 0.1 + 20.1);
     expect(match.phase).toBe('holeResult');
     expect(match.winners()).toEqual(['a', 'b']);
   });

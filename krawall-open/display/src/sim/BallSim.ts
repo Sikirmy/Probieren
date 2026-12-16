@@ -260,6 +260,15 @@ export class BallSim {
       this.restTimer = 0;
     }
 
+    // Sprungpilz: Der Ball hüpft hoch und behält sein Tempo nach vorn.
+    const pad = sim.pads.length > 0 ? sim.padUnder(pos.x, pos.y - this.radius, pos.z) : null;
+    if (pad && v.y < sim.bal.pads.ballUp * 0.5) {
+      v.y = sim.bal.pads.ballUp;
+      this.restTimer = 0;
+      changed = true;
+      sim.emit({ type: 'pad', playerId: this.ownerId, index: pad.index, pos: { ...pos }, who: 'ball' });
+    }
+
     if (this.lipCooldown > 0) this.lipCooldown -= dt;
     if (this.checkHole(v)) return;
     if (this.checkHazards()) return;

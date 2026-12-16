@@ -175,6 +175,12 @@
     "arcDeg": 240,
     "ko": 1
   },
+  "pads": {
+    "forward": 13,
+    "up": 15,
+    "ballUp": 11,
+    "cooldown": 0.4
+  },
   "knockout": {
     "levels": [
       {
@@ -230,9 +236,9 @@
     "holes": 3,
     "introCountdown": 3,
     "timeLimitByPar": {
-      "3": 180,
-      "4": 240,
-      "5": 300
+      "3": 230,
+      "4": 310,
+      "5": 390
     },
     "finishCountdown": 30,
     "overtime": 20,

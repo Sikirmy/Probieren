@@ -4,8 +4,8 @@
 // Wirkungen stehen unten in HANDLERS, Objekte mit eigener Lebenszeit (Dackel, Luftschläge, Wolken)
 // laufen in step().
 
-import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff } from '@krawall/shared';
-import type { HoleDef, ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
+import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff, itemBoxPositions } from '@krawall/shared';
+import type { ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
 import type { PlayerSim } from './PlayerSim';
 import { koLevel, type SimWorld } from './SimWorld';
 
@@ -127,26 +127,12 @@ export class ItemSystem {
 
   constructor(readonly sim: SimWorld) {
     this.enabled = ITEMS.filter((item) => HANDLERS[item.id] !== undefined).map((item) => item.id);
-    this.crates = ItemSystem.cratePositions(sim.hole).map((spot, index) => ({
+    this.crates = itemBoxPositions(sim.hole).map((spot, index) => ({
       index,
       pos: { x: spot.x, y: sim.groundY(spot.x, spot.z) + CRATE_HOVER, z: spot.z },
       respawnLeft: 0,
       row: spot.row,
     }));
-  }
-
-  /** Alle Boxen eines Lochs: die einzelnen und die der Reihen (quer zum Weg aufs Loch, falls kein Winkel). */
-  static cratePositions(hole: HoleDef): { x: number; z: number; row: boolean }[] {
-    const spots = hole.itemSpawns.map((s) => ({ x: s.x, z: s.z, row: false }));
-    for (const row of hole.itemRows ?? []) {
-      const yaw = row.angle !== undefined ? row.angle * DEG2RAD : Math.atan2(hole.hole.x - row.x, hole.hole.z - row.z) + Math.PI / 2;
-      const spacing = row.spacing ?? 2.6;
-      for (let i = 0; i < row.count; i++) {
-        const offset = (i - (row.count - 1) / 2) * spacing;
-        spots.push({ x: row.x + Math.sin(yaw) * offset, z: row.z + Math.cos(yaw) * offset, row: true });
-      }
-    }
-    return spots;
   }
 
   /** Ist dieses Item schon umgesetzt? (Die übrigen stehen als Daten bereit.) */

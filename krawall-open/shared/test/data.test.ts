@@ -12,6 +12,7 @@ import {
   SURFACE_TYPES,
   buildTerrain,
   generateScatter,
+  itemBoxPositions,
   teePosition,
 } from '../src/index';
 
@@ -56,12 +57,30 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     expect([...COURSES.values()].some((c) => c.holes.includes(hole.id))).toBe(true);
   });
 
-  it('hat Par 3–5, 2–4 Checkpoints und 6–12 Item-Spawns', () => {
+  it('hat Par 3–5, 2–4 Checkpoints, 3–6 Box-Reihen à 3–5 und 4–12 Einzelboxen', () => {
     expect([3, 4, 5]).toContain(hole.par);
     expect(hole.checkpoints.length).toBeGreaterThanOrEqual(2);
     expect(hole.checkpoints.length).toBeLessThanOrEqual(4);
-    expect(hole.itemSpawns.length).toBeGreaterThanOrEqual(6);
+    expect(hole.itemRows?.length ?? 0).toBeGreaterThanOrEqual(3);
+    expect(hole.itemRows?.length ?? 0).toBeLessThanOrEqual(6);
+    for (const row of hole.itemRows ?? []) {
+      expect(row.count).toBeGreaterThanOrEqual(3);
+      expect(row.count).toBeLessThanOrEqual(5);
+    }
+    expect(hole.itemSpawns.length).toBeGreaterThanOrEqual(4);
     expect(hole.itemSpawns.length).toBeLessThanOrEqual(12);
+  });
+
+  it('ist lang genug und hat Sprungpilze und Hindernisse auf dem Weg', () => {
+    // Abschlag bis Loch: Par 3 ≥ 140 m, Par 4 ≥ 200 m, Par 5 ≥ 300 m (vorher rund 110 / 155 / 230 m).
+    const length = Math.hypot(hole.hole.x - hole.tee.x, hole.hole.z - hole.tee.z);
+    expect(length).toBeGreaterThanOrEqual({ 3: 140, 4: 200, 5: 300 }[hole.par]);
+    expect(hole.props.filter((p) => p.type === 'pad').length).toBeGreaterThanOrEqual(1);
+    expect(hole.props.filter((p) => p.type !== 'pad').length).toBeGreaterThanOrEqual(5);
+    for (const pad of hole.props.filter((p) => p.type === 'pad')) {
+      expect(dry(pad), JSON.stringify(pad)).toBe(true);
+      expect(terrain.inBounds(pad.x, pad.z, 10)).toBe(true);
+    }
   });
 
   it('hat das Loch auf dem Grün und trocken', () => {
@@ -78,8 +97,8 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     }
   });
 
-  it('hat Checkpoints und Item-Spawns auf trockenem Boden im Feld', () => {
-    for (const p of [...hole.checkpoints, ...hole.itemSpawns]) {
+  it('hat Checkpoints und Item-Boxen auf trockenem Boden im Feld', () => {
+    for (const p of [...hole.checkpoints, ...itemBoxPositions(hole)]) {
       expect(terrain.inBounds(p.x, p.z, 10), JSON.stringify(p)).toBe(true);
       expect(dry(p), JSON.stringify(p)).toBe(true);
       expect(terrain.surfaceAt(p.x, p.z), JSON.stringify(p)).not.toBe('water');

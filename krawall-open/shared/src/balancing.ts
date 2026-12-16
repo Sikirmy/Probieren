@@ -122,6 +122,8 @@ export interface Balancing {
     /** Öffnungswinkel des Schwungs in Grad, um die Blickrichtung des Golfers. */
     arcDeg: number;
   };
+  /** Sprungpilze: Abwurf von Spielern (vorwärts in Pilz-Richtung, hoch) und Hochprall des Balls in m/s. */
+  pads: { forward: number; up: number; ballUp: number; cooldown: number };
   /**
    * Knockout: Wer getroffen wird, fliegt als Ragdoll davon. Stufe 1–3 = leicht, mittel, stark
    * (Flugweite auf ebenem Boden in m und Abflugwinkel).

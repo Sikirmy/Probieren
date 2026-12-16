@@ -260,17 +260,19 @@ export interface TerrainNoise {
 
 export type TerrainOp = TerrainEllipse | TerrainRect | TerrainPath | TerrainNoise;
 
-/** Festes Objekt mit Kollision (Brücke, Mauer, Fels, Rampe). */
+/** Festes Objekt mit Kollision (Brücke, Mauer, Fels, Rampe) oder ein Sprungpilz (`pad`). */
 export interface PropDef {
-  type: 'box' | 'cylinder';
+  type: 'box' | 'cylinder' | 'pad';
   x: number;
   z: number;
   /** Absolute Höhe der Objektmitte. Fehlt sie, steht das Objekt auf dem Terrain. */
   y?: number;
-  /** box: Kantenlängen [x, y, z]; cylinder: [radius, höhe]. */
+  /** box: Kantenlängen [x, y, z]; cylinder und pad: [radius, höhe]. */
   size: number[];
-  /** Drehung um Y in Grad. */
+  /** Drehung um Y in Grad (pad: Richtung, in die er schleudert; 0 = +Z). */
   rot?: number;
+  /** Nur pad: Abwurf [vorwärts, hoch] in m/s. Standard aus balancing.pads. */
+  launch?: [number, number];
   /** Neigung um die lokale X-Achse in Grad (Rampen). */
   pitch?: number;
   surface: SurfaceType;
@@ -299,7 +301,6 @@ export interface HazardVolume {
   max: Vec3;
 }
 
-/** Ein Loch als Daten-Datei (data/courses/<kurs>/<loch>.json). */
 /** Reihe aus Item-Boxen quer über den Weg. */
 export interface ItemRow {
   x: number;
@@ -309,6 +310,7 @@ export interface ItemRow {
   spacing?: number;
 }
 
+/** Ein Loch als Daten-Datei (data/courses/<kurs>/<loch>.json). */
 export interface HoleDef {
   id: string;
   name: string;

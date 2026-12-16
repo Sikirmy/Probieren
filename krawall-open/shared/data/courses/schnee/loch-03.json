@@ -3,7 +3,7 @@
   "name": "Gipfelsturm",
   "biome": "schnee",
   "par": 5,
-  "bounds": { "minX": -80, "maxX": 80, "minZ": -24, "maxZ": 250 },
+  "bounds": { "minX": -80, "maxX": 80, "minZ": -24, "maxZ": 339 },
   "cell": 2,
   "waterLevel": null,
   "killY": -12,
@@ -13,46 +13,92 @@
   "terrain": [
     { "op": "noise", "amp": 1.4, "scale": 26, "seed": 101 },
     { "op": "noise", "amp": 0.35, "scale": 8, "seed": 102 },
-
-    { "op": "ellipse", "x": -6, "z": 150, "rx": 50, "rz": 30, "h": 7.0, "blend": 40 },
-    { "op": "ellipse", "x": 0, "z": 222, "rx": 46, "rz": 22, "h": 10.0, "blend": 40 },
-
+    { "op": "ellipse", "x": -6, "z": 203.9, "rx": 50.0, "rz": 40.5, "h": 7.0, "blend": 40 },
+    { "op": "ellipse", "x": 0, "z": 301.1, "rx": 46.0, "rz": 29.7, "h": 10.0, "blend": 40 },
     { "op": "ellipse", "x": 0, "z": -4, "rx": 10, "rz": 7, "h": 3.0, "blend": 6, "surface": "fairway" },
-    { "op": "path", "pts": [[0, 2, 2.8], [18, 40, 3.4], [24, 80, 4.6], [4, 120, 6.4], [-22, 156, 8.2], [-16, 190, 9.6], [0, 210, 10.6]], "w": 16, "blend": 7, "surface": "fairway" },
-
-    { "op": "ellipse", "x": 2, "z": 222, "rx": 15, "rz": 11, "h": 11.0, "blend": 6, "slope": [0.01, -0.012], "surface": "green" },
-
-    { "op": "ellipse", "x": 34, "z": 60, "rx": 6, "rz": 9, "rot": 15, "dh": -0.7, "blend": 3, "surface": "sand" },
-    { "op": "ellipse", "x": -10, "z": 132, "rx": 5, "rz": 7, "rot": -20, "dh": -0.7, "blend": 3, "surface": "sand" },
-    { "op": "ellipse", "x": 18, "z": 226, "rx": 5, "rz": 3.5, "rot": 20, "dh": -0.7, "blend": 3, "surface": "sand" },
-    { "op": "ellipse", "x": -14, "z": 214, "rx": 4.5, "rz": 6, "rot": -10, "dh": -0.7, "blend": 3, "surface": "sand" }
+    {
+      "op": "path",
+      "pts": [
+        [0, 4.1, 2.8],
+        [18, 55.4, 3.4],
+        [24, 109.4, 4.6],
+        [4, 163.4, 6.4],
+        [-22, 212.0, 8.2],
+        [-16, 257.9, 9.6],
+        [0, 284.9, 10.6]
+      ],
+      "w": 16,
+      "blend": 7,
+      "surface": "fairway"
+    },
+    { "op": "path", "pts": [[24, 112], [40, 148], [22, 192]], "w": 7, "blend": 3, "surface": "fairway" },
+    { "op": "path", "pts": [[-22, 214], [-40, 240], [-18, 268]], "w": 7, "blend": 3, "surface": "fairway" },
+    {
+      "op": "ellipse",
+      "x": 2,
+      "z": 301.1,
+      "rx": 15.0,
+      "rz": 11,
+      "h": 11.0,
+      "blend": 6,
+      "slope": [0.01, -0.012],
+      "surface": "green"
+    },
+    { "op": "ellipse", "x": 34, "z": 82.4, "rx": 6, "rz": 9, "rot": 15, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -10, "z": 179.6, "rx": 5, "rz": 7, "rot": -20, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": 18, "z": 306.5, "rx": 5, "rz": 3.5, "rot": 20, "dh": -0.7, "blend": 3, "surface": "sand" },
+    { "op": "ellipse", "x": -14, "z": 290.3, "rx": 4.5, "rz": 6, "rot": -10, "dh": -0.7, "blend": 3, "surface": "sand" }
   ],
   "props": [
-    { "type": "cylinder", "x": 42, "z": 100, "size": [2.6, 4.2], "surface": "rock" },
-    { "type": "cylinder", "x": -40, "z": 120, "size": [2.2, 3.4], "surface": "rock" },
-    { "type": "cylinder", "x": 26, "z": 180, "size": [2.0, 3.2], "surface": "rock" }
+    { "type": "cylinder", "x": 42, "z": 136.4, "size": [2.6, 4.2], "surface": "rock" },
+    { "type": "cylinder", "x": -40, "z": 163.4, "size": [2.2, 3.4], "surface": "rock" },
+    { "type": "cylinder", "x": 26, "z": 244.4, "size": [2.0, 3.2], "surface": "rock" },
+    { "type": "pad", "x": 38, "z": 146, "size": [1.6, 0.5], "rot": -25, "surface": "wood", "color": "#ff4f7b" },
+    { "type": "pad", "x": -38, "z": 236, "size": [1.6, 0.5], "rot": 25, "surface": "wood", "color": "#ff4f7b" },
+    { "type": "cylinder", "x": 14, "z": 46, "size": [1.5, 2.4], "surface": "rock" },
+    { "type": "cylinder", "x": 26, "z": 122, "size": [1.5, 2.4], "surface": "rock" },
+    { "type": "cylinder", "x": -6, "z": 186, "size": [1.5, 2.4], "surface": "rock" },
+    { "type": "cylinder", "x": -14, "z": 260, "size": [1.4, 2.2], "surface": "rock" },
+    { "type": "box", "x": 18, "z": 98, "size": [6, 1.0, 0.8], "rot": 15, "surface": "rock" }
   ],
   "scatter": [
-    { "kind": "tree", "count": 140, "seed": 103, "surfaces": ["rough"], "clearance": 5, "minSpacing": 5, "scale": [0.8, 1.6] },
-    { "kind": "rock", "count": 40, "seed": 104, "surfaces": ["rough", "sand"], "clearance": 3, "minSpacing": 9, "scale": [0.7, 1.8] }
+    {
+      "kind": "tree",
+      "count": 189,
+      "seed": 103,
+      "surfaces": ["rough"],
+      "clearance": 5,
+      "minSpacing": 5,
+      "scale": [0.8, 1.6]
+    },
+    {
+      "kind": "rock",
+      "count": 54,
+      "seed": 104,
+      "surfaces": ["rough", "sand"],
+      "clearance": 3,
+      "minSpacing": 9,
+      "scale": [0.7, 1.8]
+    }
   ],
   "tee": { "x": 0, "z": -4, "yaw": 0, "spacing": 2.1 },
-  "hole": { "x": 2, "z": 224 },
-  "checkpoints": [
-    { "x": 22, "z": 64 },
-    { "x": 0, "z": 126 },
-    { "x": -18, "z": 182 }
-  ],
+  "hole": { "x": 2, "z": 304 },
+  "checkpoints": [{ "x": 22, "z": 88 }, { "x": 0, "z": 172 }, { "x": -18, "z": 247 }],
   "itemSpawns": [
-    { "x": 8, "z": 20 },
-    { "x": 20, "z": 48 },
-    { "x": 22, "z": 92 },
-    { "x": 10, "z": 112 },
-    { "x": -14, "z": 146 },
-    { "x": -20, "z": 168 },
-    { "x": -6, "z": 200 },
-    { "x": 14, "z": 212 }
+    { "x": 20, "z": 66 },
+    { "x": 22, "z": 126 },
+    { "x": -14, "z": 198 },
+    { "x": 14, "z": 288 },
+    { "x": 40, "z": 150 },
+    { "x": -40, "z": 242 }
   ],
   "hazards": [],
-  "wind": { "min": 2, "max": 5 }
+  "wind": { "min": 2, "max": 5 },
+  "itemRows": [
+    { "x": 6, "z": 26, "count": 4 },
+    { "x": 22, "z": 80, "count": 4 },
+    { "x": 8, "z": 152, "count": 4 },
+    { "x": -20, "z": 226, "count": 4 },
+    { "x": -8, "z": 272, "count": 3 }
+  ]
 }

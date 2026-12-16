@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { DEG2RAD, SURFACE_TYPES, hash2, teePosition, valueNoise2D } from '@krawall/shared';
+import type { HoleDef } from '@krawall/shared';
 import type { SimWorld } from '../sim/SimWorld';
 import { disposeObject } from './dispose';
 import { buildSurroundings } from './Surroundings';
@@ -16,6 +17,7 @@ export class CourseView {
   readonly root = new THREE.Group();
   private readonly checkpointMarkers: { group: THREE.Group; material: THREE.MeshBasicMaterial; baseY: number }[] = [];
   private readonly flag: THREE.Mesh;
+  private readonly pads = new Map<number, { squash: THREE.Group; scale: number; speed: number }>();
   private time = 0;
   private detail = true;
   readonly theme: BiomeTheme;
@@ -112,7 +114,11 @@ export class CourseView {
   private buildProps(): THREE.Group {
     const group = new THREE.Group();
     group.name = 'props';
-    for (const prop of this.sim.hole.props) {
+    for (const [index, prop] of this.sim.hole.props.entries()) {
+      if (prop.type === 'pad') {
+        group.add(this.buildPad(prop, index));
+        continue;
+      }
       const color = new THREE.Color(prop.color ?? this.theme.surfaces[prop.surface]);
       const material = new THREE.MeshLambertMaterial({ color, flatShading: true });
       let mesh: THREE.Mesh;
@@ -132,6 +138,70 @@ export class CourseView {
       group.add(mesh);
     }
     return group;
+  }
+
+  /** Sprungpilz: flacher, gepunkteter Hut auf kurzem Stiel; ein Pfeil zeigt, wohin er schleudert. */
+  private buildPad(prop: HoleDef['props'][number], index: number): THREE.Group {
+    const r = prop.size[0];
+    const h = prop.size[1];
+    // Der Hut wölbt sich etwas über die (flache) Kollisionsfläche.
+    const top = this.sim.propCenterY(prop) + h / 2 + 0.2;
+    const pad = new THREE.Group();
+    pad.position.set(prop.x, top - h, prop.z);
+    pad.rotation.y = (prop.rot ?? 0) * DEG2RAD;
+    const squash = new THREE.Group();
+    pad.add(squash);
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.45, r * 0.55, h * 0.7, 10),
+      new THREE.MeshLambertMaterial({ color: 0xfff1d6 }),
+    );
+    stem.position.y = h * 0.35;
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color(prop.color ?? '#ff4f7b') }),
+    );
+    cap.scale.y = (h * 0.55) / r;
+    cap.position.y = h * 0.45;
+    squash.add(stem, cap);
+    const spotMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const spot = new THREE.CircleGeometry(r * 0.16, 10);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      const d = r * 0.68;
+      const m = new THREE.Mesh(spot, spotMaterial);
+      // Auf die Hutwölbung setzen und nach aussen neigen.
+      const y = h * 0.45 + h * 0.55 * Math.sqrt(Math.max(0, 1 - (d / r) ** 2)) + 0.02;
+      m.position.set(Math.sin(a) * d, y, Math.cos(a) * d);
+      m.lookAt(Math.sin(a) * d * 2.2, y + r * 0.9, Math.cos(a) * d * 2.2);
+      squash.add(m);
+    }
+    // Pfeil oben auf dem Hut in Wurfrichtung (+Z lokal).
+    const arrow = new THREE.Shape();
+    const s = r * 0.42;
+    arrow.moveTo(0, s);
+    arrow.lineTo(s * 0.8, -s * 0.1);
+    arrow.lineTo(s * 0.3, -s * 0.1);
+    arrow.lineTo(s * 0.3, -s * 0.8);
+    arrow.lineTo(-s * 0.3, -s * 0.8);
+    arrow.lineTo(-s * 0.3, -s * 0.1);
+    arrow.lineTo(-s * 0.8, -s * 0.1);
+    arrow.closePath();
+    const arrowMesh = new THREE.Mesh(new THREE.ShapeGeometry(arrow), new THREE.MeshBasicMaterial({ color: 0xffe14d }));
+    arrowMesh.rotation.x = -Math.PI / 2;
+    arrowMesh.position.y = h + 0.03;
+    squash.add(arrowMesh);
+    pad.traverse((o) => {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    });
+    this.pads.set(index, { squash, scale: 1, speed: 0 });
+    return pad;
+  }
+
+  /** Sprungpilz federt (Spieler oder Ball hat ihn ausgelöst). */
+  bumpPad(index: number): void {
+    const pad = this.pads.get(index);
+    if (pad) pad.speed = -7;
   }
 
   private buildScatter(): THREE.Group {
@@ -325,6 +395,17 @@ export class CourseView {
     }
     // Fahne flattert leicht
     this.flag.rotation.y = Math.sin(this.time * 0.8) * 0.15;
+    // Sprungpilze federn nach (gedämpfte Feder um 1).
+    for (const pad of this.pads.values()) {
+      if (pad.speed === 0 && pad.scale === 1) continue;
+      pad.speed += (-(pad.scale - 1) * 180 - pad.speed * 10) * dt;
+      pad.scale += pad.speed * dt;
+      if (Math.abs(pad.scale - 1) < 0.002 && Math.abs(pad.speed) < 0.02) {
+        pad.scale = 1;
+        pad.speed = 0;
+      }
+      pad.squash.scale.set(2 - pad.scale, pad.scale, 2 - pad.scale);
+    }
   }
 
   dispose(): void {

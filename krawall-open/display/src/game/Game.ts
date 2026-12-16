@@ -1344,6 +1344,12 @@ export class Game {
         case 'melee':
           this.sound.swing();
           break;
+        case 'pad':
+          this.sound.boing(e.who === 'ball');
+          this.course.bumpPad(e.index);
+          this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: e.who === 'ball' ? 8 : 16, colors: [0xff4f7b, 0xffffff, 0xffe14d], speed: 3, up: 5, life: 0.6 });
+          if (e.who === 'player') this.sendFeedback(e.playerId, 'checkpoint');
+          break;
         case 'crateBreak':
           // Box platzt: Scherben in Würfelfarben, Glitzer, dann das Roulette.
           this.sound.boxPop();
