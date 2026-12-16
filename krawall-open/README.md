@@ -137,6 +137,25 @@ Relay-Server zusammen.
 | `http://<IP-des-Rechners>:5173/play` | Handy-Controller |
 | `http://localhost:5173/health` | Relay-Server (Zahl der Räume und Handys) |
 
+### Mit HTTPS starten (für Gyro-Zielen und „Bildschirm wach halten“)
+
+Beides gibt der Handy-Browser nur über HTTPS frei. Statt `npm run dev`:
+
+```bash
+npm run dev:https
+```
+
+Dann **https://localhost:5173** auf dem PC/TV öffnen. Der QR-Code und der Link führen die Handys dann
+automatisch auf `https://<IP-des-Rechners>:5173/play`. Das Zertifikat erzeugt der Rechner selbst, deshalb
+warnt jeder Browser beim ersten Öffnen einmal:
+
+- **PC (Chrome/Edge):** „Erweitert“ → „Weiter zu localhost (unsicher)“. Safari: „Details einblenden“ → „diese Website besuchen“.
+- **iPhone (Safari):** „Details einblenden“ → „diese Website besuchen“ → nochmals bestätigen.
+- **Android (Chrome):** „Erweitert“ → „Weiter zu … (unsicher)“.
+
+Das ist nur im eigenen WLAN unbedenklich. Danach gelten die Seiten als sicher, und Gyro-Zielen und
+„Bildschirm wach halten“ funktionieren.
+
 ## Mit dem Handy spielen
 
 1. Handy und Rechner ins selbe WLAN.
@@ -461,7 +480,8 @@ jedem Loch zeigt es die eigenen Punkte mit Erklärung und den Stand.
   auf einem Rechner lag sie bei 15–30 ms; im WLAN bitte selbst nachmessen.
 
 Hinweis zu HTTP im Heimnetz: „Bildschirm wach halten“ und der Gyrosensor gibt der Browser nur über HTTPS
-frei. Solange man spielt (den Bildschirm berührt), bleibt das Handy trotzdem wach.
+frei – dafür mit `npm run dev:https` starten (siehe „Mit HTTPS starten“). Über HTTP bleibt das Handy wach,
+solange man spielt (den Bildschirm berührt).
 
 ### Gyro-Zielen
 

@@ -12,6 +12,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n server,display,controller -c magenta,green,cyan \"npm run dev -w @krawall/server\" \"npm run dev -w @krawall/display\" \"npm run dev -w @krawall/controller\"",
+    "dev:https": "concurrently -k -n server,display,controller -c magenta,green,cyan \"npm run dev -w @krawall/server -- --https\" \"npm run dev:https -w @krawall/display\" \"npm run dev -w @krawall/controller\"",
     "build": "npm run build -w @krawall/display && npm run build -w @krawall/controller && npm run build -w @krawall/server",
     "start": "npm run start -w @krawall/server",
     "typecheck": "npm run typecheck --workspaces --if-present",

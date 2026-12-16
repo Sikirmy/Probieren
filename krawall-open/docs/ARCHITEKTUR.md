@@ -71,7 +71,7 @@ Wegen kommen können, verwirft `RemoteInput` überholte (`s` kleiner als die let
 
 ```
 krawall-open/
-├── package.json            npm-Workspaces, "npm run dev" startet alles
+├── package.json            npm-Workspaces, "npm run dev" startet alles, "npm run dev:https" mit Zertifikat
 ├── tsconfig.base.json
 ├── docs/ARCHITEKTUR.md     dieses Dokument
 ├── shared/                 @krawall/shared – wird als TypeScript-Quelle direkt importiert

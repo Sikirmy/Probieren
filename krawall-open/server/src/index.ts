@@ -20,6 +20,8 @@ const DISPLAY_DIST = join(ROOT, 'display', 'dist');
 const CONTROLLER_DIST = join(ROOT, 'controller', 'dist');
 const PORT = Number(process.env.PORT ?? DEV_PORTS.server);
 const DEV = process.argv.includes('--dev');
+/** `npm run dev:https`: Der Display-Server läuft mit Zertifikat – die Adressen beginnen mit https. */
+const HTTPS = process.argv.includes('--https');
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -164,6 +166,7 @@ server.listen(PORT, () => {
   const port = DEV ? DEV_PORTS.display : PORT;
   const lan = lanAddresses()[0];
   console.log(`\n  ${GAME_TITLE} – Relay-Server auf Port ${PORT}${DEV ? ' (Entwicklung)' : ''}`);
-  console.log(`  Display (PC/TV):  http://localhost:${port}/`);
-  console.log(`  Handy im WLAN:    http://${lan ?? '<IP-dieses-Rechners>'}:${port}${CONTROLLER_PATH}\n`);
+  const scheme = HTTPS ? 'https' : 'http';
+  console.log(`  Display (PC/TV):  ${scheme}://localhost:${port}/`);
+  console.log(`  Handy im WLAN:    ${scheme}://${lan ?? '<IP-dieses-Rechners>'}:${port}${CONTROLLER_PATH}\n`);
 });

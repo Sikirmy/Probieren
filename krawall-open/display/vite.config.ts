@@ -1,3 +1,4 @@
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import { defineConfig } from 'vitest/config';
 
 // Ports wie in shared/src/constants.ts (DEV_PORTS).
@@ -6,7 +7,10 @@ const SERVER = 'http://localhost:8787';
 // Neben "localhost" und IP-Adressen auch übliche Rechnernamen im Heimnetz zulassen.
 const LAN_HOSTS = ['.local', '.lan', '.home', '.home.arpa', '.fritz.box'];
 
-export default defineConfig({
+// `vite --mode https` (npm run dev:https): selbst erzeugtes Zertifikat, damit Handys Gyro-Zielen und
+// "Bildschirm wach halten" bekommen – die gibt der Browser nur über HTTPS frei.
+export default defineConfig(({ mode }) => ({
+  plugins: mode === 'https' ? [basicSsl({ name: 'krawall-open' })] : [],
   server: {
     host: true, // auch im WLAN erreichbar, damit Handys später beitreten können
     port: 5173,
@@ -29,4 +33,4 @@ export default defineConfig({
     environment: 'node',
     include: ['test/**/*.test.ts'],
   },
-});
+}));
