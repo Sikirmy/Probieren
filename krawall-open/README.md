@@ -4,7 +4,15 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 11 – Überarbeitung von Kursen, Items und Kampf, dazu ein neuer Spielzeug-Look.** Alles ist
+**Stand: Meilenstein 12 – schnelleres Laufen, Raketenwerfer, Bauchklatscher, Comic-Effekte, neues Handy-Layout
+und Kurs-Vorschau.** Die Golfer laufen rund 40 % schneller (8,5 m/s), bremsen und wenden sofort, fallen nach
+Sprüngen knackiger und legen sich in die Kurve. Neu ist das **Knallrohr** (Raketenwerfer mit Explosion und
+Raketensprung); der Riesensprung-Stiefel wird zum **Bauchklatscher**: flach durch die Luft, und beim Aufprall
+fliegt jeder im grossen Umkreis weit weg. Treffer zeigen Comic-Wörter im Zackenstern („KAWUMM!“), Explosionen
+Feuerball und Druckring. Am Handy liegt die Minikarte klein in der Ecke (antippen = gross), Item-Karten und
+Knöpfe sind grösser und farbig. Vor jedem Loch fliegt die Kamera einmal über den Kurs.
+
+Aus **Meilenstein 11:** Überarbeitung von Kursen, Items und Kampf, dazu ein neuer Spielzeug-Look. Alles ist
 rund, satt und warm beleuchtet: Golfer mit grossem Kopf, Gesicht, dicken Handschuhen und Schuhen, die beim
 Springen, Schlagen und Wegfliegen gestaucht und gestreckt werden; jedes Loch hat eine eigene grosse Landmarke,
 schwebende Inseln mit versteckten Sprungpilzen und bewegliche Plattformen. Die Löcher sind rund ein Drittel länger
@@ -15,7 +23,7 @@ Meilenstein 9 drei Kurse mit Kurswahl, aus Meilenstein 8 die überarbeitete Graf
 Teams, Übersichtskamera, Kosmetik, Emotes, Sound. Bis zu 8 Spieler treten per QR-Code bei. Ein Match geht über
 drei Löcher (einstellbar 3, 6, 9 oder 18). Jedes Loch hat ein Zeitlimit; wer zuerst einlocht, bekommt die
 meisten Punkte und setzt alle anderen unter Zeitdruck. Unterwegs schweben Item-Boxen, oft in Reihen quer über
-den Weg: 14 Items vom Golfcart über Luftschlag bis zum Sniper, dazu der Schlägerschwung im Nahkampf. Wer
+den Weg: 15 Items vom Golfcart über Luftschlag und Raketenwerfer bis zum Sniper, dazu der Schlägerschwung im Nahkampf. Wer
 getroffen wird, fliegt 5, 15 oder 30 m weit, steht wieder auf und ist danach 1 s geschützt. Wind lenkt Bälle in
 der Luft ab. Bots füllen freie Plätze und setzen alle Items ein.
 Gespielt wird **Jeder gegen jeden**, in **Teams** (2–4), als **Pure Golf** ohne Kampf oder mit **eigenen Regeln**.
@@ -39,7 +47,7 @@ Eingabe läuft, wo das WLAN es zulässt, **direkt per WebRTC** vom Handy zum Dis
 
 | Nahkampf | Items am Handy |
 |---|---|
-| ![Zwei Kacheln: links der Angreifer mit „Knockout! +5“, rechts das Opfer mit Sternen über dem Kopf, oben links der Killfeed](docs/bild-kampf.png) | ![Handy: Panel oben erklärt den neu eingesammelten Suchdackel, unten drei Item-Karten; rechts die Knöpfe Schläger, Hecht und Sprung](docs/bild-handy-items.png) |
+| ![Zwei Kacheln: links der Angreifer mit „Knockout! +5“, rechts das Opfer mit Sternen über dem Kopf, oben links der Killfeed](docs/bild-kampf.png) | ![Handy: Panel oben links erklärt den neu eingesammelten Bauchklatscher, unten die Item-Karten Luftschlag und „Flug + Aufprall“; rechts im Bogen die Knöpfe Schläger, Hecht und Sprung](docs/bild-handy-items.png) |
 
 | Modus Teams in der Lobby | Übersichtskamera |
 |---|---|
@@ -49,13 +57,21 @@ Eingabe läuft, wo das WLAN es zulässt, **direkt per WebRTC** vom Handy zum Dis
 |---|---|
 | ![Handy, Reiter Outfit: Hut Krone, Gesicht, Outfit, Schläger Baguette, Ball-Spur; darunter die eigene Bilanz](docs/bild-handy-outfit.png) | ![Handy, Reiter Match: Teams 2/3/4, Eigenbeschuss, Kamera Splitscreen oder Übersicht, Wind, Musik, Schatten, Töne am Handy](docs/bild-handy-regeln.png) |
 
-| Golfcart | Himmelspost zielen am Handy |
+| Golfcart | |
 |---|---|
-| ![Kachel: Simi sitzt im Golfcart, darunter der Hinweis „Aussteigen“; im Info-Feld der Wind](docs/bild-cart.png) | ![Handy: Die Item-Karte Luftschlag wird gehalten, darüber die Felder Abbrechen und Wegwerfen und ein Panel: „Zielkreis – beim Zielen ↕ ziehen = Entfernung“](docs/bild-handy-zielkreis.png) |
+| ![Kachel: Simi sitzt im Golfcart, darunter der Hinweis „Aussteigen“; im Info-Feld der Wind](docs/bild-cart.png) | |
 
 | Sniper: Zielfernrohr und Laser-Warnung | Schrotflinte: Knockout aus der Nähe |
 |---|---|
 | ![Zwei Kacheln: links Simi blickt durchs Zielfernrohr mit Fadenkreuz auf Lena, unten „Bereit – loslassen = Schuss“; rechts sieht Lena den Laser auf sich und die Warnung „Sniper-Laser auf dir – weg da!“](docs/bild-sniper.png) | ![Zwei Kacheln: links „Knockout! +5“, Lena fliegt im Hintergrund durch die Luft; rechts Lenas Sicht im Flug mit „KAWUMM! Simi hat dich erwischt!“](docs/bild-schrotflinte.png) |
+
+| Bauchklatscher: Flug in Seitenlage | Aufprall: alle im Kreis fliegen weg |
+|---|---|
+| ![Simi fliegt flach wie ein Brett hoch über das Fairway, am Boden zeigt ein roter Kreis, wo er einschlägt; darin stehen zwei Gegner](docs/bild-bauchklatscher.png) | ![Nach dem Aufprall: Comic-Wörter „KLATSCH!“ und „KAWUMM!“, Druckwellen-Ringe am Boden, die Gegner fliegen weg, oben links der Killfeed](docs/bild-klatsch.png) |
+
+| Knallrohr (Raketenwerfer) | Kurs-Vorschau vor dem Loch |
+|---|---|
+| ![Eine rote Rakete mit Rauchspur fliegt auf zwei Gegner zu](docs/bild-knallrohr.png) | ![Kamerafahrt über das Wüstenloch Kaktusallee mit schwarzen Kinobalken; unten links die Karte „Sonnenkessel · Loch 1/3 – Kaktusallee – Par 4 · 219 m bis zur Fahne“, unten rechts der Hinweis zum Überspringen](docs/bild-vorschau.png) |
 
 | Sprungpilz und Box-Reihe | Schwebende Insel und Lift |
 |---|---|
@@ -149,7 +165,7 @@ ersten Start „Zugriff zulassen“ wählen).
 |---|---|
 | ⚔️ Jeder gegen jeden | alle Items, Nahkampf an – wie bisher |
 | 🤝 Teams | 2, 3 oder 4 Teams (Feuer, Wasser, Blitz, Wiese). Jeder Einlocher punktet fürs Team; das Team mit der höchsten Summe gewinnt, alle Mitglieder zählen als Sieger. **Eigenbeschuss** aus (Standard): Treffer auf Mitspieler prallen ab, Suchdackel und Luftschläge verschonen sie. |
-| ⛳ Pure Golf | nur die vier Items ohne Kampf (Flummi-Treter, Käseglocke, Doppelter Espresso, Düsen-Driver), kein Nahkampf |
+| ⛳ Pure Golf | nur die drei Items ohne Kampf (Käseglocke, Doppelter Espresso, Düsen-Driver), kein Nahkampf |
 | 🛠️ Eigene Regeln | Item-Liste (jedes Item an/aus), Nahkampf an/aus, Box-Respawn 2/4/8/15 s, Zeitfaktor 0,5–2× für Zeitlimit, Schlussphase und Verlängerung |
 
 Für alle Modi wählt der VIP ausserdem Wind, **Kamera** (Splitscreen oder Übersicht), Musik und Schatten. Im
@@ -185,14 +201,18 @@ in den Match-Einstellungen lassen sich leise Klick-Töne einschalten.
 
 Jedes Loch läuft so ab:
 
-1. **Countdown** 3–2–1. Umsehen und Winkel wählen geht schon, laufen und schlagen noch nicht.
-2. **Spiel.** Alle schlagen gleichzeitig ab. Die Uhr oben zählt das Zeitlimit herunter: 3:50 bei Par 3,
+1. **Kurs-Vorschau.** Die Kamera fliegt rund 9 Sekunden über das Loch: Rundblick über Fahne und Wahrzeichen,
+   Tiefflug die Bahn entlang zurück zum Abschlag, die Golfer winken, dann setzt sie hinter ihnen auf. Unten
+   steht der Titel des Lochs mit Par und Länge. **Enter**, **Start** am Gamepad oder der VIP am Handy
+   (**⏭ Überspringen**) kürzen ab.
+2. **Countdown** 3–2–1. Umsehen und Winkel wählen geht schon, laufen und schlagen noch nicht.
+3. **Spiel.** Alle schlagen gleichzeitig ab. Die Uhr oben zählt das Zeitlimit herunter: 3:50 bei Par 3,
    5:10 bei Par 4, 6:30 bei Par 5.
-3. **Schlussphase.** Sobald der Erste einlocht, haben alle anderen noch **30 Sekunden**. Die Uhr wird rot, die
+4. **Schlussphase.** Sobald der Erste einlocht, haben alle anderen noch **30 Sekunden**. Die Uhr wird rot, die
    letzten 10 Sekunden stehen gross in der Bildmitte und auf dem Handy.
-4. **Verlängerung.** Läuft das Zeitlimit ab, ohne dass jemand eingelocht hat, gibt es **20 Sekunden** Verlängerung.
+5. **Verlängerung.** Läuft das Zeitlimit ab, ohne dass jemand eingelocht hat, gibt es **20 Sekunden** Verlängerung.
    Wer dann immer noch nicht im Loch ist, verliert Punkte.
-5. **Ergebnis.** Haben alle eingelocht oder ist die Zeit um, zeigt die Tafel 8 Sekunden lang die Punkte dieses
+6. **Ergebnis.** Haben alle eingelocht oder ist die Zeit um, zeigt die Tafel 8 Sekunden lang die Punkte dieses
    Lochs mit Erklärung und den Gesamtstand. Der VIP kann mit **Weiter** überspringen.
 
 Nach dem letzten Loch steht der **Endstand**. Der VIP wählt am Handy **Nochmal spielen** (neues Match mit
@@ -231,7 +251,8 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 | Item | Karte | Was es tut | Zielen | Seltenheit |
 |---|---|---|---|---|
 | 🐕 Suchdackel | Zielsuch-Rakete | Fliegt von selbst zum anvisierten Gegner (Antippen: der nächste vor dir) und schleudert ihn rund 15 m weit. Bäume geben Deckung, ein Hechtsprung weicht aus. | Ziel-Ring um den Gegner | selten |
-| 🥾 Flummi-Treter | Riesensprung 25 m | Riesensprung in Blickrichtung: 10 bis 25 m weit und 8 m hoch – über Wasser und Hindernisse hinweg. | Flugbogen bis zum Landepunkt; ↕ ziehen = Weite | häufig |
+| 🤸 Bauchklatscher | Flug + Aufprall | Du hebst ab und fliegst flach wie ein Brett 8 bis 22 m weit. Beim Aufprall fliegt jeder im Umkreis von 7 m rund 30 m weit weg. Alle sehen vorher den blinkenden Einschlagkreis. | Flugbogen mit Einschlagkreis; ↕ ziehen = Weite | selten |
+| 🧨 Knallrohr | Raketen | Raketenwerfer, 2 Schuss: Die Rakete fliegt geradeaus und explodiert am Ziel, am Boden oder knapp (2 m) an jemandem vorbei. Volltreffer = 30 m, im Umkreis von 4,5 m 15 m. Unter die eigenen Füsse geschossen = Raketensprung. | Linie mit Explosionsring; ↕ ziehen = Höhe | selten |
 | 🍾 Korkenknaller | Schuss · 40 m | Ein Schuss, trifft sofort bis 40 m weit und schleudert den Gegner rund 15 m weg. | Linie | häufig |
 | 🛡️ Käseglocke | Schild 6 s | 6 Sekunden lang prallt jeder Treffer an dir ab – sogar die Himmelspost. | wirkt sofort | selten |
 | 🛺 Caddy-Karre | Golfcart | Ein Golfcart erscheint vor dir und du sitzt am Steuer. Bis zu 7 fahren mit (E). Rammen schleudert weg, nach 45 s ist Schluss. | Platz vor dir | selten |
@@ -242,7 +263,7 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 | 🥨 XXL-Brezel | Riesenwuchs | 8 s lang 2,5-mal so gross und etwas schneller: Wen du berührst, der fliegt weg – Bälle auch. | wirkt sofort | episch |
 | 📸 Paparazzo | Blitz blendet | Blitzlicht in Blickrichtung (12 m): Kachel und Handy aller Getroffenen sind 3 s lang weiss. | Kegel | häufig |
 | 💨 Nebelkerze | Unsichtbar | Bis zu 10 s unsichtbar in den Kacheln der anderen – und kein Item kann dich anvisieren. Endet, wenn du schlägst, angreifst oder getroffen wirst. | wirkt sofort | selten |
-| 🔭 Adlerauge | Sniper · 150 m | Präzisionsgewehr mit Zielfernrohr (2 Schuss), siehe unten. Trifft genau aufs Fadenkreuz und schleudert 30 m weit. | Zielfernrohr | episch |
+| 🔭 Adlerauge | Sniper · 150 m | Präzisionsgewehr mit Zielfernrohr (2 Schuss), siehe unten. Trifft genau aufs Fadenkreuz und schleudert 30 m weit. | Zielfernrohr | selten |
 | ⛈️ Miesepeter-Wolke | Gewitter | Eine Gewitterwolke folgt Gegnern 10 s lang und blitzt alle 1,5 s. | Zielkreis; ↕ ziehen = Entfernung | episch |
 
 **So setzt man Items ein – für alle Items gleich:**
@@ -252,7 +273,7 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 - **Karte halten und ziehen** = zielen. **Seitlich ziehen** dreht die Richtung, **hoch und runter ziehen**
   ändert die Entfernung (Zielkreis, Sprungweite) bzw. beim Sniper die Höhe. Auf dem grossen Bildschirm zeigt
   eine Vorschau in der Farbe des Items, was passiert: **Linie** (Schüsse), **Kegel** (Schrotflinte, Blitz),
-  **Wurfbogen** (Riesensprung), **Zielkreis** (Luftschlag, Wolke) oder **Ring** um das Ziel (Suchdackel). Unter
+  **Wurfbogen** (Bauchklatscher, mit Einschlagkreis), **Zielkreis** (Luftschlag, Wolke) oder **Ring** um das Ziel (Suchdackel). Unter
   jedem, den es treffen würde, liegt ein rotes Fadenkreuz; Kachel und Handy nennen das Ziel („🎯 Lena“).
 - **Loslassen** feuert. Auf das Feld **✕** ziehen und loslassen bricht ab – das Item bleibt. Auf **🗑** ziehen
   wirft es weg. Beide Felder erscheinen beim Zielen über der Karte.
@@ -268,6 +289,16 @@ rastet aber nicht ein. Nach **0,8 s** ist der Schuss geladen (der Ring im Fadenk
 feuert genau auf das Fadenkreuz – Wände, Bäume und Gelände halten den Schuss auf. Wer früher loslässt, bricht
 ab und behält die Munition. Das Ziel sieht den roten **Laser** auf sich, Kachel und Handy warnen.
 
+**🤸 Bauchklatscher:** Antippen springt auf den nächsten Gegner zu (innerhalb von 22 m), Halten zeigt Bogen und
+Einschlagkreis, **↕ ziehen** ändert die Weite. Der Golfer fliegt in Seitenlage, die Arme nach vorn, und wer im
+Kreis steht, sieht ihn rot-weiss blinken, bekommt eine Warnung aufs Handy und kann noch weghechten. Beim
+Aufprall: Druckwellen, Staubkuppel, „KLATSCH!“ und Kamerastoss für alle in der Nähe.
+
+**🧨 Raketenwerfer (Knallrohr):** Antippen schiesst mit Zielhilfe auf die Brust des nächsten Gegners, Halten
+zielt geradeaus, **↕ ziehen** neigt das Rohr. Ganz nach unten gezogen und losgelassen: Die Rakete schlägt vor
+den eigenen Füssen ein und schleudert einen hoch (Raketensprung, ohne Knockout). Die Rakete ist rot-weiss, zieht
+Rauch hinter sich her und explodiert mit Feuerball und Druckring.
+
 **💥 Schrotflinte (Donnerbüchse):** für die Nähe, feuert praktisch sofort – auch im Laufen und Springen. Der
 Kegel reicht 12 m und trifft alle darin; wer ganz nah steht, fliegt am weitesten. Jeder Schuss knallt mit
 kurzem Standbild, Kamerastoss, Rauch, Ton und Vibration und schiebt den Schützen zurück – in der Luft wird
@@ -281,7 +312,11 @@ Alle Werte der Items stehen in [`shared/data/items.json`](shared/data/items.json
 
 Jedes Item hat eine eigene Geste am Golfer (werfen, anlegen, essen, hochhalten) und einen sichtbaren Effekt: ein
 roter Ring füllt sich vor dem Luftschlag, der Riese wächst, der Düsen-Driver lässt den Schläger glühen,
-Unsichtbare sieht man selbst nur als Geist.
+Unsichtbare sieht man selbst nur als Geist. Beim Einsammeln steigt das Symbol des Items auf einer Plakette in der
+Farbe seiner Seltenheit über dem Kopf auf, beim Einsetzen ebenso, dazu ein farbiger Ring am Boden. Wer
+getroffen wird, bekommt ein Comic-Wort im Zackenstern über den Kopf – „PLOPP!“, „WUMMS!“ oder „KAWUMM!“, je
+nach Stärke grösser und röter –, dazu Druckring, kurzes Standbild und Kamerastoss. Abprallen und Ausweichen
+haben eigene Wörter, Luftschlag, Suchdackel und Raketen einen Feuerball.
 
 ### Golfcart
 
@@ -346,15 +381,21 @@ sind, steht in `balancing.json` unter `bots`.
 
 ### Steuerung am Handy (Querformat)
 
-![Handy im Schlag-Modus: Joystick, Minikarte mit Zielpfeil, Winkelstufen, Power-Leiste, Schlag-Button](docs/bild-handy-controller.png)
+| Laufen | Schlag-Modus |
+|---|---|
+| ![Handy beim Laufen: links der Joystick, oben in der Mitte die kleine Minikarte, unten drei grosse Item-Karten, rechts im Bogen die runden Knöpfe Schläger (blau), Hecht (orange) und Sprung (grün)](docs/bild-handy-laufen.png) | ![Handy im Schlag-Modus: Joystick, oben links die Karte des neuen Items Doppelter Espresso, unten die Item-Karten Raketen und Tempo, oben rechts Winkelstufen und Power-Leiste, darunter Schläger, Sprung, Hecht und der goldene SCHLAG-Knopf](docs/bild-handy-controller.png) |
+
+| Minikarte angetippt | Zielen mit dem Luftschlag |
+|---|---|
+| ![Die Minikarte ist gross über die Mitte des Handys aufgeklappt, unten rechts ein ✕ zum Schliessen](docs/bild-handy-karte.png) | ![Beim Halten der Luftschlag-Karte klappt die Karte von selbst auf, oben die Felder Abbrechen und Wegwerfen, auf der Karte das rote Fadenkreuz des Zielkreises](docs/bild-handy-zielkreis.png) |
 
 | Bereich | Aktion |
 |---|---|
 | Links: Joystick | laufen, relativ zur Kamera. Der Stick entsteht dort, wo der Daumen aufsetzt. |
-| Mitte: Minikarte | zeigt Golfer, Ball und Loch. **Wischen** dreht Kamera und Zielrichtung. |
-| Unter der Minikarte: drei Item-Karten | **Tippen** setzt sofort ein (Zielhilfe), **halten und ziehen** zielt (Vorschau auf dem Display), loslassen feuert; auf **✕** abbrechen, auf **🗑** wegwerfen. |
-| Rechts: Schläger | Schwung im Nahkampf. |
-| Rechts: Sprung, Hecht | Alle Knöpfe zeigen Icon und Beschriftung. |
+| Mitte, oben links: Minikarte | klein in der Ecke, zeigt Golfer, Ball, Loch und Wind. **Antippen** klappt sie gross auf, nochmal antippen schliesst. Beim Zielen mit Luftschlag, Wolke oder Bauchklatscher klappt sie von selbst auf. |
+| Mitte: Wischfläche | **Wischen** dreht Kamera und Zielrichtung. |
+| Mitte unten: drei Item-Karten | **Tippen** setzt sofort ein (Zielhilfe), **halten und ziehen** zielt (Vorschau auf dem Display), loslassen feuert; auf **✕** abbrechen, auf **🗑** wegwerfen. |
+| Rechts im Bogen: Sprung (gross, grün), Hecht (orange), Schläger (blau) | Sprung, Hechtsprung, Schwung im Nahkampf. Alle Knöpfe zeigen Icon und Beschriftung und haben eine eigene Farbe. |
 | Rechts: Kontext-Knopf | erscheint nur, wenn gerade etwas geht: **🛺 Einsteigen**, **Aussteigen**. |
 | Im Golfcart | Fahrer: rechts **Gas** und **Bremse/Rückwärts** (gedrückt halten), Joystick lenkt. Mitfahrer: nur Aussteigen. |
 | Über den Item-Karten: Effekt-Chips | laufende Effekte mit Restzeit (Schild, Espresso, Riese, Unsichtbar, Superschlag …). |
@@ -363,13 +404,13 @@ sind, steht in `balancing.json` unter `bots`.
 Liegt der eigene Ball näher als 2 m, wechselt die rechte Seite von selbst in den **Schlag-Modus**:
 
 - **Winkelstufen** 0° / 15° / 30° / 45° / 60°: antippen oder über die Reihe wischen.
-- **SCHLAG** gedrückt halten lädt auf, loslassen schlägt. Die Power-Leiste läuft mit; rechts der Marke beginnt
+- Der goldene **SCHLAG**-Knopf: gedrückt halten lädt auf (er wird rot), loslassen schlägt. Die Power-Leiste läuft mit; rechts der Marke beginnt
   die Überladung (bis 110 %, mit zufälligem Seitendrall).
 - Der Pfeil auf der Minikarte zeigt Zielrichtung und ungefähre Flugweite bei 100 %. Wischen zielt hier fein.
 - Schläger, Sprung und Hecht bleiben als kleine Knöpfe erreichbar; Sprung, Hecht und Schläger brechen das Aufladen ab.
-  Die Item-Karten unter der Minikarte funktionieren auch hier.
+  Die Item-Karten funktionieren auch hier.
 
-Beim Einsammeln erklärt das Handy auf einer Karte, was das Item tut. Hat ein Suchdackel oder ein Sniper-Laser einen
+Beim Einsammeln erklärt das Handy links oben auf einer Karte, was das Item tut. Hat ein Suchdackel oder ein Sniper-Laser einen
 erfasst, blinkt der Rand rot und eine Warnung erscheint – jetzt hilft ein Hechtsprung oder Deckung. Wer
 weggeflogen ist, sieht „Weggeflogen!“ mit der Zeit bis zum Aufstehen. Wer vom Paparazzo geblendet wird, dessen
 Handy wird kurz weiss. Kurz vor einem
@@ -440,7 +481,7 @@ ab, wechselt das Spiel unbemerkt zurück. Zum Vergleichen lässt sich WebRTC am 
 | Lobby | T | Tastatur-Spieler hinzufügen oder entfernen (zum Testen ohne Handy) |
 | Lobby | Start (Gamepad) | Gamepad-Spieler hinzufügen (siehe „Gamepads am Display“) |
 | Lobby | Enter | Match starten, wenn alle bereit sind |
-| Match | Enter | Ergebnis überspringen; nach dem Endstand: nochmal spielen |
+| Match | Enter | Kurs-Vorschau oder Ergebnis überspringen; nach dem Endstand: nochmal spielen |
 | Match | Esc | Match beenden, zurück zur Lobby |
 | Match | Backspace | laufendes Loch neu starten (zum Testen) |
 | überall | B | Debug-Overlay (FPS, Simulationszeit, Kacheln, Schatten-Art, Stand des Matches, Latenz pro Handy) |
@@ -541,7 +582,7 @@ Display lädt neu. Beispiele:
 | `shot.overchargeSideAccel` | Stärke des Seitendralls bei Überladung |
 | `surfaces.<untergrund>.rollDecel` | wie schnell der Ball ausrollt |
 | `hole.captureSpeed`, `hole.radius` | wie leicht der Ball fällt |
-| `player.runSpeed`, `player.dive.*` | Bewegung |
+| `player.runSpeed`, `groundAccel`, `groundDecel`, `turnBoost`, `airControl`, `fallGravityMul`, `jumpSpeed`, `player.dive.*` | Bewegung: Tempo, Anfahren, Bremsen, Wenden, Lenken in der Luft, schnelleres Fallen, Sprunghöhe, Hechtsprung |
 | `respawn.ballResetsWithPlayer` | ob der Ball mit zurückgesetzt wird, wenn nur der Spieler ins Wasser fällt |
 | `match.timeLimitByPar`, `match.finishCountdown`, `match.overtime`, `match.resultDuration` | Zeitlimit je Par, Schlussphase, Verlängerung, Dauer der Ergebnistafel |
 | `scoring.*` | Punkte je Platz, je Schlag unter Par, für Par, für abgelaufene Verlängerung |
@@ -583,7 +624,8 @@ Untergrund, Einlochen und Lip-out, Laufen, Springen, Hechtsprung, Schlaghaltung,
 Brücken, acht Spieler gleichzeitig), die Punktevergabe und den Ablauf eines Matches (Zeitlimit, Schlussphase,
 Verlängerung, Ergebnis, Endstand, Knockouts), Knockout-Flug und Schutz danach, Nahkampf, Ball-Treffer,
 Item-Boxen (Reihen, Roulette, Respawn, Rubber-Banding), Sprungpilze, die einheitliche Item-Steuerung (Antippen
-mit Zielhilfe, Zielen, Abbrechen), Sniper und Schrotflinte und jedes der Items, das Wegenetz und die Bots (lochen auf allen Löchern innerhalb des Zeitlimits ein), die
+mit Zielhilfe, Zielen, Abbrechen), Sniper, Schrotflinte, Raketenwerfer (Volltreffer, Umkreis,
+Annäherungszünder, Raketensprung), Bauchklatscher (Flugweite, Aufprall im Umkreis) und jedes der Items, das Wegenetz und die Bots (lochen auf allen Löchern innerhalb des Zeitlimits ein), die
 Lobby-Logik, die Modi (Regeln je Modus, Teams, Teamwertung, kein Eigenbeschuss), die Kosmetik, die
 Splitscreen-Aufteilung, die Eingabe vom Handy und den Relay-Server.
 
@@ -591,7 +633,8 @@ Splitscreen-Aufteilung, die Eingabe vom Handy und den Relay-Server.
 npm run e2e
 ```
 
-Sechs End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
+Acht End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten (das Display läuft dabei mit `?nointro`,
+ohne Kurs-Vorschau, ausser im Intro-Test):
 
 - `npm run e2e:handy` – ein Display und ein Handy: Beitritt per QR-Code, Lobby, Zielen, Schlag, Laufen,
   Einlochen mit Punkten, weiter zum nächsten Loch, Reconnect, Verlassen, Tastatur-Hilfe.
@@ -612,6 +655,8 @@ Sechs End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten:
 - `npm run e2e:geraete` – ein Handy und ein (nachgestelltes) Gamepad: WebRTC-Kanal, Rückfall auf den Server,
   Gyro-Zielen mit nachgestelltem Bewegungssensor (Richtung, Totzone), Gamepad beitreten, Golfer wählen, Match
   starten, laufen und schlagen.
+- `npm run e2e:intro` – ein Handy: Kurs-Vorschau vor dem Loch (Kamera fliegt, Countdown wartet), Schleier mit
+  „Überspringen“ am Handy des VIP, Enter am Display, Ende von selbst.
 
 Die Server müssen dafür laufen (`npm run dev`), und [Playwright](https://playwright.dev) mit Chromium muss
 installiert sein; es gehört bewusst nicht zu den Abhängigkeiten des Projekts. Screenshots landen in `e2e/out/`.

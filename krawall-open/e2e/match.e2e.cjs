@@ -222,7 +222,8 @@ let diag = async () => {};
   check('Der Endstand wartet auf den VIP', /Simi wählt am Handy/.test(b.hint), b.hint);
   await lena.waitForFunction(() => /gewinn/.test(document.querySelector('.veil-text')?.textContent ?? ''), null, { timeout: 10000 });
   check('Handy der Siegerin', (await lena.textContent('.veil-text')) === '🏆 Du gewinnst!' && /1\. Platz mit 180 Punkten/.test(await lena.textContent('.veil-sub')) && /Simi entscheidet/.test(await lena.textContent('.veil-wait')), `${await lena.textContent('.veil-text')} | ${await lena.textContent('.veil-sub')}`);
-  check('Handy des VIP: Siegerin, eigener Platz, "Nochmal" und "Zur Lobby"', (await simi.textContent('.veil-text')) === '🏆 Lena gewinnt!' && /2\. Platz mit 90 Punkten/.test(await simi.textContent('.veil-sub')) && (await simi.locator('.again.show').count()) === 2, `${await simi.textContent('.veil-text')} | ${await simi.textContent('.veil-sub')}`);
+  // Ein Bot kann durch Knockouts gleich viele Punkte haben – dann steht Simi auf Platz 2 oder 3.
+  check('Handy des VIP: Siegerin, eigener Platz, "Nochmal" und "Zur Lobby"', (await simi.textContent('.veil-text')) === '🏆 Lena gewinnt!' && /[23]\. Platz mit 90 Punkten/.test(await simi.textContent('.veil-sub')) && (await simi.locator('.again.show').count()) === 2, `${await simi.textContent('.veil-text')} | ${await simi.textContent('.veil-sub')}`);
   check('Endstand am Handy listet alle vier', (await simi.locator('.veil .rank-row').count()) === 4);
   await display.waitForTimeout(500);
   await display.screenshot({ path: `${out}/m4-9-endstand.png` });

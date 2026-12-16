@@ -3,9 +3,11 @@
 Couch-Multiplayer-Party-Golf: Ein grosser Bildschirm zeigt das Spiel, bis zu 8 Handys sind die Controller.
 Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und sabotieren sich unterwegs.
 
-Stand: **Meilenstein 11** (längere Löcher mit Box-Reihen, Sprungpilzen und Abzweigungen; einheitliche
-Item-Steuerung mit Zielhilfe; Sniper mit Zielfernrohr und Schrotflinte; Knockout als Ragdoll-Flug in drei
-Stufen; dazu 14 Items, Golfcart, Wind, Modi, Kosmetik, Sound, drei Kurse, Gyro, Gamepads und WebRTC).
+Stand: **Meilenstein 12** (schnellere Bewegung, Raketenwerfer Knallrohr, Bauchklatscher statt Flummi-Treter,
+Comic-Effekte bei Treffern, neues Handy-Layout mit Minikarte in der Ecke, Kurs-Vorschau als Kamerafahrt vor
+jedem Loch; aus Meilenstein 11 längere Löcher mit Box-Reihen, einheitliche Item-Steuerung, Sniper,
+Schrotflinte, Knockout als Ragdoll-Flug; dazu 15 Items, Golfcart, Wind, Modi, Kosmetik, Sound, drei Kurse,
+Gyro, Gamepads und WebRTC).
 Was schon läuft und was erst als Typ/Daten existiert, steht in [Abschnitt 8](#8-stand-der-meilensteine).
 
 ## 1. Überblick
@@ -86,7 +88,7 @@ krawall-open/
 │   │   └── math.ts
 │   ├── data/
 │   │   ├── balancing.json  alle Spielwerte
-│   │   ├── items.json      14 Items mit eigenen Namen und Parametern
+│   │   ├── items.json      15 Items mit eigenen Namen und Parametern
 │   │   └── courses/        wald/, wueste/, schnee/: je kurs.json und loch-01.json bis loch-03.json
 │   └── test/
 ├── display/                @krawall/display – Vite + Three.js + Rapier
@@ -112,7 +114,8 @@ krawall-open/
 │   │   │                   Minikarte als Bild, QR-Code als SVG
 │   │   ├── audio/Sound.ts  WebAudio: Geräusche und Musik, alles erzeugt, keine Dateien
 │   │   ├── render/         Stage (Renderer, Kacheln, Schatten-Regel), Kurs, Golfer, Ball, Kamera, Partikel,
-│   │   │                   OverviewCamera (eine Kamera für alle), cosmetics (Hüte, Gesichter, Muster, Schläger),
+│   │   │                   OverviewCamera (eine Kamera für alle), CourseFlyover (Kurs-Vorschau als Kamerafahrt),
+│   │   │                   ItemViews (Item-Modelle, Vorschauen, Explosionen, Comic-Wörter), cosmetics (Hüte, Gesichter, Muster, Schläger),
 │   │   │                   Sky (Himmel, Wolken), Surroundings (Landschaft, Wald, Berge), water (Wasser-Shader),
 │   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen), biome (Look pro Landschaft),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
@@ -367,7 +370,7 @@ des Zielkreises bzw. Höhe des Zielfernrohrs. Wer führt welchen Zustand: Die Wi
 |---|---|---|---|
 | `welcome` | einmal | `id`, `resumed`, `phase`, `lobby` | Begrüssung, auch nach Reconnect |
 | `lobby` | bei Änderung | `players`, `settings`, `vipId`, `canStart` | Lobby-Zustand |
-| `phase` | bei Wechsel | `phase`, `left` | passenden Bildschirm zeigen |
+| `phase` | bei Wechsel | `phase`, `left`, `preview?` | passenden Bildschirm zeigen; `preview: true` = Kurs-Vorschau läuft (Countdown wartet, der VIP kann mit `vip`/`next` überspringen) |
 | `hole` | je Loch | `index`, `total`, `name`, `par`, `timeLimit`, `bounds`, `minimap`, `hole`, `tee`, `wind` | Loch-Infos, Minikarte als Bild |
 | `you` | 10 Hz + bei Moduswechsel | `mode`, `rank`, `score`, `strokes`, `dist`, `stun`, `charge`, `angle`, `items`, `charges`, `slot`, `aimTargets`, `interact`, `x`, `z`, `yaw`, `bx`, `bz`, `lock`, `laser`, `scope`, `aimAt`, `roulette`, `blind`, `effects`, `left` | persönlicher Zustand |
 | `fx` | Ereignis | `k` | Vibration oder Blinken: `hit`, `stun`, `holeIn`, `lockOn`, `pickup`, ... |
@@ -587,7 +590,7 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
 - **`shared/data/balancing.json`** – alle Spielwerte: Spieler, Schlag, Ball, Loch, Untergründe, Respawn,
   Nahkampf, Knockout, Sprungpilze, Items, Cart, Wind, Match, Scoring. Der Typ `Balancing` stellt beim Kompilieren sicher,
   dass kein Feld fehlt.
-- **`shared/data/items.json`** – die 14 Items. Jede Wirkung liest ihre Zahlen aus `params`.
+- **`shared/data/items.json`** – die 15 Items. Jede Wirkung liest ihre Zahlen aus `params`.
 - **`shared/data/courses/<kurs>/`** – `kurs.json` und eine Datei pro Loch. Ein neues Loch wird in
   `shared/src/courses.ts` eingetragen; die Tests prüfen es dann automatisch (Daten, Wegenetz, vier Bots müssen
   einlochen). Schluchten sind Gelände unter `killY` (`rect` mit `h: -22`), Brücken sind `box`-Objekte aus Holz, Sprungpilze `pad`-Objekte.
@@ -601,8 +604,9 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
 | Name | Funktion | Tier | Spielbar |
 |---|---|---|---|
 | Suchdackel | Zielsuchrakete | Rare | ja |
-| Flummi-Treter | Sprungstiefel | Common | ja |
+| Bauchklatscher | Flug in Seitenlage, Aufprall schleudert alle im Umkreis von 7 m weg (ersetzt den Flummi-Treter) | Rare | ja |
 | Korkenknaller | Pistole, 1 Schuss | Common | ja |
+| Knallrohr | Raketenwerfer, 2 Schuss: Explosion mit Umkreis, Annäherungszünder, Raketensprung | Rare | ja |
 | Käseglocke | Schild, blockt alles | Rare | ja |
 | Caddy-Karre | Golfcart | Rare | ja |
 | Doppelter Espresso | Tempo-Boost | Common | ja |
@@ -612,7 +616,7 @@ Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`
 | XXL-Brezel | Riesenwuchs | Epic | ja |
 | Paparazzo | Blitzkamera | Common | ja |
 | Nebelkerze | Unsichtbarkeit | Rare | ja |
-| Adlerauge | Sniper mit Zielfernrohr (ersetzt die Railgun) | Epic | ja |
+| Adlerauge | Sniper mit Zielfernrohr (ersetzt die Railgun) | Rare | ja |
 | Miesepeter-Wolke | Gewitter mit Zielpunkt | Epic | ja |
 
 ## 7. Gewählte Standards
@@ -701,6 +705,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | **fertig** |
 | 11 | Überarbeitung: längere Löcher, Box-Reihen mit Roulette, einheitliche Item-Steuerung, Sniper, Schrotflinte, Knockout-Flug; drei Items entfernt | **fertig** (Punkte 1–7) |
 | 11b | Spielzeug-Look (Stil bunter Jump-'n'-Run-Spiele nur als Vorbild): Toon-Licht, satte Paletten, runde Formen; Golfer mit grossem Kopf, Gesicht, Händen, Schuhen und Squash & Stretch; Landmarke pro Loch, schwebende Inseln, bewegliche Plattformen, versteckte Abkürzungen | **fertig** (Punkt 8) |
+| 12 | Schnellere Bewegung, Raketenwerfer, Bauchklatscher (eigene Figur statt einer bekannten Spielfigur), Comic-Effekte, Handy-Layout mit Minikarte in der Ecke, Kurs-Vorschau | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
