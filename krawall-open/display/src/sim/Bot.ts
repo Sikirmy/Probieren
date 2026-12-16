@@ -271,7 +271,8 @@ export class BotBrain {
           intent.dropItem = true;
           return;
         case 'duesendriver':
-          if (!player.superShot && toBall < 8) {
+          // Feuerschläger: vor dem Schlag oder wenn ein Gegner in Schlagweite steht.
+          if (!player.superShot && (toBall < 8 || sim.items.nearestOpponent(player, 3) !== null)) {
             intent.itemSlot = slot;
             intent.useItem = true;
             return;

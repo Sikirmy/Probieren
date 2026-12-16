@@ -357,14 +357,27 @@ describe('Inventar und Item-Boxen', () => {
     expect(sim.items.behindFactor(last)).toBe(1);
     const leaderShare = rare(leader);
     const lastShare = rare(last);
-    // Selten + Epic: 32,5 von 122,5 beim Ersten (mehr Gewöhnliches, kaum Epic), 85 von 145 beim Letzten.
-    expect(leaderShare).toBeGreaterThan(0.23);
-    expect(leaderShare).toBeLessThan(0.3);
-    expect(lastShare).toBeGreaterThan(0.54);
-    expect(lastShare).toBeLessThan(0.63);
-    // Epic: Der Führende sieht fast keine (2,5 von 122,5), der Letzte jedes fünfte (30 von 145).
-    expect(share(leader, ['epic'])).toBeLessThan(0.04);
-    expect(share(last, ['epic'])).toBeGreaterThan(0.17);
+    // Gewichte je Item (gewöhnlich 16, selten 69, episch 15); die Seltenheit skaliert sie beim Rubber-Banding.
+    // Selten + Epic: 72,75 von 96,75 beim Ersten (Gewöhnliches x1,5, Epic x0,25), 171,5 von 187,5 beim Letzten.
+    expect(leaderShare).toBeGreaterThan(0.72);
+    expect(leaderShare).toBeLessThan(0.79);
+    expect(lastShare).toBeGreaterThan(0.89);
+    expect(lastShare).toBeLessThan(0.94);
+    // Epic: Der Führende sieht fast keine (3,75 von 96,75), der Letzte fast jedes vierte (45 von 187,5).
+    expect(share(leader, ['epic'])).toBeLessThan(0.06);
+    expect(share(last, ['epic'])).toBeGreaterThan(0.2);
+  });
+
+  it('Item-Gewichte: Blitz und Espresso selten, Bauchklatscher, Sniper, Raketen und Cart häufig', () => {
+    const { sim, players } = world(1);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 6000; i++) {
+      const id = sim.items.roll(players[0])!;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    const share = (id: string) => (counts.get(id) ?? 0) / 6000;
+    for (const id of ['paparazzo', 'espresso']) expect(share(id), id).toBeLessThan(0.07);
+    for (const id of ['bauchklatscher', 'adlerauge', 'knallrohr', 'caddykarre']) expect(share(id), id).toBeGreaterThan(0.075);
   });
 
   it('legt keine Items aus, wenn alle abgeschaltet sind', () => {
@@ -473,11 +486,11 @@ describe('Items', () => {
     expect(shooter.koPhase).toBeNull();
   });
 
-  it('Knallrohr: knapp vorbei zündet der Annäherungszünder', () => {
+  it('Knallrohr: lenkt auf den Gegner knapp neben der Linie ein (Volltreffer)', () => {
     const w = world(2);
     const [shooter, target] = w.players;
     w.put(shooter, 0, 100, 0);
-    w.put(target, 1.8, 120); // 1,8 m neben der Flugbahn: kein Volltreffer, aber im Zünderkreis
+    w.put(target, 3.5, 125); // 3,5 m neben der Flugbahn – die Rakete lenkt ein
     w.run(0.2);
     w.sim.items.give(shooter, 'knallrohr');
     shooter.selected = 0;
@@ -491,9 +504,34 @@ describe('Items', () => {
     w.run(1.5);
     const boom = w.events.find((e): e is Extract<SimEvent, { type: 'explosion' }> => e.type === 'explosion')!;
     expect(boom).toBeDefined();
-    expect(boom.pos.z).toBeLessThan(121); // nicht erst am Ende der Reichweite
+    expect(boom.pos.z).toBeLessThan(126); // nicht erst am Ende der Reichweite
     expect(target.koPhase).toBe('fly');
-    expect(target.koLevel).toBe(2); // Umkreis, kein Volltreffer
+    expect(target.koLevel).toBe(3); // Volltreffer
+  });
+
+  it('Knallrohr: fliegt flach übers Gelände, auch wenn man beim Zielen nach oben wischt', () => {
+    const w = world(1);
+    const p = w.players[0];
+    w.put(p, 0, 100, 0);
+    w.run(0.2);
+    w.sim.items.give(p, 'knallrohr');
+    p.selected = 0;
+    const intent = w.intents.get(p.id)!;
+    intent.aimItem = true;
+    intent.aimPitch = 1; // ganz nach oben ziehen
+    w.run(0.4);
+    intent.aimPitch = 0;
+    intent.aimItem = false;
+    intent.useItem = true;
+    w.tick();
+    intent.useItem = false;
+    let top = 0;
+    for (let i = 0; i < 60; i++) {
+      w.tick();
+      for (const rocket of w.sim.items.rockets) top = Math.max(top, rocket.pos.y);
+    }
+    expect(top).toBeGreaterThan(0.5);
+    expect(top).toBeLessThan(2.2); // Brusthöhe, nicht in den Himmel
   });
 
   it('Knallrohr: unter die eigenen Füsse = Raketensprung ohne Knockout', () => {
@@ -520,11 +558,11 @@ describe('Items', () => {
     expect(top).toBeGreaterThan(1.8);
   });
 
-  it('Korkenknaller: trifft den Gegner in Zielrichtung auf 40 m, nicht den daneben oder dahinter', () => {
+  it('Korkenknaller: trifft den Gegner in Zielrichtung auf 60 m, nicht den daneben oder dahinter', () => {
     const w = world(3);
     const [shooter, front, side] = w.players;
     w.put(shooter, 0, 100, 0);
-    w.put(front, 1.5, 130); // 30 m entfernt, 3° neben der Ziellinie: Zielhilfe greift
+    w.put(front, 6, 150); // 50 m entfernt, 7° neben der Ziellinie: Zielhilfe greift
     w.put(side, 25, 102); // weit ausserhalb des Kegels (85° neben der Blickrichtung)
     w.run(0.2);
     useItem(w, 'korkenknaller');
@@ -533,11 +571,11 @@ describe('Items', () => {
     expect(side.mode).toBe('normal');
     const tracer = w.events.find((e): e is Extract<SimEvent, { type: 'tracer' }> => e.type === 'tracer')!;
     expect(tracer.hit).toBe(true);
-    expect(Math.hypot(tracer.to.x - 1.5, tracer.to.z - 130)).toBeLessThan(0.5);
+    expect(Math.hypot(tracer.to.x - 6, tracer.to.z - 150)).toBeLessThan(0.5);
 
     // Zu weit weg: Schuss ins Leere.
     w.run(8);
-    w.put(front, 0, 145);
+    w.put(front, 0, 166);
     w.run(0.2);
     useItem(w, 'korkenknaller');
     expect(front.mode).toBe('normal');
@@ -633,7 +671,7 @@ describe('Items', () => {
     expect(aimer.aimingItem).toBe(true);
     expect(aimer.items[0]?.id).toBe('korkenknaller');
     let preview = w.sim.items.preview(aimer)!;
-    expect(preview).toMatchObject({ shape: 'line', range: 40, targets: ['p1'] });
+    expect(preview).toMatchObject({ shape: 'line', range: 60, targets: ['p1'] });
     // Wer hinter Deckung steht, steht nicht im Visier – die Linie endet an der Deckung.
     aimer.aimYaw = Math.atan2(-20, 20);
     preview = w.sim.items.preview(aimer)!;
@@ -644,7 +682,7 @@ describe('Items', () => {
     aimer.aimYaw = 0;
     w.sim.items.give(aimer, 'donnerbuechse');
     preview = w.sim.items.preview(aimer)!;
-    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit (Reichweite 12 m)
+    expect(preview).toMatchObject({ shape: 'cone', targets: [] }); // 25 m ist zu weit (Reichweite 18 m)
     w.put(front, 1, 110);
     preview = w.sim.items.preview(aimer)!;
     expect(preview.targets).toEqual(['p1']);

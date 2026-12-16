@@ -101,7 +101,7 @@ export type SimEvent =
   /** Ausgeknockt: prallt an einer Wand ab bzw. schlägt am Boden auf (bounce = hüpft noch einmal). */
   | { type: 'koWall'; playerId: PlayerId; pos: Vec3; speed: number }
   | { type: 'koLand'; playerId: PlayerId; pos: Vec3; speed: number; bounce: boolean }
-  | { type: 'melee'; playerId: PlayerId; hits: number }
+  | { type: 'melee'; playerId: PlayerId; hits: number; fire?: boolean }
   /** Item-Box geplatzt: Das Roulette beginnt. */
   | { type: 'crateBreak'; playerId: PlayerId; index: number; pos: Vec3 }
   /** Roulette zu Ende: Das Item liegt im Slot. */
@@ -115,7 +115,7 @@ export type SimEvent =
   | { type: 'lockOn'; playerId: PlayerId; by: PlayerId }
   | { type: 'rocketEnd'; pos: Vec3; reason: 'hit' | 'obstacle' | 'expired' }
   /** Knallrohr-Rakete explodiert. */
-  | { type: 'explosion'; pos: Vec3; radius: number; playerId: PlayerId; victims: PlayerId[] }
+  | { type: 'explosion'; pos: Vec3; radius: number; playerId: PlayerId; victims: PlayerId[]; fire?: boolean }
   /** Knallrohr abgefeuert (Mündungsfeuer, Rückstoss). */
   | { type: 'rocketFire'; playerId: PlayerId; pos: Vec3; yaw: number }
   /** Bauchklatscher: Abflug und Aufprall mit Schockwelle. */

@@ -148,6 +148,10 @@ export class ItemViews {
   /** Comic-Wörter und Item-Symbole, die über den Köpfen aufploppen. */
   private readonly pops: { sprite: THREE.Sprite; life: number; left: number; size: number; baseY: number; rise: number; spin: number }[] = [];
   private readonly popTextures = new Map<string, { texture: THREE.CanvasTexture; aspect: number }>();
+  /** Fadenkreuze beim Zielen (Schuss, Schrotflinte, Raketen, Blitz): rot auf Gegnern, weiss am Zielpunkt. */
+  private readonly reticles: THREE.Sprite[] = [];
+  private reticleCount = 0;
+  private reticleTexture: THREE.CanvasTexture | null = null;
   private readonly tracers: Tracer[] = [];
   private readonly dir = new THREE.Vector3();
   private readonly patches: GroundPatch[] = [];
@@ -261,6 +265,7 @@ export class ItemViews {
   updatePreviews(players: readonly PlayerSim[]): void {
     this.patchCount = 0;
     this.arcCount = 0;
+    this.reticleCount = 0;
     const tapTime = this.items.sim.bal.items.tapHoldTime;
     for (const player of players) {
       // Erst nach der Antipp-Zeit: Ein kurzer Tipp soll nicht aufblitzen.
@@ -272,6 +277,7 @@ export class ItemViews {
     this.drawSlams();
     this.drawLasers();
     for (let i = this.patchCount; i < this.patches.length; i++) this.patches[i].mesh.visible = false;
+    for (let i = this.reticleCount; i < this.reticles.length; i++) this.reticles[i].visible = false;
     this.arcDots.count = this.arcCount;
     this.arcDots.instanceMatrix.needsUpdate = true;
     if (this.arcDots.instanceColor) this.arcDots.instanceColor.needsUpdate = true;
@@ -310,6 +316,63 @@ export class ItemViews {
       mesh.dot.scale.setScalar((ready ? 0.16 : 0.11) + 0.05 * pulse);
     });
     this.laserBeamMat.opacity = lasers.some((l) => l.charge >= 1) ? 0.8 : 0.5;
+  }
+
+  /** Textur des Fadenkreuzes: Kreis mit vier Strichen und Punkt in der Mitte (weiss, wird eingefärbt). */
+  private reticleMap(): THREE.CanvasTexture {
+    if (this.reticleTexture) return this.reticleTexture;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const c = 64;
+      ctx.lineCap = 'round';
+      for (const [width, style] of [
+        [14, 'rgba(20,14,30,0.55)'],
+        [7, '#ffffff'],
+      ] as const) {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.arc(c, c, 38, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(c + Math.cos(a) * 24, c + Math.sin(a) * 24);
+          ctx.lineTo(c + Math.cos(a) * 56, c + Math.sin(a) * 56);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(c, c, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    this.reticleTexture = new THREE.CanvasTexture(canvas);
+    this.reticleTexture.colorSpace = THREE.SRGBColorSpace;
+    return this.reticleTexture;
+  }
+
+  /** Ein Fadenkreuz zeichnen: `locked` = auf einem Gegner (rot, dreht sich, pulsiert). */
+  private reticle(x: number, y: number, z: number, locked: boolean): void {
+    let sprite = this.reticles[this.reticleCount];
+    if (!sprite) {
+      // Bildschirmfest: gleich gross, egal wie weit das Ziel weg ist.
+      sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.reticleMap(), transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false }));
+      sprite.renderOrder = 19;
+      this.root.add(sprite);
+      this.reticles.push(sprite);
+    }
+    this.reticleCount++;
+    sprite.visible = true;
+    sprite.position.set(x, y, z);
+    const material = sprite.material;
+    material.color.setHex(locked ? 0xff3b3b : 0xffffff);
+    material.opacity = locked ? 0.95 : 0.7;
+    material.rotation = locked ? this.time * 2.2 : 0;
+    const size = locked ? 0.085 + 0.01 * Math.sin(this.time * 12) : 0.06;
+    sprite.scale.set(size, size, 1);
   }
 
   /** Gepunkteter Bogen von (x0, y0, z0) nach (x1, y1, z1) mit Scheitel `height` über dem Start. */
@@ -614,6 +677,17 @@ export class ItemViews {
         if (preview.reach < preview.range - 0.5) {
           this.patch().set(band(preview.reach, preview.range, 0.2), height, 0xffffff, 0.18);
         }
+        // Fadenkreuz: auf dem Gegner, den der Schuss trifft – sonst weiss am Ende der Schusslinie.
+        if (preview.targets.length > 0) {
+          for (const id of preview.targets) {
+            const target = sim.getPlayer(id);
+            if (target) this.reticle(target.pos.x, target.pos.y + 1.1, target.pos.z, true);
+          }
+        } else {
+          const ex = px + sin * preview.reach;
+          const ez = pz + cos * preview.reach;
+          this.reticle(ex, Math.max(height(ex, ez), player.pos.y) + 1.1, ez, false);
+        }
         if (preview.radius > 0) {
           // Knallrohr: Explosionskreis am Ende der Flugbahn.
           const ex = px + sin * preview.reach;
@@ -628,6 +702,16 @@ export class ItemViews {
           const r = 0.8 + (preview.range - 0.8) * u;
           return [px + Math.sin(a) * r, pz + Math.cos(a) * r];
         }, height, color, 0.32);
+        // Fadenkreuze auf allen, die es erwischt – sonst eins mitten im Kegel.
+        for (const id of preview.targets) {
+          const target = sim.getPlayer(id);
+          if (target) this.reticle(target.pos.x, target.pos.y + 1.1, target.pos.z, true);
+        }
+        if (preview.targets.length === 0) {
+          const cx = px + sin * preview.range * 0.6;
+          const cz = pz + cos * preview.range * 0.6;
+          this.reticle(cx, Math.max(height(cx, cz), player.pos.y) + 1.1, cz, false);
+        }
         break;
       }
       case 'lock':
@@ -848,6 +932,10 @@ export class ItemViews {
     this.pops.length = 0;
     for (const entry of this.popTextures.values()) entry.texture.dispose();
     this.popTextures.clear();
+    for (const sprite of this.reticles) sprite.material.dispose();
+    this.reticles.length = 0;
+    this.reticleTexture?.dispose();
+    this.reticleTexture = null;
     this.tracers.length = 0;
     this.beams.length = 0;
     for (const set of [this.carts, this.strikes, this.clouds]) set.clear();

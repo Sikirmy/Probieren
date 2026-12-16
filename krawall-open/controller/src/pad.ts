@@ -60,7 +60,7 @@ const EFFECT_LABELS: Record<EffectKind, string> = {
   giant: '🥨 Riese',
   invisible: '🌫️ Unsichtbar',
   blind: '📸 Geblendet',
-  rocketClub: '🚀 Düsen-Schlag bereit',
+  rocketClub: '🔥 Feuerschläger',
   invulnerable: '✨ Geschützt',
 };
 

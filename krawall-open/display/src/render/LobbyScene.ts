@@ -40,6 +40,7 @@ const IDLE: GolferPose = {
   sinceItem: Infinity,
   lastItem: '',
   superShot: null,
+  fireClubLeft: 0,
   invisibleLeft: 0,
   koPhase: null,
   koTime: 0,

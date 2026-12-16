@@ -86,7 +86,7 @@ export type EffectKind =
   | 'giant' // Riesen-Snack
   | 'invisible' // Rauchbombe
   | 'blind' // Blitzkamera
-  | 'rocketClub' // nächster Schlag verstärkt
+  | 'rocketClub' // Feuerschläger: brennt (Nahkampf) und/oder nächster Schlag ist ein Feuerball
   | 'invulnerable'; // Schutz nach 3. Treffer
 
 export interface ActiveEffect {
@@ -174,6 +174,11 @@ export interface ItemDef {
   /** Platzhalter-Icon (Emoji) für Handy und Kachel-HUD. */
   icon: string;
   tier: ItemTier;
+  /**
+   * Wie oft es aus der Box kommt (Anteil, alle Items zusammen etwa 100). Die Seltenheit verschiebt das nur noch
+   * beim Rubber-Banding: Wer hinten liegt, bekommt seltene und epische Items häufiger.
+   */
+  weight: number;
   category: ItemCategory;
   use: ItemUse;
   /** Kurzbeschreibung fürs Handy. */

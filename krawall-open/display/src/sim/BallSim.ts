@@ -25,6 +25,8 @@ export class BallSim {
   sideAccel = 0;
   lastHitBy: PlayerId | null = null;
   speed = 0;
+  /** Feuerball (Feuerschläger): bis zum ersten Aufprall unterwegs. */
+  fireball: { by: PlayerId; homing: number; radius: number; ko: number } | null = null;
 
   private readonly body: RAPIER.RigidBody;
   private readonly velBefore: Vec3 = { x: 0, y: 0, z: 0 };
@@ -82,6 +84,7 @@ export class BallSim {
   /** Schlag: setzt den Ball in Bewegung. */
   launch(velocity: Vec3, sideAccel: number, by: PlayerId): void {
     if (this.phase === 'holed' || this.phase === 'respawning') return;
+    this.fireball = null;
     this.phase = 'moving';
     this.sideAccel = sideAccel;
     this.lastHitBy = by;
@@ -104,6 +107,7 @@ export class BallSim {
 
   /** Ball verschwindet bis zum Neusetzen am Checkpoint. */
   beginRespawn(): void {
+    this.fireball = null;
     if (this.phase === 'holed') return;
     this.phase = 'respawning';
     this.body.setEnabled(false);
@@ -145,6 +149,27 @@ export class BallSim {
   preStep(dt: number): void {
     if (this.phase !== 'moving') return;
     const v = this.body.linvel();
+    const fire = this.fireball;
+    if (fire && !this.grounded) {
+      // Feuerball: Die Flugrichtung dreht langsam aufs Loch zu (Tempo bleibt), Wind und Drall gibt es nicht.
+      const hp = this.sim.holePos;
+      const h = Math.hypot(v.x, v.z);
+      if (h > 1) {
+        const want = Math.atan2(hp.x - this.pos.x, hp.z - this.pos.z);
+        const now = Math.atan2(v.x, v.z);
+        let diff = want - now;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const turn = Math.max(-fire.homing * dt, Math.min(fire.homing * dt, diff));
+        v.x = Math.sin(now + turn) * h;
+        v.z = Math.cos(now + turn) * h;
+        this.body.setLinvel(v, true);
+      }
+      this.velBefore.x = v.x;
+      this.velBefore.y = v.y;
+      this.velBefore.z = v.z;
+      return;
+    }
     // Wind schiebt nur in der Luft – rollende Bälle bleiben berechenbar.
     const wind = this.sim.wind;
     if (!this.grounded && wind.strength > 0) {
@@ -237,6 +262,14 @@ export class BallSim {
         this.sideAccel *= b.spinKeepOnBounce;
         this.restTimer = 0;
         changed = true;
+        if (this.fireball) {
+          // Feuerball schlägt ein: Feuerring schleudert alle in der Nähe weg.
+          const fire = this.fireball;
+          this.fireball = null;
+          const exclude = new Set<PlayerId>([fire.by]);
+          const victims = sim.items.blast({ ...pos }, fire.radius, fire.ko, fire.by, 'duesendriver', exclude);
+          sim.emit({ type: 'explosion', pos: { ...pos }, radius: fire.radius, playerId: fire.by, victims, fire: true });
+        }
         sim.emit({ type: 'bounce', playerId: this.ownerId, surface: hit.surface, speed: -vnBefore, pos: { ...pos } });
       } else {
         // Rollen auf einer beweglichen Plattform: Reibung wirkt relativ zur Plattform.

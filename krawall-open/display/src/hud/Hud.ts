@@ -362,7 +362,7 @@ export class TileHud {
     if (state.invulnerable > 0) effects.push(`✨ geschützt ${Math.ceil(state.invulnerable)} s`);
     if (state.giant > 0) effects.push(`🥨 Riese ${Math.ceil(state.giant)} s`);
     if (state.invisible > 0) effects.push(`🌫️ unsichtbar ${Math.ceil(state.invisible)} s`);
-    if (state.superShot) effects.push('🚀 Düsen-Schlag bereit');
+    if (state.superShot) effects.push('🔥 Feuerschläger');
     const effectText = effects.join(' · ');
     if (this.effectChip.textContent !== effectText) this.effectChip.textContent = effectText;
     this.effectChip.classList.toggle('show', effectText !== '');

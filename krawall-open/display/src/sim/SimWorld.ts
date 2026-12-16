@@ -1,7 +1,7 @@
 // Die Simulation eines Lochs: Physikwelt, Terrain, Objekte, Spieler und Bälle.
 // Host-autoritativ und ohne Grafik – läuft im Browser genauso wie im Node-Test.
 
-import { DEG2RAD, angleDiff as angleOf, buildTerrain, generateScatter, moverPosition, mulberry32, teePosition } from '@krawall/shared';
+import { DEG2RAD, ITEMS_BY_ID, angleDiff as angleOf, buildTerrain, generateScatter, moverPosition, mulberry32, teePosition } from '@krawall/shared';
 import type { Balancing, HoleDef, InteractKind, MoverDef, PlayerId, ScatterInstance, SurfaceType, Terrain, Vec3, WindState } from '@krawall/shared';
 import { BallSim } from './BallSim';
 import { CartSystem } from './CartSystem';
@@ -394,6 +394,11 @@ export class SimWorld {
     const m = this.bal.melee;
     attacker.swing();
     const half = (m.arcDeg * DEG2RAD) / 2;
+    // Feuerschläger: reicht weiter und schleudert die Getroffenen viel weiter weg.
+    const fire = attacker.fireClubLeft > 0;
+    const fireParams = fire ? ITEMS_BY_ID.get('duesendriver')?.params : undefined;
+    const range = m.range * (fireParams?.meleeRange ?? 1);
+    const ko = fireParams?.meleeKo ?? m.ko;
     let hits = 0;
     let first: PlayerSim | null = null;
     for (const target of this.players) {
@@ -401,17 +406,17 @@ export class SimWorld {
       const dx = target.pos.x - attacker.pos.x;
       const dz = target.pos.z - attacker.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > m.range || Math.abs(target.pos.y - attacker.pos.y) > 1.6) continue;
+      if (dist > range || Math.abs(target.pos.y - attacker.pos.y) > 1.6) continue;
       // Vor dem Golfer: gemessen an Blick- und Zielrichtung (wer läuft, schaut in Laufrichtung).
       const bearing = Math.atan2(dx, dz);
       if (dist > 0.3 && Math.abs(angleOf(attacker.yaw, bearing)) > half && Math.abs(angleOf(attacker.aimYaw, bearing)) > half) continue;
       first ??= target;
-      const result = this.hitPlayer(target, { by: attacker.id, cause: 'melee', kind: 'melee', ko: koLevel(m.ko), dirX: dx, dirZ: dz });
+      const result = this.hitPlayer(target, { by: attacker.id, cause: fire ? 'duesendriver' : 'melee', kind: 'melee', ko: koLevel(ko), dirX: dx, dirZ: dz });
       if (result === 'knocked') hits++;
     }
     if (first) attacker.yaw = Math.atan2(first.pos.x - attacker.pos.x, first.pos.z - attacker.pos.z);
     if (hits > 0) attacker.meleeBoostLeft = m.speedBoostDuration;
-    this.emit({ type: 'melee', playerId: attacker.id, hits });
+    this.emit({ type: 'melee', playerId: attacker.id, hits, ...(fire ? { fire: true } : {}) });
   }
 
   /**

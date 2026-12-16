@@ -1181,7 +1181,7 @@ export class Game {
         giant: p.giantLeft,
         invisible: p.invisibleLeft,
         blind: p.blindLeft,
-        superShot: p.superShot !== null,
+        superShot: p.superShot !== null || p.fireClubLeft > 0,
         interact: this.interactText(view),
         windBearing: angleDiff(aimYaw, this.sim.wind.dir),
         windStrength: this.sim.wind.strength,
@@ -1423,9 +1423,21 @@ export class Game {
         case 'dive':
           this.sound.dive();
           break;
-        case 'melee':
+        case 'melee': {
           this.sound.swing();
+          if (e.fire) {
+            // Feuerschläger: Flammenbogen vor dem Golfer.
+            const p = this.sim.getPlayer(e.playerId);
+            if (p) {
+              const fx = p.pos.x + Math.sin(p.yaw) * 1.4;
+              const fz = p.pos.z + Math.cos(p.yaw) * 1.4;
+              this.particles.burst(fx, p.pos.y + 1, fz, { count: 28, colors: [0xff3d00, 0xff6a00, 0xffd53b], speed: 5, up: 3, life: 0.5, gravity: -1 });
+              this.itemViews?.addShockwave(fx, p.pos.y + 0.1, fz, 2.6, 0xff6a00, 0.35);
+              if (e.hits > 0) this.sound.boom(0.8);
+            }
+          }
           break;
+        }
         case 'pad':
           this.sound.boing(e.who === 'ball');
           this.course.bumpPad(e.index);
@@ -1516,6 +1528,13 @@ export class Game {
         case 'explosion': {
           this.sound.boom(1.1);
           this.itemViews?.addExplosion(e.pos.x, e.pos.y, e.pos.z, e.radius);
+          if (e.fire) {
+            // Feuerball: Feuerring am Boden, Flammen-Funken.
+            this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, e.radius, 0xff6a00, 0.6);
+            this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, e.radius * 0.6, 0xffd53b, 0.45);
+            this.particles.burst(e.pos.x, e.pos.y + 0.3, e.pos.z, { count: 60, colors: [0xff3d00, 0xff6a00, 0xffd53b], speed: 7, up: 9, life: 0.9, gravity: 6 });
+            this.itemViews?.addPop('FEUERBALL!', e.pos.x, e.pos.y + 2, e.pos.z, { color: '#ff6a00', size: 1.6, life: 1 });
+          }
           this.particles.burst(e.pos.x, e.pos.y + 0.4, e.pos.z, { count: 70, colors: [0xff9a3c, 0xffd53b, 0xffffff, 0xff5a3c], speed: 8, up: 8, life: 0.8 });
           this.particles.burst(e.pos.x, e.pos.y + 0.6, e.pos.z, { count: 30, colors: [0x6b6b6b, 0x8a8a8a, 0xa5a5a5], speed: 2.5, up: 3, life: 1.6, gravity: -0.8 });
           this.shakeNear(e.pos, 14, 0.7);
@@ -2178,7 +2197,7 @@ export class Game {
     add('invisible', p.invisibleLeft);
     add('blind', p.blindLeft);
     add('invulnerable', p.invulnerableLeft);
-    if (p.superShot) out.push({ kind: 'rocketClub', left: 0 });
+    if (p.superShot || p.fireClubLeft > 0) out.push({ kind: 'rocketClub', left: round(Math.max(0, p.fireClubLeft), 1) });
     return out;
   }
 

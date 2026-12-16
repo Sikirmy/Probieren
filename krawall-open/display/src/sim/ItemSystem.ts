@@ -5,7 +5,7 @@
 // laufen in step().
 
 import { DEG2RAD, ITEMS, ITEMS_BY_ID, angleDiff, clamp, itemBoxPositions } from '@krawall/shared';
-import type { ItemDef, ItemTier, PlayerId, Vec3 } from '@krawall/shared';
+import type { ItemDef, PlayerId, Vec3 } from '@krawall/shared';
 import type { PlayerSim } from './PlayerSim';
 import { koLevel, type SimWorld } from './SimWorld';
 
@@ -36,6 +36,8 @@ export interface Rocket {
   age: number;
   /** Wer dem Dackel schon ausgewichen ist – den lässt er in Ruhe. */
   dodgedBy: PlayerId[];
+  /** Knallrohr: fliegt flach übers Gelände (sonst gerade, z. B. beim Raketensprung nach unten). */
+  hug?: boolean;
 }
 
 /** Himmelspost: Luftschlag nach Vorwarnung. */
@@ -109,7 +111,6 @@ const CHEST = 1.1;
 /** Zielfernrohr: Augenhöhe und Versatz nach rechts (über die Schulter). Die Kamera sitzt genau dort. */
 export const SCOPE_EYE = 1.55;
 export const SCOPE_SHOULDER = 0.42;
-const TIERS: ItemTier[] = ['common', 'rare', 'epic'];
 
 export class ItemSystem {
   readonly crates: Crate[];
@@ -210,33 +211,28 @@ export class ItemSystem {
   }
 
   /**
-   * Zufälliges Item für einen Spieler. Gewichte je Seltenheit aus dem Balancing; wer weiter vom Loch
-   * entfernt ist als die anderen, bekommt eher seltene und epische Items, wer vorn liegt, eher gewöhnliche
-   * (Rubber-Banding, linear nach Distanz).
+   * Zufälliges Item für einen Spieler: Jedes Item hat sein eigenes Gewicht (items.json). Rubber-Banding: Wer
+   * weiter vom Loch entfernt ist als die anderen, bekommt seltene und epische Items häufiger, wer vorn liegt,
+   * eher gewöhnliche (die Gewichte je Seltenheit aus dem Balancing skalieren die Items dieser Seltenheit).
    */
   roll(player: PlayerSim): string | null {
     const sim = this.sim;
     const pool = this.enabled.map((id) => ITEMS_BY_ID.get(id)).filter((item): item is ItemDef => item !== undefined);
     if (pool.length === 0) return null;
-    const weights = { ...sim.bal.items.tierWeights };
+    const base = sim.bal.items.tierWeights;
+    const weights = { ...base };
     const behind = this.behindFactor(player);
     const band = sim.bal.items.rubberBand;
     weights.rare += band.rareBonus * behind;
     weights.epic = (weights.epic + band.epicBonus * behind) * (band.leaderEpicMul + (1 - band.leaderEpicMul) * behind);
     weights.common += band.leaderCommonBonus * (1 - behind);
-    // Seltenheiten ohne Item (in dieser Ausbaustufe: Epic) fallen aus der Wahl.
-    const tiers = TIERS.filter((tier) => pool.some((item) => item.tier === tier));
-    let pick = sim.rng() * tiers.reduce((sum, tier) => sum + weights[tier], 0);
-    let chosen = tiers[tiers.length - 1];
-    for (const tier of tiers) {
-      pick -= weights[tier];
-      if (pick < 0) {
-        chosen = tier;
-        break;
-      }
+    const chance = pool.map((item) => Math.max(0, item.weight ?? 5) * (weights[item.tier] / base[item.tier]));
+    let pick = sim.rng() * chance.reduce((sum, w) => sum + w, 0);
+    for (let i = 0; i < pool.length; i++) {
+      pick -= chance[i];
+      if (pick < 0) return pool[i].id;
     }
-    const candidates = pool.filter((item) => item.tier === chosen);
-    return candidates[Math.floor(sim.rng() * candidates.length)].id;
+    return pool[pool.length - 1].id;
   }
 
   /** 0 = am nächsten am Loch, 1 = am weitesten weg (gemessen am Ball, unter allen, die noch spielen). */
@@ -639,11 +635,11 @@ export class ItemSystem {
   }
 
   /** Knallrohr: Rakete von der Schulter, geradeaus in Richtung `yaw` und Neigung `pitch`. */
-  spawnBlastRocket(owner: PlayerSim, yaw: number, pitch: number): Vec3 {
+  spawnBlastRocket(owner: PlayerSim, yaw: number, pitch: number, target: PlayerSim | null = null, hug = true): Vec3 {
     const cp = Math.cos(pitch);
     const dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
-    const pos = { x: owner.pos.x + dir.x * 0.8, y: owner.pos.y + 1.45 + dir.y * 0.8, z: owner.pos.z + dir.z * 0.8 };
-    this.rockets.push({ id: this.nextRocketId++, kind: 'rakete', ownerId: owner.id, targetId: null, pos, dir, age: 0, dodgedBy: [] });
+    const pos = { x: owner.pos.x + dir.x * 0.8, y: owner.pos.y + 1.2 + dir.y * 0.8, z: owner.pos.z + dir.z * 0.8 };
+    this.rockets.push({ id: this.nextRocketId++, kind: 'rakete', ownerId: owner.id, targetId: target?.id ?? null, pos, dir, age: 0, dodgedBy: [], hug });
     return pos;
   }
 
@@ -762,12 +758,59 @@ export class ItemSystem {
     }
   }
 
+  /**
+   * Knallrohr-Rakete lenken: auf ihr Ziel zu (begrenzte Drehrate) oder – ohne Ziel – sucht sie sich einen Gegner
+   * knapp vor ihr. Die Höhe folgt dem Gelände (Brusthöhe), so fliegt sie weder in den Himmel noch in den Hang.
+   */
+  private steerBlastRocket(rocket: Rocket, params: Record<string, number>, dt: number): void {
+    const sim = this.sim;
+    let target = rocket.targetId !== null ? sim.getPlayer(rocket.targetId) : undefined;
+    if (target && (!this.canTarget(target, rocket.ownerId) || rocket.dodgedBy.includes(target.id))) target = undefined;
+    const yawNow = Math.atan2(rocket.dir.x, rocket.dir.z);
+    if (!target && rocket.age > 0.1) {
+      // Unterwegs einfangen: der nächste Gegner in einem schmalen Kegel vor der Rakete.
+      let best = params.seekRange ?? 20;
+      for (const other of sim.players) {
+        if (other.id === rocket.ownerId || !this.canTarget(other, rocket.ownerId) || rocket.dodgedBy.includes(other.id)) continue;
+        const dx = other.pos.x - rocket.pos.x;
+        const dz = other.pos.z - rocket.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d < best && Math.abs(angleDiff(yawNow, Math.atan2(dx, dz))) < ((params.seekDeg ?? 22) * DEG2RAD) / 2) {
+          best = d;
+          target = other;
+        }
+      }
+      if (target) rocket.targetId = target.id;
+    }
+    let yaw = yawNow;
+    let wantY: number;
+    if (target) {
+      const want = Math.atan2(target.pos.x - rocket.pos.x, target.pos.z - rocket.pos.z);
+      const turn = (params.homing ?? 1.6) * dt;
+      yaw += clamp(angleDiff(yawNow, want), -turn, turn);
+      wantY = target.pos.y + CHEST;
+    } else {
+      // Über Kuppen hinweg: etwas voraus schauen.
+      const ax = rocket.pos.x + rocket.dir.x * 4;
+      const az = rocket.pos.z + rocket.dir.z * 4;
+      wantY = Math.max(sim.terrain.heightAt(rocket.pos.x, rocket.pos.z), sim.terrain.heightAt(ax, az)) + 1.2;
+      const water = sim.hole.waterLevel;
+      if (water !== null) wantY = Math.max(wantY, water + 1.2);
+    }
+    const climb = clamp((wantY - rocket.pos.y) / 3, -0.45, 0.45);
+    const flat = Math.sqrt(1 - climb * climb);
+    rocket.dir.x = Math.sin(yaw) * flat;
+    rocket.dir.y = climb;
+    rocket.dir.z = Math.cos(yaw) * flat;
+  }
+
   /** Eine Knallrohr-Rakete einen Schritt weiter. Liefert true, wenn sie explodiert (oder verpufft) ist. */
   private stepBlastRocket(rocket: Rocket, dt: number): boolean {
     const sim = this.sim;
     const params = ITEMS_BY_ID.get('knallrohr')?.params;
     if (!params) return true;
     const step = params.speed * dt;
+    if (rocket.hug) this.steerBlastRocket(rocket, params, dt);
     const blocked = sim.rayStatic(rocket.pos, rocket.dir, step + 0.1);
     // Spieler auf dem Weg? (Strecke dieses Schritts gegen den Brustpunkt jedes Spielers)
     let direct: PlayerSim | null = null;
@@ -964,23 +1007,23 @@ const HANDLERS: Record<string, Handler | undefined> = {
     return true;
   },
 
-  /** Knallrohr: Rakete geradeaus; angetippt zum nächsten Gegner vor einem gedreht und auf seine Brust geneigt. */
+  /**
+   * Knallrohr: Die Rakete fliegt flach übers Gelände in Blickrichtung. Zielhilfe: der Gegner im Hilfskegel
+   * (angetippt: der nächste vor einem) – auf ihn lenkt sie im Flug ein. Steil nach unten = Raketensprung.
+   */
   knallrohr(system, player, params, aim) {
     const sim = system.sim;
-    let pitch = player.aimingItem ? player.aimPitch : 0;
-    if (aim.target) {
-      const dx = aim.target.pos.x - player.pos.x;
-      const dz = aim.target.pos.z - player.pos.z;
-      pitch = Math.atan2(aim.target.pos.y + 1 - (player.pos.y + 1.45), Math.hypot(dx, dz));
-    }
-    const from = system.spawnBlastRocket(player, aim.yaw, pitch);
-    player.yaw = aim.yaw;
+    const down = player.aimingItem && player.aimPitch < (params.jumpPitch ?? -0.35);
+    const target = down ? null : (aim.target ?? system.aimShot(player, params, aim.yaw).target);
+    const yaw = target ? Math.atan2(target.pos.x - player.pos.x, target.pos.z - player.pos.z) : aim.yaw;
+    const from = system.spawnBlastRocket(player, yaw, down ? player.aimPitch * 2.2 : 0, target, !down);
+    player.yaw = yaw;
     if (!player.riding && player.grounded) {
       // Kleiner Rückstoss nach hinten.
-      player.vel.x -= Math.sin(aim.yaw) * 3;
-      player.vel.z -= Math.cos(aim.yaw) * 3;
+      player.vel.x -= Math.sin(yaw) * 3;
+      player.vel.z -= Math.cos(yaw) * 3;
     }
-    sim.emit({ type: 'rocketFire', playerId: player.id, pos: from, yaw: aim.yaw });
+    sim.emit({ type: 'rocketFire', playerId: player.id, pos: from, yaw });
     return true;
   },
 
@@ -1067,10 +1110,14 @@ const HANDLERS: Record<string, Handler | undefined> = {
     return true;
   },
 
-  /** Düsen-Driver: der nächste Schlag fliegt viel weiter, streut aber. */
+  /**
+   * Feuerschläger: Der Schläger brennt eine Weile (Nahkampf schleudert weiter und reicht weiter), der nächste
+   * Schlag wird ein Feuerball (weiter, kein Wind, lenkt aufs Loch, explodiert beim Aufprall).
+   */
   duesendriver(_system, player, params) {
-    if (player.superShot) return false;
-    player.superShot = { powerMul: params.powerMul, spreadDeg: params.spreadDeg };
+    if (player.fireClubLeft > 0 && player.superShot) return false;
+    player.fireClubLeft = params.duration;
+    player.superShot = { powerMul: params.powerMul, homing: params.homing, radius: params.radius, ko: params.ko };
     return true;
   },
 

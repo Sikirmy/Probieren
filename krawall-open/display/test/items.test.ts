@@ -193,7 +193,7 @@ describe('Angriffe', () => {
     const w = world(2);
     const [shooter, far] = w.players;
     w.put(shooter, 0, 100);
-    w.put(far, 0, 114);
+    w.put(far, 0, 121);
     w.run(0.3);
     w.intents.get('p0')!.jump = true;
     w.run(0.25);
@@ -210,7 +210,7 @@ describe('Angriffe', () => {
     expect(top).toBeGreaterThan(3);
   });
 
-  it('Düsen-Driver: der nächste Schlag fliegt deutlich weiter', () => {
+  it('Feuerschläger: der nächste Schlag ist ein Feuerball und fliegt deutlich weiter', () => {
     const measure = (boost: boolean) => {
       const w = world(1);
       const p = w.players[0];
@@ -228,6 +228,59 @@ describe('Angriffe', () => {
     const normal = measure(false);
     const boosted = measure(true);
     expect(boosted).toBeGreaterThan(normal * 1.4);
+  });
+
+  it('Feuerschläger: Der Feuerball explodiert beim Aufprall und schleudert Gegner weg', () => {
+    const w = world(2);
+    const [p, victim] = w.players;
+    w.run(0.3);
+    w.use('duesendriver');
+    expect(p.fireClubLeft).toBeGreaterThan(11);
+    w.intents.get('p0')!.shotHeld = true;
+    w.run(0.5);
+    w.intents.get('p0')!.shotHeld = false;
+    w.tick();
+    expect(p.ball.fireball).not.toBeNull();
+    // Der Gegner wartet dort, wo der Ball zum ersten Mal aufsetzt.
+    let landed = false;
+    for (let i = 0; i < 400 && !landed; i++) {
+      const before = p.ball.fireball;
+      w.tick();
+      if (before && p.ball.fireball === null) landed = true;
+      else if (p.ball.vel.y < 0 && p.ball.pos.y < 3) w.put(victim, p.ball.pos.x, p.ball.pos.z + 1);
+    }
+    expect(landed).toBe(true);
+    const boom = w.of('explosion').find((e) => e.fire);
+    expect(boom).toBeDefined();
+    expect(boom!.victims).toContain('p1');
+  });
+
+  it('Feuerschläger: brennender Schläger reicht weiter und schleudert weiter', () => {
+    const w = world(2);
+    const [p, victim] = w.players;
+    w.put(p, 0, 100);
+    w.put(victim, 0, 102.4); // ausserhalb der normalen Reichweite (1,8 m)
+    w.run(0.3);
+    w.intents.get('p0')!.melee = true;
+    w.tick();
+    expect(victim.mode).toBe('normal');
+    w.use('duesendriver');
+    w.run(0.8);
+    w.intents.get('p0')!.melee = true;
+    w.tick();
+    expect(victim.koPhase).toBe('fly');
+    expect(victim.koLevel).toBe(3);
+    expect(w.of('melee').some((e) => e.fire)).toBe(true);
+  });
+
+  it('Paparazzo: blitzt bis 25 m weit', () => {
+    const w = world(2);
+    const [flasher, far] = w.players;
+    w.put(flasher, 0, 100);
+    w.put(far, 0, 122);
+    w.run(0.3);
+    w.use('paparazzo');
+    expect(far.blindLeft).toBeGreaterThan(2);
   });
 
   it('Paparazzo: blendet im Kegel, die Käseglocke schützt', () => {

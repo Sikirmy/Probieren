@@ -21,11 +21,12 @@ export interface GolferPose {
   /** Restzeiten der Effekte (0 = aus). */
   shieldLeft: number;
   invulnerableLeft: number;
-  /** Meilenstein 6: Grösse (XXL-Brezel), zuletzt eingesetztes Item, Düsen-Driver, Unsichtbarkeit. */
+  /** Meilenstein 6: Grösse (XXL-Brezel), zuletzt eingesetztes Item, Feuerschläger, Unsichtbarkeit. */
   giantScale: number;
   sinceItem: number;
   lastItem: string;
-  superShot: { powerMul: number; spreadDeg: number } | null;
+  superShot: object | null;
+  fireClubLeft: number;
   invisibleLeft: number;
   /** Knockout: Phase, Zeit darin, Stufe und Aufschlag-Tempo (Squash beim Landen). */
   koPhase: 'fly' | 'lie' | 'getup' | null;
@@ -502,11 +503,14 @@ export class GolferView {
     this.root.scale.copy(this.baseScale).multiplyScalar(player.giantScale);
     this.updateFace(dt, player);
     this.updateSquash(dt, player);
-    // Düsen-Driver geladen: Schlägerkopf glüht, Flamme flackert.
-    const boosted = player.superShot !== null;
+    // Feuerschläger: Schlägerkopf glüht, Flamme flackert (solange er brennt oder der Feuerball bereit ist).
+    const boosted = player.superShot !== null || player.fireClubLeft > 0;
     this.clubMat.color.setHex(boosted ? 0xff6a00 : 0x40454f);
     this.flame.visible = boosted;
-    if (boosted) this.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
+    if (boosted) {
+      const big = player.fireClubLeft > 0 ? 1.6 : 1;
+      this.flame.scale.set(big, (0.7 + Math.random() * 0.6) * big, big);
+    }
 
     const speed = Math.hypot(player.vel.x, player.vel.z);
     const k = damp(18, dt);

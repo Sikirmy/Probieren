@@ -21,6 +21,15 @@ const DODGEABLE: ReadonlySet<HitKind> = new Set<HitKind>(['projectile', 'hitscan
 /** Abstand, den der Charakter-Controller zu Hindernissen hält. */
 const SKIN = 0.03;
 
+/** Feuerschläger: Werte des nächsten Feuerball-Schlags. */
+export interface FireShot {
+  powerMul: number;
+  /** Lenkung aufs Loch in der Luft (rad/s). */
+  homing: number;
+  radius: number;
+  ko: number;
+}
+
 export class PlayerSim {
   /** Position der Füsse. */
   readonly pos: Vec3;
@@ -97,8 +106,13 @@ export class PlayerSim {
   invisibleLeft = 0;
   /** Paparazzo: Kachel und Handy sind weiss. */
   blindLeft = 0;
-  /** Düsen-Driver: der nächste Schlag fliegt mit mehr Kraft und streut. */
-  superShot: { powerMul: number; spreadDeg: number } | null = null;
+  /**
+   * Feuerschläger: Der nächste Schlag wird ein Feuerball – weiter, ohne Wind und Drall, lenkt in der Luft aufs
+   * Loch zu und explodiert beim ersten Aufprall.
+   */
+  superShot: FireShot | null = null;
+  /** Feuerschläger: So lange brennt der Schläger (Nahkampf schleudert weiter und reicht weiter). */
+  fireClubLeft = 0;
   /** Golfcart, in dem der Spieler sitzt (mode 'driving' oder 'passenger'). */
   cartId: number | null = null;
   /** Sekunden seit dem letzten Item-Einsatz und welches es war (für die Animation). */
@@ -188,6 +202,7 @@ export class PlayerSim {
     if (this.shieldLeft > 0) this.shieldLeft -= dt;
     if (this.invulnerableLeft > 0) this.invulnerableLeft -= dt;
     if (this.espressoLeft > 0) this.espressoLeft -= dt;
+    if (this.fireClubLeft > 0) this.fireClubLeft -= dt;
     this.sinceItem += dt;
     if (this.giantLeft > 0) this.giantLeft -= dt;
     if (this.blindLeft > 0) this.blindLeft -= dt;
@@ -505,12 +520,8 @@ export class PlayerSim {
     let yaw = this.aimYaw;
     let sideAccel = 0;
     const boost = this.superShot;
-    if (boost) {
-      // Düsen-Driver: mehr Kraft, dafür streut die Richtung.
-      this.superShot = null;
-      yaw += (sim.rng() * 2 - 1) * boost.spreadDeg * DEG2RAD;
-    }
-    if (power > 1) {
+    if (boost) this.superShot = null;
+    if (power > 1 && !boost) {
       // Overcharge: mehr Kraft, aber zufälliger Seitendrall (Slice oder Hook).
       const over = (power - 1) / (s.overchargeMax - 1);
       const sign = sim.rng() < 0.5 ? -1 : 1;
@@ -525,6 +536,8 @@ export class PlayerSim {
       power *= boost.powerMul;
     }
     this.ball.launch(velocity, sideAccel, this.id);
+    // Feuerball: kein Wind, kein Drall, lenkt aufs Loch und explodiert beim Aufprall.
+    if (boost) this.ball.fireball = { by: this.id, homing: boost.homing, radius: boost.radius, ko: boost.ko };
     this.reveal();
     this.strokes++;
     this.sinceShot = 0;
