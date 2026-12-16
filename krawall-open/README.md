@@ -773,3 +773,11 @@ docs/        Architektur
 Alle Namen, Figuren, Grafiken, Landmarken und Daten sind selbst erstellt; die Grafik wird zur Laufzeit aus
 Drehkörpern, Kugeln und verformten Grundformen erzeugt (Toon-Licht mit weichem Randlicht). Der Look orientiert
 sich am Stil bunter Jump-'n'-Run-Spiele, übernimmt aber keine fremden Figuren, Objekte, Namen oder Sounds.
+
+## Lizenz
+
+Krawall Open ist **nicht** frei lizenziert: Copyright (c) 2026, alle Rechte vorbehalten (siehe
+[LICENSE](LICENSE)). Mitgeliefert werden die freien Bibliotheken three.js (MIT), Rapier (Apache-2.0),
+qrcode-generator (MIT) und ws (MIT); ihre Lizenztexte stehen in
+[display/public/drittanbieter-lizenzen.txt](display/public/drittanbieter-lizenzen.txt) und sind im Spiel unter
+`/drittanbieter-lizenzen.txt` abrufbar.

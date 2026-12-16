@@ -34,6 +34,7 @@ const MIME: Record<string, string> = {
   '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
   '.map': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 function send(res: ServerResponse, status: number, body: string | Buffer, type = 'text/plain; charset=utf-8'): void {
