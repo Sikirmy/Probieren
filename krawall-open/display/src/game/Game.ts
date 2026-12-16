@@ -145,6 +145,9 @@ interface PlayerView {
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 /** Ausruf in der Kachel je Knockout-Stufe. */
 const KO_WORDS: Record<number, string> = { 1: 'Plopp!', 2: 'Wumms!', 3: 'KAWUMM!' };
+const KO_COLORS: Record<number, string> = { 1: '#ffd23a', 2: '#ff9a3c', 3: '#ff4a5a' };
+/** Plakettenfarbe des Item-Symbols nach Seltenheit. */
+const TIER_COLORS: Record<string, string> = { common: '#8fd16a', rare: '#59b8ff', epic: '#c77dff' };
 /** Punkte mit Vorzeichen: +100, 0, −20. */
 const signed = (points: number) => (points > 0 ? `+${points}` : points < 0 ? `−${-points}` : '0');
 /** Punktestand mit echtem Minuszeichen. */
@@ -1344,6 +1347,7 @@ export class Game {
           break;
         case 'koLand':
           this.sound.koLand(e.speed, e.bounce);
+          if (e.speed > 7) this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, 1 + e.speed * 0.12, 0xfff3dc, 0.4);
           // Staubwolke beim Aufschlag.
           this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: Math.round(10 + e.speed * 2), colors: [0xe9dcc0, 0xffffff, 0xc9b28a], speed: 2 + e.speed * 0.25, up: 2.5, life: 0.7, gravity: 3 });
           break;
@@ -1376,6 +1380,7 @@ export class Game {
           this.particles.burst(e.pos.x, e.pos.y + 2, e.pos.z, { count: 16, colors: [0xffc533, 0xffe14a, 0xffffff], speed: 2, up: 3, life: 0.6 });
           if (!item) break;
           tile?.toast(`${item.icon} ${item.name}: ${item.short}`, 2.2);
+          if (view) this.itemViews?.addPop(item.icon, view.player.pos.x, view.player.pos.y + 2.3, view.player.pos.z, { burst: false, color: TIER_COLORS[item.tier] ?? '#ffffff', size: 0.9, life: 1.3, rise: 0.9, spin: 0 });
           tile?.flashSlot(view?.player.items.findIndex((slot) => slot?.id === e.itemId) ?? -1);
           // Das Handy erkennt das neue Item selbst und erklärt es auf einer Karte.
           this.sendFeedback(e.playerId, 'pickup');
@@ -1397,6 +1402,10 @@ export class Game {
             paparazzo: [0xffffff],
             caddykarre: [0x2f8f5b, 0xffffff],
           };
+          const used = ITEMS_BY_ID.get(e.itemId);
+          const tint = colors[e.itemId]?.[0] ?? 0xffffff;
+          if (used) this.itemViews?.addPop(used.icon, e.pos.x, e.pos.y + 2.4, e.pos.z, { burst: false, color: `#${tint.toString(16).padStart(6, '0')}`, size: 0.75, life: 0.8, rise: 0.8, spin: 0 });
+          this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, 2.4, tint, 0.4);
           if (e.itemId === 'nebelkerze') {
             // Rauchwolke, in der der Spieler verschwindet.
             this.particles.burst(e.pos.x, e.pos.y + 1, e.pos.z, { count: 60, colors: [0xcfd6de, 0xa0a8b2, 0xffffff], speed: 2.5, up: 2.5, life: 1.4, gravity: -0.5 });
@@ -1444,6 +1453,7 @@ export class Game {
           this.particles.burst(e.pos.x, e.pos.y + 0.4, e.pos.z, { count: 70, colors: [0xff9a3c, 0xffd53b, 0xffffff, 0xff5a3c], speed: 8, up: 8, life: 0.8 });
           this.particles.burst(e.pos.x, e.pos.y + 0.6, e.pos.z, { count: 30, colors: [0x6b6b6b, 0x8a8a8a, 0xa5a5a5], speed: 2.5, up: 3, life: 1.6, gravity: -0.8 });
           this.shakeNear(e.pos, 14, 0.7);
+          if (e.victims.length === 0) this.itemViews?.addPop('BUMM!', e.pos.x, e.pos.y + 1.5, e.pos.z, { color: '#ff9a3c', size: 1.5, life: 0.8 });
           break;
         }
         case 'slam':
@@ -1469,12 +1479,16 @@ export class Game {
             this.particles.burst(e.pos.x, e.pos.y, e.pos.z, { count: 80, colors: [0xfff3dc, 0xe9dcc0, 0xffffff, 0xc9b28a], speed: 9, up: 4, life: 0.9, gravity: 4 });
             this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 26, colors: [0xffe14a, 0xffffff], speed: 4, up: 7, life: 0.7 });
             this.shakeNear(e.pos, 22, 1);
+            this.itemViews?.addPop('KLATSCH!', e.pos.x, e.pos.y + 1.8, e.pos.z, { color: '#ffb347', size: 2.2, life: 1.1, rise: 1.5 });
             const who = this.roster.get(e.playerId);
             if (who && e.victims.length > 0) this.hud.feed(`🤸 ${who.name} klatscht ${e.victims.map((id) => this.roster.get(id)?.name ?? '?').join(', ')} weg`);
           }
           break;
         case 'rocketEnd':
-          if (e.reason !== 'expired') this.sound.boom(0.6);
+          if (e.reason !== 'expired') {
+            this.sound.boom(0.6);
+            this.itemViews?.addExplosion(e.pos.x, e.pos.y, e.pos.z, 2.6);
+          }
           this.particles.burst(e.pos.x, e.pos.y, e.pos.z, {
             count: e.reason === 'expired' ? 12 : 50,
             colors: [0xff9a3c, 0xffd53b, 0xffffff, 0x9a5a2c],
@@ -1495,6 +1509,9 @@ export class Game {
           } else {
             this.sound.boom(1.4);
             this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.pos.y + 60, 0xffe9a8, 1.2);
+            this.itemViews?.addExplosion(e.pos.x, e.pos.y, e.pos.z, e.radius);
+            this.itemViews?.addDustDome(e.pos.x, e.pos.y - 0.2, e.pos.z, e.radius * 0.9);
+            this.shakeNear(e.pos, e.radius * 3, 0.9);
             this.particles.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, { count: 90, colors: [0xff9a3c, 0xffd53b, 0xffffff, 0x6b4a2b], speed: 9, up: 10, life: 1.1 });
           }
           break;
@@ -1502,6 +1519,7 @@ export class Game {
           this.sound.thunder();
           this.itemViews?.addBeam(e.pos.x, e.pos.y, e.pos.z, e.from.y, 0xfff7a8, 0.18);
           this.itemViews?.flashCloud(e.from.x, e.from.z);
+          this.itemViews?.addShockwave(e.pos.x, e.pos.y, e.pos.z, 2.5, 0xfff7a8, 0.3);
           this.particles.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, { count: 20, colors: [0xfff7a8, 0xffffff], speed: 4, up: 4, life: 0.4 });
           break;
         case 'flash': {
@@ -1622,6 +1640,11 @@ export class Game {
         }
         this.particles.burst(at.x, at.y, at.z, { count: 16 + e.ko * 12, colors: [0xffe14a, 0xffffff, 0xff8a1f], speed: 3 + e.ko * 1.5, up: 5, life: 0.7 });
         const word = KO_WORDS[e.ko] ?? 'Bumm!';
+        // Comic-Wort über dem Opfer, Druckring, kurzer Hitstop – je härter, desto grösser.
+        this.itemViews?.addPop(word.toUpperCase(), at.x, at.y + 0.5, at.z, { color: KO_COLORS[e.ko] ?? '#ffd23a', size: 1.1 + e.ko * 0.35, life: 0.9 + e.ko * 0.15 });
+        this.itemViews?.addShockwave(e.pos.x, e.pos.y + 0.9, e.pos.z, 1.4 + e.ko * 0.8, 0xffffff, 0.35);
+        this.hitstop = Math.max(this.hitstop, 0.02 + e.ko * 0.017);
+        this.viewOf(e.playerId)?.rig?.shake(0.25 + e.ko * 0.15);
         tile?.toast(attacker ? `💥 ${word} ${attacker.name} hat dich erwischt!` : `💥 ${word}`, 1.6);
         this.sendFeedback(e.playerId, 'stun');
         this.hud.feed(attacker ? `${icon} ${attacker.name} → ${victim?.name ?? '?'}` : `${icon} ${victim?.name ?? '?'} erwischt sich selbst`);
@@ -1640,10 +1663,13 @@ export class Game {
         this.sound.block();
         this.particles.burst(at.x, at.y, at.z, { count: 18, colors: [0xffe066, 0xffffff], speed: 5, up: 2, life: 0.5 });
         tile?.toast(`${SHIELD_ICON} Abgeprallt!`, 1.2);
+        this.itemViews?.addPop('ABGEPRALLT!', at.x, at.y + 0.5, at.z, { color: '#ffe066', size: 1.1, life: 0.8 });
+        this.itemViews?.addShockwave(e.pos.x, e.pos.y + 1, e.pos.z, 2.2, 0xffe066, 0.35);
         this.hud.feed(`${SHIELD_ICON} ${victim?.name ?? '?'} lässt ${attacker ? attacker.name : 'den Treffer'} abprallen`);
         break;
       case 'dodged':
         tile?.toast('💨 Ausgewichen!', 1.2);
+        this.itemViews?.addPop('HUI!', at.x, at.y + 0.4, at.z, { color: '#7fdcff', size: 0.9, life: 0.7 });
         break;
       case 'immune':
         break;

@@ -145,6 +145,9 @@ export class ItemViews {
   private readonly rockets = new Map<number, THREE.Group>();
   /** Kurze Effekte: Feuerbälle, Schockwellen-Ringe, Staubdome. */
   private readonly effects: { mesh: THREE.Mesh; life: number; left: number; grow: number; kind: 'fire' | 'ring' | 'dome' }[] = [];
+  /** Comic-Wörter und Item-Symbole, die über den Köpfen aufploppen. */
+  private readonly pops: { sprite: THREE.Sprite; life: number; left: number; size: number; baseY: number; rise: number; spin: number }[] = [];
+  private readonly popTextures = new Map<string, { texture: THREE.CanvasTexture; aspect: number }>();
   private readonly tracers: Tracer[] = [];
   private readonly dir = new THREE.Vector3();
   private readonly patches: GroundPatch[] = [];
@@ -426,7 +429,111 @@ export class ItemViews {
     this.effects.push({ mesh: dome, life: 0.8, left: 0.8, grow: radius, kind: 'dome' });
   }
 
+  /**
+   * Comic-Wort in einem Zackenstern ("KAWUMM!") oder ein Item-Symbol, das über (x, y, z) aufploppt,
+   * kurz nachfedert, aufsteigt und verblasst. Immer vor der Szene gezeichnet, damit es lesbar bleibt.
+   */
+  addPop(text: string, x: number, y: number, z: number, options: { color?: string; burst?: boolean; size?: number; life?: number; rise?: number; spin?: number } = {}): void {
+    const burst = options.burst ?? true;
+    const color = options.color ?? '#ffd23a';
+    const { texture, aspect } = this.popTexture(text, color, burst);
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false });
+    const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = 20;
+    sprite.position.set(x, y, z);
+    sprite.center.set(0.5, 0.2);
+    sprite.scale.set(0.01, 0.01, 1);
+    sprite.userData.aspect = aspect;
+    this.root.add(sprite);
+    const life = options.life ?? 1.1;
+    this.pops.push({ sprite, life, left: life, size: options.size ?? 1.6, baseY: y, rise: options.rise ?? 1.2, spin: options.spin ?? (Math.random() - 0.5) * 0.3 });
+  }
+
+  private popTexture(text: string, color: string, burst: boolean): { texture: THREE.CanvasTexture; aspect: number } {
+    const key = `${text}|${color}|${burst}`;
+    const cached = this.popTextures.get(key);
+    if (cached) return cached;
+    const canvas = document.createElement('canvas');
+    const w = burst ? 512 : 192;
+    const h = burst ? 320 : 192;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.lineJoin = 'round';
+      if (burst) {
+        // Zackenstern hinter dem Wort.
+        const spikes = 14;
+        ctx.beginPath();
+        for (let i = 0; i <= spikes * 2; i++) {
+          const a = (i / (spikes * 2)) * Math.PI * 2;
+          const r = i % 2 === 0 ? 1 : 0.72 + ((i * 37) % 7) * 0.025;
+          const px = w / 2 + Math.cos(a) * r * (w * 0.47);
+          const py = h / 2 + Math.sin(a) * r * (h * 0.46);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#2b1d3a';
+        ctx.lineWidth = 12;
+        ctx.stroke();
+        ctx.fill();
+        const size = Math.min(96, Math.floor((w * 0.72) / Math.max(4, text.length * 0.62)));
+        ctx.font = `900 ${size}px "Trebuchet MS", "Arial Black", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = '#2b1d3a';
+        ctx.strokeText(text, w / 2, h / 2 + 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, w / 2, h / 2 + 4);
+      } else {
+        // Item-Symbol auf einer runden Plakette.
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 12;
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `${Math.floor(w * 0.5)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, w / 2, h / 2 + 6);
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const entry = { texture, aspect: w / h };
+    this.popTextures.set(key, entry);
+    return entry;
+  }
+
+  private updatePops(dt: number): void {
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const pop = this.pops[i];
+      pop.left -= dt;
+      const t = 1 - Math.max(0, pop.left) / pop.life;
+      // Aufploppen mit Überschwingen, dann ruhig stehen, zum Schluss verblassen.
+      const k = t < 0.12 ? (t / 0.12) * 1.3 : t < 0.24 ? 1.3 - ((t - 0.12) / 0.12) * 0.3 : 1;
+      const s = pop.size * k;
+      const aspect = pop.sprite.userData.aspect as number;
+      pop.sprite.scale.set(s * aspect, s, 1);
+      pop.sprite.position.y = pop.baseY + pop.rise * (1 - (1 - t) * (1 - t));
+      const material = pop.sprite.material;
+      material.rotation = pop.spin * (1 - t);
+      material.opacity = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+      if (pop.left <= 0) {
+        this.root.remove(pop.sprite);
+        material.dispose(); // die Textur bleibt im Zwischenspeicher
+        this.pops.splice(i, 1);
+      }
+    }
+  }
+
   private updateEffects(dt: number): void {
+    this.updatePops(dt);
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const fx = this.effects[i];
       fx.left -= dt;
@@ -737,6 +844,10 @@ export class ItemViews {
     this.root.clear();
     this.rockets.clear();
     this.effects.length = 0;
+    for (const pop of this.pops) pop.sprite.material.dispose();
+    this.pops.length = 0;
+    for (const entry of this.popTextures.values()) entry.texture.dispose();
+    this.popTextures.clear();
     this.tracers.length = 0;
     this.beams.length = 0;
     for (const set of [this.carts, this.strikes, this.clouds]) set.clear();
