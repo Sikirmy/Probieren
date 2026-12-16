@@ -127,8 +127,6 @@ export interface PlayerState {
 
   // Kampf (ab Meilenstein 5)
   stunLeft: number;
-  /** Treffer-Schutzstufe 0..2 (siehe balancing.protection). */
-  hitStreak: number;
   iframesLeft: number;
   diveCooldown: number;
   meleeCooldown: number;

@@ -115,9 +115,9 @@ let diag = async () => {};
   await simi.locator('.start').tap();
   await waitPhase('holeIntro');
   check('Bots haben keine Kachel, solange ein Mensch spielt', (await display.locator('.tile').count()) === 1 && (await players()).length === 3);
-  check('Vor dem Abschlag steht das Zeitlimit für Par 4', (await display.textContent('.timer .time')) === '4:00' && /Loch 1\/3 · Par 4/i.test(await display.textContent('.timer .sub')), `${await display.textContent('.timer .time')} ${await display.textContent('.timer .sub')}`);
+  check('Vor dem Abschlag steht das Zeitlimit für Par 4', (await display.textContent('.timer .time')) === '5:10' && /Loch 1\/3 · Par 4/i.test(await display.textContent('.timer .sub')), `${await display.textContent('.timer .time')} ${await display.textContent('.timer .sub')}`);
   await waitHole(0);
-  await display.waitForFunction(() => /^3:5\d$/.test(document.querySelector('.timer .time')?.textContent ?? ''), null, { timeout: 30000 });
+  await display.waitForFunction(() => /^5:0\d$/.test(document.querySelector('.timer .time')?.textContent ?? ''), null, { timeout: 30000 });
   check('Die Uhr läuft rückwärts', true, await display.textContent('.timer .time'));
   // Nachzügler: tritt mitten im Loch bei und schaut zu
   const lena = (await openPhone('Lena')).page;
@@ -163,7 +163,7 @@ let diag = async () => {};
   check('Nach der Wartezeit beginnt Loch 2 von selbst', (await display.textContent('.hole-card .name')) === 'Bachsprung' || (await display.locator('.tile').count()) === 2);
   await lena.waitForSelector('.pad:not([hidden])', { timeout: 20000 });
   check('Die Nachzüglerin spielt ab Loch 2 mit – mit eigener Kachel und 0 Punkten', (await display.locator('.tile').count()) === 2 && (await players()).length === 4 && /Platz · 0 P ·/.test(await lena.textContent('.bar .stats')), await lena.textContent('.bar .stats'));
-  check('Zeitlimit für Par 3 sind 3 Minuten', /^2:5\d$|^3:00$/.test(await display.textContent('.timer .time')), await display.textContent('.timer .time'));
+  check('Zeitlimit für Par 3 sind 3:50 Minuten', /^3:4\d$|^3:50$/.test(await display.textContent('.timer .time')), await display.textContent('.timer .time'));
   await parkBots();
   // Simi locht als Erste ein, mit 2 Schlägen (einer unter Par)
   await holeOut('Simi', 2);

@@ -1,5 +1,5 @@
 // End-to-End-Test: ein Display und ein Handy-Controller im Headless-Browser (echte Touch-Punkte über CDP).
-// Prüft Beitritt per QR-Link, Lobby (Bereit, Start), Zielen, Winkel, Schlag, Laufen, Sprung, Schleichen,
+// Prüft Beitritt per QR-Link, Lobby (Bereit, Start), Zielen, Winkel, Schlag, Laufen, Sprung,
 // Hechtsprung, Einlochen mit Punkten, Weiter zum nächsten Loch, Nachzügler als Zuschauer, Reconnect,
 // Verlassen und die Tastatur-Hilfe. Acht Handys: lobby.e2e.cjs. Ganzes Match mit Bots: match.e2e.cjs.
 //
@@ -60,7 +60,7 @@ let diag = async () => {};
 
   const sim = () => display.evaluate(() => {
     const p = window.game.world.players[0]; const r = (v) => Math.round(v * 100) / 100;
-    return { t: r(window.game.world.time), mode: p.mode, pos: [r(p.pos.x), r(p.pos.z)], aim: r(p.aimYaw), strokes: p.strokes, charge: p.charge, inRange: p.inShotRange, grounded: p.grounded, angle: p.angleIndex, sneaking: p.sneaking, ball: [r(p.ball.pos.x), r(p.ball.pos.z)], phase: p.ball.phase };
+    return { t: r(window.game.world.time), mode: p.mode, pos: [r(p.pos.x), r(p.pos.z)], aim: r(p.aimYaw), strokes: p.strokes, charge: p.charge, inRange: p.inShotRange, grounded: p.grounded, angle: p.angleIndex, ball: [r(p.ball.pos.x), r(p.ball.pos.z)], phase: p.ball.phase };
   });
   const simWait = async (s) => { const t = await display.evaluate(() => window.game.world.time); await display.waitForFunction(([t0, d]) => { const w = window.game.world; return w.time < t0 || w.time - t0 >= d; }, [t, s], { timeout: 60000 }); };
   const tag = () => display.textContent('.tile .tag');
@@ -148,7 +148,7 @@ let diag = async () => {};
   await phone.waitForFunction(() => document.querySelector('.pad')?.dataset.mode === 'run', null, { timeout: 15000 });
   check('Handy wechselt nach dem Schlag in die Lauf-Ansicht', true);
   check('Platz, Punkte und Schläge stehen auf dem Handy', /^1\. Platz · 0 P · 1 Schlag ·/.test(await phone.textContent('.bar .stats')), await phone.textContent('.bar .stats'));
-  check('Uhr des Lochs läuft auf Display und Handy rückwärts', /^3:\d\d$/.test(await display.textContent('.timer .time')) && /⏱ 3:\d\d/.test(await phone.textContent('.bar .clock')), `${await display.textContent('.timer .time')} / ${await phone.textContent('.bar .clock')}`);
+  check('Uhr des Lochs läuft auf Display und Handy rückwärts', /^[45]:\d\d$/.test(await display.textContent('.timer .time')) && /⏱ [45]:\d\d/.test(await phone.textContent('.bar .clock')), `${await display.textContent('.timer .time')} / ${await phone.textContent('.bar .clock')}`);
   await display.waitForFunction(() => window.game.world.players[0].ball.phase === 'resting', null, { timeout: 30000 });
 
   // 4) Zum Ball laufen: Joystick nach vorn, unterwegs springen (zweiter Finger)
@@ -183,14 +183,10 @@ let diag = async () => {};
   const s1 = await sim(); await simWait(0.4); const s2 = await sim();
   check('Golfer steht nach dem Loslassen', Math.hypot(s2.pos[0] - s1.pos[0], s2.pos[1] - s1.pos[1]) < 0.05);
 
-  // 5) Weg vom Ball, Schleichen und Hechtsprung
+  // 5) Weg vom Ball und Hechtsprung
   await down(1, stick.x, stick.y); await move(1, stick.x, stick.y + 60);
   await phone.waitForFunction(() => document.querySelector('.pad')?.dataset.mode === 'run', null, { timeout: 15000 });
   await up(1);
-  await tapAt('.run .sneak'); await simWait(0.3);
-  check('Schleichen an', (await sim()).sneaking);
-  await tapAt('.run .sneak'); await simWait(0.3);
-  check('Schleichen aus', !(await sim()).sneaking);
   await tapAt('.run .dive');
   check('Hechtsprung', await display.waitForFunction(() => window.game.world.players[0].mode === 'dive', null, { timeout: 3000 }).then(() => true, () => false));
 

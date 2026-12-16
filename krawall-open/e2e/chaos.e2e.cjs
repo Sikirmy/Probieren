@@ -1,5 +1,5 @@
-// End-to-End-Test für Meilenstein 6: Golfcart, Kontext-Knopf, Zielwahl auf der Minikarte, Blendung,
-// Frost, Riese, Minen entschärfen, Fernrohr-Zoom und Wind – mit zwei Handys.
+// End-to-End-Test für die Chaos-Items und das Gelände: Golfcart, Kontext-Knopf, Zielkreis per Ziehen,
+// Blendung, Riese, Sprungpilz, Zielfernrohr-Zoom und Wind – mit zwei Handys.
 //
 // Die Spieler werden für jede Szene an eine freie Stelle gestellt (window.game.world); Wirkung und Zahlen
 // der Items prüfen die Unit-Tests (display/test/items.test.ts).
@@ -140,24 +140,27 @@ let diag = async () => {};
   check('Aussteigen: beide laufen wieder', (await st(0)).mode === 'normal' && (await st(1)).mode === 'normal');
   await display.evaluate(() => { const w = window.game.world; for (const c of [...w.carts.carts]) c.age = 999; });
 
-  // ═══ C) Himmelspost: Ziel auf der Minikarte antippen ═══
+  // ═══ C) Himmelspost: Halten und Hochziehen schiebt den Zielkreis nach vorn ═══
   await putAt(0, 5);
-  await putAt(1, 40);
+  await putAt(1, 60, 12);
   await give(0, 'himmelspost');
-  await simi.page.waitForFunction(() => document.querySelector('.pad .slot:nth-child(1)')?.textContent.length > 0 && document.querySelector('.pad .slot.filled') !== null, null, { timeout: 10000 });
-  await simi.tap('.pad .slot:nth-child(1)');
-  await simi.page.waitForSelector('.pad.map-pick', { timeout: 5000 });
-  check('Karten-Item öffnet die Zielwahl auf der Minikarte', /Ziel wählen/.test(await simi.page.textContent('.map-pick-bar')));
-  await simi.page.screenshot({ path: `${out}/m6-4-handy-zielwahl.png` });
-  await simi.tap('.aim .map');
+  await simi.page.waitForFunction(() => document.querySelector('.pad .slot.filled') !== null, null, { timeout: 10000 });
+  await simi.drag('.pad .slot:nth-child(1)', 0, -40, 300);
+  await simi.page.waitForSelector('.pad.item-aiming', { timeout: 5000 });
+  await display.waitForTimeout(500);
+  check('Beim Zielen zeigt die Minikarte den Zielkreis', (await simi.page.evaluate(() => document.querySelector('.pad').classList.contains('item-aiming'))));
+  await display.screenshot({ path: `${out}/m6-4-zielkreis.png` });
+  await simi.page.screenshot({ path: `${out}/m6-4-handy-zielkreis.png` });
+  await simi.up();
   await waitSim(() => window.game.world.items.strikes.length === 1, null, 5000);
-  check('Tippen auf die Karte setzt den Luftschlag', !(await simi.page.evaluate(() => document.querySelector('.pad').classList.contains('map-pick'))));
-  const strike = await display.evaluate(() => { const s = window.game.world.items.strikes[0]; return [s.pos.x, s.pos.z]; });
+  const strike = await display.evaluate(() => { const w = window.game.world; const s = w.items.strikes[0]; const p = w.players[0].pos; return [s.pos.x, s.pos.z, Math.hypot(s.pos.x - p.x, s.pos.z - p.z)]; });
+  check('Loslassen setzt den Luftschlag dorthin, wo der Kreis lag', strike[2] > 12, `${strike[2].toFixed(0)} m entfernt`);
   await put(1, strike[0] + 1, strike[1] + 1, spot.yaw);
   await display.waitForTimeout(900);
   await display.screenshot({ path: `${out}/m6-5-luftschlag.png` });
   await waitSim(() => window.game.world.players[1].mode === 'stunned', null, 5000);
   check('Luftschlag trifft nach der Vorwarnung', true);
+  await waitSim(() => window.game.world.players[1].mode === 'normal', null, 10000);
   await calm(1);
 
   // ═══ D) Paparazzo: Handy wird weiss ═══
@@ -177,19 +180,8 @@ let diag = async () => {};
   await display.screenshot({ path: `${out}/m6-6-geblendet.png` });
   await display.waitForTimeout(3200);
 
-  // ═══ E) Frostbeule und XXL-Brezel ═══
-  const range = await display.evaluate(() => window.game.world.items.throwRange({ throwSpeed: 17, throwAngleDeg: 32 }));
+  // ═══ E) XXL-Brezel ═══
   await putAt(0, 2);
-  await putAt(1, 2 + range - 1);
-  await give(0, 'frostbeule');
-  await simi.page.waitForFunction(() => document.querySelector('.pad .slot:nth-child(1)')?.textContent.startsWith('🧊'), null, { timeout: 10000 }).catch(() => {});
-  await simi.tap('.pad .slot:nth-child(1)');
-  await waitSim(() => window.game.world.players[1].mode === 'frozen', null, 5000);
-  await lena.page.waitForFunction(() => document.querySelector('.pad').classList.contains('frozen'), null, { timeout: 5000 });
-  check('Frostbeule friert ein, das Handy zeigt den Eisrand', true);
-  await display.waitForTimeout(200);
-  await display.screenshot({ path: `${out}/m6-7-frost.png` });
-  await lena.page.screenshot({ path: `${out}/m6-8-handy-frost.png` });
   await give(0, 'xxlbrezel');
   await simi.page.waitForFunction(() => document.querySelector('.pad .slot.filled') !== null, null, { timeout: 10000 });
   await simi.tap('.pad .slot:nth-child(1)');
@@ -200,23 +192,21 @@ let diag = async () => {};
   await display.screenshot({ path: `${out}/m6-9-riese.png` });
   await display.evaluate(() => { window.game.world.players[0].giantLeft = 0; });
 
-  // ═══ F) Mine: schleichend entschärfen ═══
-  await putAt(1, 20, 0, spot.yaw + Math.PI);
-  await display.waitForTimeout(300);
-  await calm(1);
-  await give(1, 'maulwurfshuegel');
-  await lena.page.waitForFunction(() => document.querySelector('.pad .slot.filled') !== null, null, { timeout: 10000 });
-  await lena.tap('.pad .slot:nth-child(1)');
-  await waitSim(() => window.game.world.items.mines.length === 1, null, 5000);
-  await putAt(1, 40);
-  const mine = await display.evaluate(() => { const m = window.game.world.items.mines[0]; return [m.pos.x, m.pos.z]; });
-  await simi.tap('.run .sneak');
-  await put(0, mine[0], mine[1] - 1.2, 0);
-  await simi.page.waitForFunction(() => /Entschärfen/.test(document.querySelector('.run .ctx.show')?.textContent ?? ''), null, { timeout: 10000 });
-  await simi.tap('.run .ctx');
-  await waitSim(() => window.game.world.items.mines.length === 0, null, 5000);
-  check('Schleichend: Kontext-Knopf entschärft die Mine', (await st(0)).mode === 'normal');
-  await simi.tap('.run .sneak');
+  // ═══ F) Sprungpilz: schleudert hoch und in seine Richtung ═══
+  const pad = await display.evaluate(() => { const p = window.game.world.pads[0]; return p ? { x: p.x, z: p.z, dirX: p.dirX, dirZ: p.dirZ } : null; });
+  check('Das Loch hat Sprungpilze', pad !== null);
+  if (pad) {
+    await put(0, pad.x - pad.dirX * 4, pad.z - pad.dirZ * 4, Math.atan2(pad.dirX, pad.dirZ));
+    await display.waitForTimeout(400);
+    await display.screenshot({ path: `${out}/m11-sprungpilz.png` });
+    await put(0, pad.x, pad.z, Math.atan2(pad.dirX, pad.dirZ));
+    await waitSim(() => { const w = window.game.world; const p = w.players[0]; return p.pos.y > w.groundY(p.pos.x, p.pos.z) + 2.5; }, null, 3000);
+    await display.screenshot({ path: `${out}/m11-sprungpilz-flug.png` });
+    await waitSim(() => window.game.world.players[0].grounded, null, 5000);
+    const landed = await st(0);
+    const along = (landed.pos[0] - pad.x) * pad.dirX + (landed.pos[1] - pad.z) * pad.dirZ;
+    check('Sprungpilz: Golfer fliegt hoch und landet gut 10 m weiter', along > 10, `${along.toFixed(1)} m`);
+  }
 
   // ═══ G) Adlerauge: Halten zoomt die Kamera ═══
   await putAt(0, 5);

@@ -136,11 +136,11 @@ let diag = async () => {};
     const [a, b, c] = w.players;
     const mate = [b, c].find((p) => w.teamOf.get(p.id) === w.teamOf.get(a.id));
     const foe = [b, c].find((p) => w.teamOf.get(p.id) !== w.teamOf.get(a.id));
-    const r1 = mate ? w.hitPlayer(mate, { by: a.id, cause: 'melee', kind: 'melee', stun: 1, knockback: 1, dirX: 1, dirZ: 0 }) : 'kein Mitspieler';
-    const r2 = w.hitPlayer(foe, { by: a.id, cause: 'melee', kind: 'melee', stun: 1, knockback: 1, dirX: 1, dirZ: 0 });
+    const r1 = mate ? w.hitPlayer(mate, { by: a.id, cause: 'melee', kind: 'melee', ko: 1, dirX: 1, dirZ: 0 }) : 'kein Mitspieler';
+    const r2 = w.hitPlayer(foe, { by: a.id, cause: 'melee', kind: 'melee', ko: 1, dirX: 1, dirZ: 0 });
     return { r1, r2 };
   });
-  check('Kein Eigenbeschuss im Team, Gegner werden getroffen', ff.r1 === 'immune' && ff.r2 === 'stunned', JSON.stringify(ff));
+  check('Kein Eigenbeschuss im Team, Gegner werden getroffen', ff.r1 === 'immune' && ff.r2 === 'knocked', JSON.stringify(ff));
   // Emote im Spiel: Blase über dem Golfer.
   await simi.page.locator('.pad .emote-btn').tap();
   await simi.page.locator('.pad .emote-wheel.show .emote-item', { hasText: 'Jaaa' }).tap();

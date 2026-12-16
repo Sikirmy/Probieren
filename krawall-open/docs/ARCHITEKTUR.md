@@ -3,8 +3,9 @@
 Couch-Multiplayer-Party-Golf: Ein grosser Bildschirm zeigt das Spiel, bis zu 8 Handys sind die Controller.
 Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und sabotieren sich unterwegs.
 
-Stand: **Meilenstein 7** (Modi mit Teams, Übersichtskamera, Kosmetik mit Freischalten, Emotes, Sound und Musik;
-dazu alle 17 Items, Golfcart, Wind, Nahkampf, Stun und Trefferschutz).
+Stand: **Meilenstein 11** (längere Löcher mit Box-Reihen, Sprungpilzen und Abzweigungen; einheitliche
+Item-Steuerung mit Zielhilfe; Sniper mit Zielfernrohr und Schrotflinte; Knockout als Ragdoll-Flug in drei
+Stufen; dazu 14 Items, Golfcart, Wind, Modi, Kosmetik, Sound, drei Kurse, Gyro, Gamepads und WebRTC).
 Was schon läuft und was erst als Typ/Daten existiert, steht in [Abschnitt 8](#8-stand-der-meilensteine).
 
 ## 1. Überblick
@@ -85,7 +86,7 @@ krawall-open/
 │   │   └── math.ts
 │   ├── data/
 │   │   ├── balancing.json  alle Spielwerte
-│   │   ├── items.json      17 Items mit eigenen Namen und Parametern
+│   │   ├── items.json      14 Items mit eigenen Namen und Parametern
 │   │   └── courses/        wald/, wueste/, schnee/: je kurs.json und loch-01.json bis loch-03.json
 │   └── test/
 ├── display/                @krawall/display – Vite + Three.js + Rapier
@@ -98,10 +99,10 @@ krawall-open/
 │   │   │   └── ranking.ts    Fortschritt der Spieler im laufenden Loch
 │   │   ├── sim/            Simulation ohne Grafik (läuft auch in Node-Tests)
 │   │   │   ├── SimWorld.ts   Physikwelt, Terrain, Objekte, Checkpoints, Resets, Treffer (Nahkampf, Ball)
-│   │   │   ├── PlayerSim.ts  Charakter-Controller, Schlaghaltung, Aufladen, Stun und Trefferschutz, Inventar
+│   │   │   ├── PlayerSim.ts  Charakter-Controller, Schlaghaltung, Aufladen, Knockout-Flug, Inventar, Zielen mit Items
 │   │   │   ├── BallSim.ts    Rollen, Aufsetzen, Loch, Gefahrenzonen
 │   │   │   ├── shot.ts       Schlag-Mathematik, Flugbahn-Vorschau
-│   │   │   ├── ItemSystem.ts Koffer, Inventar, Zufallsvergabe mit Rubber-Banding, Wirkung der Items, Suchdackel
+│   │   │   ├── ItemSystem.ts Item-Boxen, Roulette, Inventar, Zufallsvergabe mit Rubber-Banding, Zielhilfe, Wirkung der Items
 │   │   │   ├── NavGrid.ts    Wegenetz für Bots: begehbare Zellen (1 m), Wegsuche (A*)
 │   │   │   ├── Bot.ts        Bot: läuft zum Ball, wählt und führt Schläge aus – liefert PlayerIntent
 │   │   │   ├── physics.ts    Rapier-Init, Kollisionsgruppen
@@ -115,7 +116,7 @@ krawall-open/
 │   │   │                   Sky (Himmel, Wolken), Surroundings (Landschaft, Wald, Berge), water (Wasser-Shader),
 │   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen), biome (Look pro Landschaft),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
-│   │   │                   ItemViews (Koffer, Suchdackel, Schusslinie)
+│   │   │                   ItemViews (Item-Würfel, Suchdackel, Schusslinie, Vorschau, Laser)
 │   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis,
 │   │   │                   OverviewHud (Namensschilder und Spielerleiste der Übersichtskamera), Emote-Feed
 │   │   └── debug/          Physik-Linien
@@ -143,7 +144,7 @@ krawall-open/
 ├── e2e/handy.e2e.cjs       End-to-End-Test: Display + ein Handy im Headless-Browser
 ├── e2e/lobby.e2e.cjs       End-to-End-Test: Display + zehn Handys (Lobby, acht Kacheln, Reconnect)
 ├── e2e/match.e2e.cjs       End-to-End-Test: Display + zwei Handys + zwei Bots (ganzes Match über drei Löcher)
-├── e2e/kampf.e2e.cjs       End-to-End-Test: Display + zwei Handys (Items, Nahkampf, Stun, Trefferschutz)
+├── e2e/kampf.e2e.cjs       End-to-End-Test: Display + zwei Handys (Boxen, Item-Steuerung, Knockout, Sniper, Schrot)
 ├── e2e/chaos.e2e.cjs       End-to-End-Test: Golfcart, Wind, Zielwahl, restliche Items
 ├── e2e/modi.e2e.cjs        End-to-End-Test: Teams, Outfit, Emotes, Übersichtskamera, Team-Ergebnis
 ├── e2e/geraete.e2e.cjs     End-to-End-Test: WebRTC samt Rückfall, Gyro-Zielen, Gamepad
@@ -159,7 +160,7 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
 - **Fester Zeitschritt, 60 Hz.** Die Grafik interpoliert zwischen den letzten beiden Schritten und läuft mit der
   Bildfrequenz des Monitors.
 - **Eine Eingabe-Schnittstelle für alle Quellen.** Tastatur, Gamepad, Handy und Bots liefern pro Schritt einen
-  `PlayerIntent` (Bewegung, Zieldrehung, Sprung, Hechtsprung, Schlag gehalten, Schleichen, Winkelstufe). Die
+  `PlayerIntent` (Bewegung, Zieldrehung, Sprung, Hechtsprung, Schlag gehalten, Winkelstufe, Item zielen mit Drehung und Neigung `aimPitch`). Die
   Simulation kennt die Quelle nicht. Quellen: `KeyboardInput`, `PadState` (Gamepad), `RemoteInput` (Handy) und `BotBrain`.
 - **Gyro-Zielen (`controller/src/gyro.ts`):** Drehrate aus `devicemotion` (`rotationRate`), projiziert auf die
   Richtung der Schwerkraft (`accelerationIncludingGravity`) – so zählt nur die Drehung um die senkrechte Achse,
@@ -182,21 +183,33 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
   - Wände und Objekte: Restitution 0,5 über Rapier.
   - Loch: Ball über dem Loch und langsamer als `captureSpeed` = eingelocht, sonst Lip-out (Ablenkung, Hüpfer).
 - **Spieler schieben keine Bälle.** Die Kollisionsgruppen trennen sie. „Ball trifft Spieler“ wertet später die
-  Spiellogik aus (Stun, Knockback), nicht der Physik-Löser – sonst könnte man den Ball zum Loch dribbeln.
+  Spiellogik aus (Knockout), nicht der Physik-Löser – sonst könnte man den Ball zum Loch dribbeln.
 - **Terrain:** Aus den Terrain-Operationen der Loch-Datei entsteht ein Höhenraster mit Untergrund pro Dreieck.
   Physik (Trimesh) und Grafik benutzen dieselben Dreiecke.
 - **Ereignisse:** Die Simulation meldet `SimEvent`s (Schlag, Aufsetzen, Lip-out, Eingelocht, Gefahr, Respawn,
-  Checkpoint, Treffer, Item-Ereignisse wie `mine`, `frost`, `strike`, `bolt`, `flash`, `freeze`, `cart`,
-  `shove`, `reveal`, `blastCone`). HUD, Partikel, später Sound und Handy-Feedback hängen sich daran.
-- **Items (`ItemSystem`):** ein Handler pro Item. Liegende Dinge (Minen, Frost-Bomben im Flug, angekündigte
-  Luftschläge, Gewitterwolken) sind eigene Einträge mit Lebenszeit, die jeder Schritt weiterführt. Items mit
-  Kartenziel (`use: "map"`) bekommen den Zielpunkt vom Handy (`item use` mit `target`); ohne Ziel nehmen sie
-  den nächsten Gegner. Unsichtbare können nicht anvisiert werden.
+  Checkpoint, Treffer, Item-Ereignisse wie `crateBreak`, `strike`, `bolt`, `flash`, `cart`, `shove`,
+  `reveal`, `tracer`, `scopeCancel`, `blastCone`, dazu `pad` für Sprungpilze und `koWall`/`koLand` beim Flug). HUD, Partikel, später Sound und Handy-Feedback hängen sich daran.
+- **Items (`ItemSystem`):** ein Handler pro Item, aufgerufen mit einem `ItemAim` (Richtung, Ziel, Zielpunkt).
+  `release(player, tap)` entscheidet: **Antippen** (kürzer als `items.tapHoldTime`) nimmt die Zielhilfe – den
+  nächsten Gegner vor einem im Kegel `items.tapAssistDeg`, sonst geradeaus; **Halten** nimmt Blickrichtung,
+  Neigung und Entfernung aus dem Zielen (`aimYaw`, `aimPitch`, `itemDist`). Flächen-Items (`use: "area"`) setzen
+  den Zielkreis in `min + (range − min) · f²`. Das Zielfernrohr (`use: "scope"`) schiesst einen Strahl von der
+  Schulter genau aufs Fadenkreuz (`scopeRay`: feste Hindernisse über `rayStatic`, Spieler als Kapseln); erst
+  nach `params.charge`, früheres Loslassen meldet `scopeCancel`. Angekündigte Luftschläge und Gewitterwolken
+  sind eigene Einträge mit Lebenszeit. Unsichtbare können nicht anvisiert werden.
+- **Item-Boxen:** `itemBoxPositions(hole)` (shared) legt die Einzelboxen und die Reihen (`itemRows`, quer zur
+  Richtung aufs Loch, wenn kein Winkel steht) aus; die Boxen schweben `CRATE_HOVER` über dem Boden. Durchlaufen
+  lässt eine Box platzen (`crateBreak`), reserviert einen Slot und startet `player.roulette`; nach
+  `items.rouletteTime` kommt das Item (`pickup`). Respawn nach `items.respawnTime` (4 s).
+- **Sprungpilze:** Props vom Typ `pad` ohne festen Körper. `SimWorld.padUnder()` prüft Füsse bzw. Ballunterkante;
+  Spieler werden mit `launch()` hoch und in Pilzrichtung geschleudert, Bälle hüpfen hoch (`balancing.pads`).
+- **Knockout:** `PlayerSim.knockOut(level, dir)` rechnet aus der Flugweite der Stufe (`knockout.levels`) und dem
+  Winkel die Startgeschwindigkeit; Phasen `fly` → `lie` → `getup`, danach `knockout.immuneAfter` Schutz. Im Flug
+  prallt der Golfer an Wänden ab (`koWall`) und hüpft am Boden (`koLand`).
 - **Golfcart (`CartSystem`):** kinematisch, eigener Code wie beim Spieler: Gas/Bremse/Lenkung aus dem Intent des
   Fahrers, Hindernis-Strahl, Bodenfolge, versinkt im Wasser. Mitfahrer hängen über `player.ride` am Cart.
-  `SimWorld.interactKind` entscheidet, was der Kontext-Knopf gerade tut (einsteigen, aussteigen, entschärfen).
-- **Wind und Eis:** Wind beschleunigt nur fliegende Bälle (`balancing.wind`). Die Frostbeule legt über Wasser
-  eine Eisfläche (eigener Kollider mit Untergrund `ice`), die nach 8 s wieder taut.
+  `SimWorld.interactKind` entscheidet, was der Kontext-Knopf gerade tut (einsteigen, aussteigen).
+- **Wind:** Wind beschleunigt nur fliegende Bälle (`balancing.wind`).
 
 ## 4. Datenmodelle
 
@@ -208,9 +221,9 @@ Vollständig in [`shared/src/models.ts`](../shared/src/models.ts). Die wichtigst
 |---|---|---|
 | `PlayerProfile` | liegt im localStorage des Handys | `name`, `color`, `character`, `cosmetics` |
 | `LobbyPlayer` | Spieler in der Lobby | `id`, `profile`, `role`, `ready`, `isVip`, `isBot`, `connected`, `team` |
-| `PlayerState` | Golfer in der Simulation | `pos`, `vel`, `yaw`, `aimYaw`, `mode`, `grounded`, `sneaking`, `surface`, `inShotRange`, `charge`, `angleIndex`, `strokes`, `checkpoint`, `stunLeft`, `hitStreak`, `iframesLeft`, `effects`, `items`, `selectedSlot`, `cartId`, `holedAt` |
+| `PlayerState` | Golfer in der Simulation | `pos`, `vel`, `yaw`, `aimYaw`, `mode`, `grounded`, `surface`, `inShotRange`, `charge`, `angleIndex`, `strokes`, `checkpoint`, `stunLeft`, `iframesLeft`, `effects`, `items`, `selectedSlot`, `cartId`, `holedAt` |
 
-`PlayerMode`: `normal`, `dive`, `stunned`, `frozen`, `respawning`, `driving`, `passenger`, `finished`.
+`PlayerMode`: `normal`, `dive`, `stunned` (Knockout-Flug, Liegen, Aufstehen), `respawning`, `driving`, `passenger`, `finished`.
 
 ### Ball
 
@@ -222,14 +235,16 @@ Vollständig in [`shared/src/models.ts`](../shared/src/models.ts). Die wichtigst
 | Typ | Zweck |
 |---|---|
 | `ItemDef` | Eintrag in `items.json`: `id`, `name`, `icon`, `tier`, `description`, `combat`, `targeted`, `params` |
-| `ItemCrateState` | Item-Koffer an einem Spawnpunkt: `spawnIndex`, `respawnLeft` |
-| `WorldEntityState` | Aktives Objekt in der Welt (Projektil, Mine, Wolke): `kind`, `ownerId`, `pos`, `vel`, `ttl`, `data` |
+| `ItemCrateState` | Item-Box: `spawnIndex`, `respawnLeft` |
+| `WorldEntityState` | Aktives Objekt in der Welt (Projektil, Wolke): `kind`, `ownerId`, `pos`, `vel`, `ttl`, `data` |
 
 ### Hole
 
 `HoleDef` (eine JSON-Datei pro Loch): `id`, `name`, `biome`, `par`, `bounds`, `cell`, `waterLevel`, `killY`, `base`,
 `border`, `shore`, `terrain` (Operationen), `props` (Objekte mit Kollision), `scatter` (Bäume/Felsen), `tee`,
-`hole`, `checkpoints`, `itemSpawns`, `hazards`, `wind`.
+`hole`, `checkpoints`, `itemSpawns` (Einzelboxen), `itemRows` (Box-Reihen: `x`, `z`, `count`, `angle?`,
+`spacing?`), `hazards`, `wind`, optional `timeLimit`. Props: `box`, `cylinder` und `pad` (Sprungpilz; `rot` =
+Wurfrichtung, `launch` = [vorwärts, hoch] in m/s).
 
 Terrain-Operationen werden der Reihe nach gemalt:
 
@@ -311,7 +326,7 @@ frei. Das ist Verbindungsverwaltung, keine Spiellogik. Weitere Regeln des Server
 | `vip` | Ereignis, nur VIP | `action` | `openSettings`, `start`, `next`, `backToLobby`, `addBot`, `removeBot` |
 | `kick` | Ereignis, nur VIP | `id` | Spieler oder Zuschauer aus dem Raum entfernen |
 | `in` | 30 Hz | `s`, `mx`, `my`, `ay`, `h` | Joystick, aufsummierte Zieldrehung, Bitmaske gehaltener Buttons |
-| `btn` | sofort | `b`, `d` | Button gedrückt/losgelassen: `jump`, `dive`, `club`, `item`, `interact`, `sneak`, `shot`, `gas`, `brake` |
+| `btn` | sofort | `b`, `d` | Button gedrückt/losgelassen: `jump`, `dive`, `club`, `item`, `interact`, `shot`, `gas`, `brake` |
 | `angle` | Ereignis | `i` | Winkelstufe 0–4 |
 | `item` | Ereignis | `a`, `slot`, `target?` | Item-Karte: `use` (antippen oder loslassen), `aim` (gehalten: Vorschau auf dem Display), `drop` (nach oben gezogen), `cancel` (nach unten gezogen); `select` nur wählen; Zielpunkt von der Minikarte |
 | `emote` | Ereignis | `id` | Emote über dem Golfer (auch von Zuschauern; Sperre 1,2 s) |
@@ -322,8 +337,8 @@ frei. Das ist Verbindungsverwaltung, keine Spiellogik. Weitere Regeln des Server
 Wert aus. So bleibt die Zielrichtung auch dann korrekt, wenn ein Paket verloren geht (WebRTC, unzuverlässig).
 Gehaltene Buttons stehen zusätzlich in `in.h`, falls ein `btn`-Ereignis verloren geht.
 
-Wer führt welchen Zustand: Schleichen (Umschalter) gehört dem Handy und steht in jedem `in.h`. Die Winkelstufe
-gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausser kurz nach eigenem Tippen.
+`ap` ist wie `ay` aufsummiert: die Neigung beim Zielen mit einem Item (Karte hoch/runter ziehen) – Entfernung
+des Zielkreises bzw. Höhe des Zielfernrohrs. Wer führt welchen Zustand: Die Winkelstufe gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausser kurz nach eigenem Tippen.
 
 ### 5.3 Spiel-Ebene: Display → Handy
 
@@ -333,7 +348,7 @@ gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausse
 | `lobby` | bei Änderung | `players`, `settings`, `vipId`, `canStart` | Lobby-Zustand |
 | `phase` | bei Wechsel | `phase`, `left` | passenden Bildschirm zeigen |
 | `hole` | je Loch | `index`, `total`, `name`, `par`, `timeLimit`, `bounds`, `minimap`, `hole`, `tee`, `wind` | Loch-Infos, Minikarte als Bild |
-| `you` | 10 Hz + bei Moduswechsel | `mode`, `rank`, `score`, `strokes`, `dist`, `stun`, `charge`, `angle`, `items`, `charges`, `slot`, `aimTargets`, `interact`, `sneak`, `x`, `z`, `yaw`, `bx`, `bz`, `lock`, `blind`, `left` | persönlicher Zustand |
+| `you` | 10 Hz + bei Moduswechsel | `mode`, `rank`, `score`, `strokes`, `dist`, `stun`, `charge`, `angle`, `items`, `charges`, `slot`, `aimTargets`, `interact`, `x`, `z`, `yaw`, `bx`, `bz`, `lock`, `laser`, `scope`, `aimAt`, `roulette`, `blind`, `effects`, `left` | persönlicher Zustand |
 | `fx` | Ereignis | `k` | Vibration oder Blinken: `hit`, `stun`, `holeIn`, `lockOn`, `pickup`, ... |
 | `ranking` | 2 Hz | `rows` (`id`, `name`, `color`, `score`, `holed`, `strokes`, `dist`, `time`) | Rangliste, auch für Zuschauer; die Reihenfolge der Zeilen ist die Platzierung |
 | `holeResult` | je Loch | `rows`, `you?` | Punkte-Breakdown |
@@ -344,13 +359,15 @@ gehört dem Display; das Handy schickt `angle` und übernimmt `you.angle`, ausse
 
 `you.mode` bestimmt die Ansicht des Handys: `run`, `shot`, `cartDriver`, `cartPassenger`, `stunned`, `respawn`,
 `spectate`. Dazu kommen in `you`: `interact` (was der Kontext-Knopf gerade tut), `blind` (Paparazzo) und
-`effects` (laufende Effekte mit Restzeit, auch `frozen`). `btn` kennt zusätzlich `interact`, `gas` und `brake`
-(gehaltene Knöpfe stehen als Bits in `in.held`), `item use` darf ein `target` (Weltpunkt) tragen, und `fx`
-kennt `warn` (Luftschlag naht) und `boom`.
+`effects` (laufende Effekte mit Restzeit). `btn` kennt zusätzlich `interact`, `gas` und `brake`
+(gehaltene Knöpfe stehen als Bits in `in.held`), und `fx` kennt `warn` (Luftschlag naht) und `boom`.
+Seit Meilenstein 11 trägt `you` ausserdem `laser` (ein Sniper zielt auf einen), `scope` (Ladezustand des
+eigenen Zielfernrohrs, −1 = zu), `aimAt` (Zielpunkt für die Minikarte) und `roulette` (Slot, in dem gerade das
+Roulette dreht, −1 = keins); `item` hat kein `target` mehr.
 
 **Umfang in Meilenstein 5:** Verwendet werden `hello`, `profile`, `ready`, `settings` (`holes`, `shadows`), `vip`
 (`start`, `next` = Ergebnis überspringen bzw. nach dem Endstand ein neues Match, `backToLobby`, `addBot`,
-`removeBot`), `kick`, `in`, `btn` (`jump`, `dive`, `shot`, `sneak`, `club`, `item`), `angle`, `item` (`use`,
+`removeBot`), `kick`, `in`, `btn` (`jump`, `dive`, `shot`, `club`, `item`), `angle`, `item` (`use`,
 `aim`, `drop`, `cancel` mit `slot`) und `pong` sowie `welcome`, `lobby`, `phase` (alle Phasen ausser `settings`), `hole`,
 `you` (mit `score`, `rank`, `left`, `items`, `slot`, `stun`, `lock`), `fx` (`shot`, `lipOut`, `holeIn`,
 `respawn`, `checkpoint`, `countdown`, `pickup`, `hit`, `stun`, `lockOn`), `ranking`, `holeResult` (alle Zeilen,
@@ -368,7 +385,7 @@ Lobby-Spieler tragen `cosmetics` (`hat`, `face`, `outfit`, `clubSkin`, `ballTrai
 Die Regeln eines Matches leitet `rulesFor(settings, balancing)` aus den Einstellungen ab und friert sie beim
 Start ein; Simulation (Nahkampf, Items, Respawn, Eigenbeschuss, Wind) und Match (Zeiten, Teamwertung) lesen
 nur diese Regeln. Kein Eigenbeschuss heisst: `SimWorld.hitPlayer` meldet für Mitspieler `immune`, Items
-wählen sie nicht als Ziel, Minen gehen bei ihnen nicht hoch.
+wählen sie nicht als Ziel, Luftschläge verschonen sie.
 
 Wer führt den gewählten Item-Slot: das Display. Es schaltet von selbst weiter, wenn ein Slot leer wird; das
 Handy schickt pro Karte `item aim`/`use`/`drop`/`cancel` mit dem Slot; einen gewählten Slot gibt es am Handy nicht mehr. Beim Zielen meldet `you.aimTargets`, wen das Item treffen würde.
@@ -503,52 +520,56 @@ Das Ergebnis (`HitResult`) entscheidet, was gezeigt und gewertet wird:
 
 | Ergebnis | Wann | Folge |
 |---|---|---|
-| `stunned` | normaler Treffer | Stun, Rückstoss, Aufladen abgebrochen, Espresso vorbei; Knockout für den Verursacher |
+| `knocked` | normaler Treffer | Ragdoll-Flug der Stufe `ko` (1–3), Aufladen abgebrochen, Espresso vorbei; Knockout für den Verursacher |
 | `blocked` | Käseglocke aktiv | nichts – der Treffer prallt ab |
-| `protected` | dritter Treffer innerhalb von 6 s | kein Stun, 3 s unverwundbar |
 | `dodged` | i-Frames des Hechtsprungs gegen Projektil, Schuss oder Ball | nichts; ein Suchdackel verliert die Spur |
-| `immune` | unverwundbar, eingelocht oder im Reset | nichts |
+| `immune` | im Flug, liegend, beim Aufstehen, 1 s danach, eingelocht oder im Reset | nichts |
 
-Der Schutz zählt Treffer in Folge (`balancing.protection`): erster voller Stun, zweiter innerhalb des Fensters
-halber Stun, dritter `protected`. Nach 6 s ohne Treffer beginnt die Zählung neu.
+Der frühere dreistufige Trefferschutz ist ersetzt: Wer weggeflogen ist, kann bis 1 s nach dem Aufstehen nicht
+erneut getroffen werden (`knockout.immuneAfter`).
 
 Trefferquellen: der **Schlägerschwung** (`SimWorld.melee`: alle Gegner in Reichweite vor dem Golfer; ein
 Treffer gibt dem Angreifer kurz Tempo), **fremde Bälle** über 15 m/s (`checkBallHits`: Bälle und Spieler
 stossen sich in der Physik nicht, deshalb wird die Strecke des Balls pro Schritt gegen jeden Spieler geprüft;
 der Ball prallt ab) und **Items**.
 
-**Items.** [`ItemSystem.ts`](../display/src/sim/ItemSystem.ts) hält die Koffer (aus `hole.itemSpawns`), vergibt
-Items und führt ihre Wirkung aus. Jede Wirkung ist eine kleine Funktion, die ihre Zahlen aus `params` in
-`items.json` liest – Reichweiten, Stun-Dauern und Tempi ändert man in der Datei, nicht im Code.
+**Items.** [`ItemSystem.ts`](../display/src/sim/ItemSystem.ts) hält die Boxen (aus `hole.itemSpawns` und
+`hole.itemRows`), vergibt Items und führt ihre Wirkung aus. Jede Wirkung ist eine kleine Funktion, die ihre
+Zahlen aus `params` in `items.json` liest – Reichweiten, Knockout-Stufen und Tempi ändert man in der Datei,
+nicht im Code.
 
 - *Vergabe:* Seltenheit nach `items.tierWeights`; wer weiter vom Loch entfernt ist als die anderen (gemessen am
   Ball, linear zwischen dem Nächsten und dem Letzten), bekommt bis zu `rubberBand.rareBonus` bzw. `epicBonus`
-  mehr Gewicht auf seltene Items. Innerhalb der Seltenheit entscheidet der Zufall. Seltenheiten ohne spielbares
-  Item (derzeit Epic) fallen aus der Wahl.
-- *Inventar:* drei Slots pro Spieler (`balancing.items.slots`), ein gewählter Slot. Sind alle voll, bleibt der
-  Koffer liegen.
+  mehr Gewicht auf seltene Items. Der Führende bekommt dagegen `leaderCommonBonus` mehr Gewöhnliches und nur
+  `leaderEpicMul` des Epic-Gewichts. Innerhalb der Seltenheit entscheidet der Zufall.
+- *Inventar:* drei Slots pro Spieler (`balancing.items.slots`), ein gewählter Slot. Sind alle voll, bleibt die
+  Box hängen.
 - *Suchdackel:* ein eigenes Objekt in der Simulation. Er dreht mit begrenzter Wendegeschwindigkeit zum Ziel,
   bleibt knapp über dem Gelände, verpufft an Bäumen, Felsen und Stegen und kann nach kurzer Zeit auch den
   Schützen treffen. Solange er ein Ziel hat, ist dort `locked` gesetzt (Warnung in Kachel und Handy).
 - *Korkenknaller:* Zielhilfe im Kegel um die Zielrichtung, danach ein Strahl gegen feste Hindernisse –
   hinter Deckung ist man sicher.
 
-Die Simulation meldet alles als Ereignis (`hit`, `melee`, `pickup`, `itemUse`, `tracer`, `lockOn`, `rocketEnd`,
-`horn`); `Game.ts` macht daraus Effekte, Killfeed, Handy-Feedback und – bei `stunned` durch einen anderen
-Spieler – einen Knockout im Match (+5, drei in 5 s zusätzlich +15).
+- *Sniper (Adlerauge):* Halten öffnet das Zielfernrohr (`player.scoped`): langsamer laufen
+  (`params.scopeSpeed`), feiner zielen (`sensitivity`, nahe einem Gegner zusätzlich `friction`). `stepLasers`
+  füllt jeden Schritt `lasers` (Schulter → Treffpunkt) und setzt beim Ziel `lasered`.
+- *Schrotflinte (Donnerbüchse):* Kegel `coneDeg` bis `range`; die Knockout-Stufe hängt von der Entfernung ab.
+  Rückstoss `recoil`, in der Luft `airBoost` nach oben; `blastCone` löst Standbild (`hitstop`), Kamerastoss und
+  Rauch aus.
 
-Spielbar sind: Suchdackel, Flummi-Treter, Korkenknaller, Käseglocke, Tröööte, Doppelter Espresso. Die übrigen
-elf stehen als Daten bereit; `ItemSystem.implemented(id)` sagt, welche schon eine Wirkung haben.
+Die Simulation meldet alles als Ereignis (`hit`, `melee`, `crateBreak`, `pickup`, `itemUse`, `tracer`, `lockOn`,
+`rocketEnd`, `scopeCancel`, `blastCone`); `Game.ts` macht daraus Effekte, Killfeed, Handy-Feedback und – bei
+`knocked` durch einen anderen Spieler – einen Knockout im Match (+5, drei in 5 s zusätzlich +15).
 
 ## 6. Daten-Dateien
 
 - **`shared/data/balancing.json`** – alle Spielwerte: Spieler, Schlag, Ball, Loch, Untergründe, Respawn,
-  Nahkampf, Trefferschutz, Items, Cart, Wind, Match, Scoring. Der Typ `Balancing` stellt beim Kompilieren sicher,
+  Nahkampf, Knockout, Sprungpilze, Items, Cart, Wind, Match, Scoring. Der Typ `Balancing` stellt beim Kompilieren sicher,
   dass kein Feld fehlt.
-- **`shared/data/items.json`** – die 17 Items. Jede Wirkung liest ihre Zahlen aus `params`.
+- **`shared/data/items.json`** – die 14 Items. Jede Wirkung liest ihre Zahlen aus `params`.
 - **`shared/data/courses/<kurs>/`** – `kurs.json` und eine Datei pro Loch. Ein neues Loch wird in
   `shared/src/courses.ts` eingetragen; die Tests prüfen es dann automatisch (Daten, Wegenetz, vier Bots müssen
-  einlochen). Schluchten sind Gelände unter `killY` (`rect` mit `h: -22`), Brücken sind `box`-Objekte aus Holz.
+  einlochen). Schluchten sind Gelände unter `killY` (`rect` mit `h: -22`), Brücken sind `box`-Objekte aus Holz, Sprungpilze `pad`-Objekte.
   Messen: `npx tsx display/test/botprobe.ts 4 1 <Loch-Präfix>`.
 - **Biom-Look** (`display/src/render/biome.ts`) – pro Landschaft Bodenfarben, Himmel/Nebel/Licht, Wasserfarbe,
   Baumarten (Tanne/Laubbaum, Kaktus/Palme, verschneite Tanne), Felsen, Landschaft (Hügel, Wald, Berge oder
@@ -562,18 +583,15 @@ elf stehen als Daten bereit; `ItemSystem.implemented(id)` sagt, welche schon ein
 | Flummi-Treter | Sprungstiefel | Common | ja |
 | Korkenknaller | Pistole, 1 Schuss | Common | ja |
 | Käseglocke | Schild, blockt alles | Rare | ja |
-| Tröööte | Lufthorn, stört das Aufladen | Common | ja |
 | Caddy-Karre | Golfcart | Rare | ja |
 | Doppelter Espresso | Tempo-Boost | Common | ja |
-| Maulwurfshügel | 3 Landminen | Common | ja |
 | Himmelspost | Orbitalschlag mit Zielpunkt | Epic | ja |
-| Omas Donnerbüchse | Flinte mit Rückstoss | Rare | ja |
+| Omas Donnerbüchse | Schrotflinte für die Nähe, Rückstoss als Sprung-Boost | Rare | ja |
 | Düsen-Driver | nächster Schlag 180 % | Rare | ja |
-| Frostbeule | Frostbombe | Rare | ja |
 | XXL-Brezel | Riesenwuchs | Epic | ja |
 | Paparazzo | Blitzkamera | Common | ja |
 | Nebelkerze | Unsichtbarkeit | Rare | ja |
-| Adlerauge | Fernrohr-Schuss (ersetzt die Railgun) | Epic | ja |
+| Adlerauge | Sniper mit Zielfernrohr (ersetzt die Railgun) | Epic | ja |
 | Miesepeter-Wolke | Gewitter mit Zielpunkt | Epic | ja |
 
 ## 7. Gewählte Standards
@@ -620,19 +638,21 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Spieler untereinander | laufen durcheinander hindurch; Bälle stossen einander an | Rempeln und Treffer kommen mit dem Nahkampf (M5) |
 | Platz freigeben | Lobby: „✕“ zweimal tippen; im Match: Menü ☰ → „Raum verlassen“ | sonst bliebe der Platz 60 s reserviert |
 | Tastatur-Spieler | Dev-Hilfe in der Lobby (Taste T); `?solo` startet sofort | testen ohne Handy |
-| Zielwahl für Himmelspost und Wolke | Karte antippen schaltet die Minikarte in den Zielmodus, Tippen auf die Karte setzt das Ziel | ein Zielpunkt auf 100 m ist mit Blickrichtung nicht zu treffen |
-| Kontext-Knopf am Handy | ein einziger Knopf, der nur erscheint, wenn etwas geht (Einsteigen, Aussteigen, Entschärfen) | weniger Knöpfe, die man suchen muss |
-| Eigene Minen | lösen beim Besitzer nicht aus | sonst legt man sich beim Weiterlaufen selbst herein |
+| Zielen mit Items | für alle gleich: antippen = sofort mit Zielhilfe, halten und ziehen = zielen, auf ✕ = abbrechen; Himmelspost und Wolke mit Zielkreis (hoch/runter ziehen = Entfernung) statt Zielwahl auf der Minikarte | eine Geste für alles; der Daumen bleibt auf der Karte, der andere auf dem Joystick |
+| Kontext-Knopf am Handy | ein einziger Knopf, der nur erscheint, wenn etwas geht (Einsteigen, Aussteigen) | weniger Knöpfe, die man suchen muss |
+| Entfernte Items | Frostbeule, Tröööte und Maulwurfshügel samt Schleichen und Entschärfen | Überarbeitung in Meilenstein 11 |
 | Strahlemann | ersetzt durch das Adlerauge (Fernrohr-Schuss) | ein Laser über die ganze Bahn wäre mit dem Daumen kaum zu kontern |
-| Dritter Treffer | löst die Unverwundbarkeit aus und stunnt selbst nicht | sonst wären es drei Stuns am Stück – der Schutz soll Stunlocks verhindern |
+| Schutz nach dem Knockout | 1 s nach dem Aufstehen, dazu Flug, Liegen und Aufstehen | ersetzt den dreistufigen Trefferschutz; wer fliegt, ist ohnehin aus dem Spiel genommen |
+| Sniper-Zielhilfe | das Fadenkreuz bremst nahe einem Gegner, rastet aber nicht ein | Treffen soll Können bleiben |
+| Sprungpilz ohne festen Körper | Auslösefläche auf dem Boden | sonst prallen rollende Bälle an der Kante ab |
+| Länge der Löcher | rund 35 % länger, nur entlang der Spielrichtung gestreckt; Grüns, Bunker und Schluchten behalten ihre Grösse | Bahnen werden länger, nicht breiter; Sprünge über Schluchten bleiben gleich schwer |
 | Schlägerschwung | trifft alle Gegner in 1,8 m in einem weiten Bogen (240°) vor dem Golfer | am Handy zielt man grob; wer hinter einem steht, bleibt verschont |
 | Hechtsprung | weicht Projektilen, Schüssen und fliegenden Bällen aus, nicht dem Schläger | nach Vorgabe: i-Frames gegen Projektile und Laser |
-| Eigener Ball | stunnt seinen Besitzer nie | sonst träfe man sich beim Abschlag gegen einen Baum selbst |
-| Knockout | zählt jeder Stun, den ein anderer Spieler auslöst – auch durch seinen Ball; abgewehrte Treffer zählen nicht | „Stun durch dich“ |
+| Eigener Ball | trifft seinen Besitzer nie | sonst träfe man sich beim Abschlag gegen einen Baum selbst |
+| Knockout-Punkte | zählt jeder Treffer, der einen Spieler wegschleudert und den ein anderer auslöst – auch durch seinen Ball; abgewehrte Treffer zählen nicht | „durch dich weggeflogen“ |
 | Abstand am Abschlag | 2,1 m | Nachbarn stehen gerade ausser Reichweite des Schlägers; sonst begänne jedes Loch mit einer Keilerei |
 | Suchdackel und Deckung | verpufft an Bäumen, Felsen und Stegen | man kann sich retten, ohne dass es ein Hechtsprung sein muss |
 | Zielhilfe des Korkenknallers | 8° um die Zielrichtung | mit dem Daumen am Handy zielt niemand auf den Punkt |
-| Tröööte | wirkt nur auf Spieler, die gerade aufladen; unter der Käseglocke hört man nichts | nach Vorgabe; der Schlag zählt, fliegt aber falsch |
 | Item wegwerfen | der Slot wird frei, das Item verschwindet | einfach und eindeutig |
 | Lobby-Optionen für Items | jedes Item einzeln im Modus „Eigene Regeln“; „Pure Golf“ lässt nur Items ohne `combat` zu | ein Schalter pro Item ist eindeutig; Pure Golf braucht keine Liste |
 | Teams | Neue ins kleinste Team, freie Wahl in der Lobby, VIP kann mischen; Team-Summe aller Punkte; Eigenbeschuss standardmässig aus | jeder Einlocher punktet fürs Team (Vorgabe); Mitspieler abschiessen soll nicht nebenbei passieren |
@@ -658,10 +678,12 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 8 | Grafik: Licht, Himmel, Gelände, Wasser, Vegetation, Golfer | **fertig** |
 | 9 | Neue Kurse (Wüste, Schnee), Biom-Look und Kurswahl in der Lobby | **fertig** |
 | 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | **fertig** |
+| 11 | Überarbeitung: längere Löcher, Box-Reihen mit Roulette, einheitliche Item-Steuerung, Sniper, Schrotflinte, Knockout-Flug; drei Items entfernt | **fertig** (Punkte 1–7) |
+| 11b | Grafik im Stil verspielter Nintendo-Partyspiele (nur als Stilvorbild, eigene Figuren und Objekte) | offen |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
-Schleichen, Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Alle geplanten Meilensteine sind umgesetzt.
+Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
+Offen ist die neue Grafik (Punkt 8 der Überarbeitung).
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und
