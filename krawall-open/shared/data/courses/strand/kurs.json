@@ -1,0 +1,10 @@
+{
+  "id": "strand",
+  "name": "Korallenbucht",
+  "biome": "strand",
+  "holes": [
+    "strand-01",
+    "strand-02",
+    "strand-03"
+  ]
+}

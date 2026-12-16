@@ -1,0 +1,10 @@
+{
+  "id": "vulkan",
+  "name": "Feuerschlund",
+  "biome": "vulkan",
+  "holes": [
+    "vulkan-01",
+    "vulkan-02",
+    "vulkan-03"
+  ]
+}

@@ -12,10 +12,34 @@ import schneeKurs from '../data/courses/schnee/kurs.json';
 import schnee01 from '../data/courses/schnee/loch-01.json';
 import schnee02 from '../data/courses/schnee/loch-02.json';
 import schnee03 from '../data/courses/schnee/loch-03.json';
+import strandKurs from '../data/courses/strand/kurs.json';
+import strand01 from '../data/courses/strand/loch-01.json';
+import strand02 from '../data/courses/strand/loch-02.json';
+import strand03 from '../data/courses/strand/loch-03.json';
+import vulkanKurs from '../data/courses/vulkan/kurs.json';
+import vulkan01 from '../data/courses/vulkan/loch-01.json';
+import vulkan02 from '../data/courses/vulkan/loch-02.json';
+import vulkan03 from '../data/courses/vulkan/loch-03.json';
 import type { CourseDef, HoleDef } from './models';
 
-const holeList = [wald01, wald02, wald03, wueste01, wueste02, wueste03, schnee01, schnee02, schnee03] as unknown as HoleDef[];
-const courseList = [waldKurs, wuesteKurs, schneeKurs] as unknown as CourseDef[];
+const holeList = [
+  wald01,
+  wald02,
+  wald03,
+  wueste01,
+  wueste02,
+  wueste03,
+  schnee01,
+  schnee02,
+  schnee03,
+  strand01,
+  strand02,
+  strand03,
+  vulkan01,
+  vulkan02,
+  vulkan03,
+] as unknown as HoleDef[];
+const courseList = [waldKurs, wuesteKurs, schneeKurs, strandKurs, vulkanKurs] as unknown as CourseDef[];
 
 export const HOLES: ReadonlyMap<string, HoleDef> = new Map(holeList.map((hole) => [hole.id, hole]));
 export const COURSES: ReadonlyMap<string, CourseDef> = new Map(courseList.map((course) => [course.id, course]));
@@ -41,6 +65,7 @@ const BIOME_LABELS: Record<CourseDef['biome'], { icon: string; name: string }> =
   wueste: { icon: '🌵', name: 'Wüste' },
   schnee: { icon: '❄️', name: 'Schnee' },
   stadt: { icon: '🏙️', name: 'Stadt' },
+  vulkan: { icon: '🌋', name: 'Vulkan' },
 };
 
 export interface CourseChoice {
@@ -70,30 +95,17 @@ export function courseChoiceName(id: string): string {
 }
 
 /**
- * Löcher einer Kurswahl in Spielreihenfolge. "Zufällige Welten" mischt bei jedem Match neu: Jede Runde nimmt aus
- * jedem Kurs ein zufälliges, noch nicht gespieltes Loch, die Kurse in zufälliger Reihenfolge – und nie zweimal
- * hintereinander dieselbe Welt.
+ * Löcher einer Kurswahl in Spielreihenfolge. "Zufällige Welten" mischt bei jedem Match neu: aus jeder Welt ein
+ * zufälliges Loch, die Welten in zufälliger Reihenfolge – so ist jedes Match eine andere Runde durch alle Welten.
  */
 export function courseHoleIds(id: string, random: () => number = Math.random): string[] {
   if (id !== TOUR_ID) return [...getCourse(id).holes];
-  const shuffle = <T>(list: T[]): T[] => {
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
-    }
-    return list;
-  };
-  const pools = new Map(courseList.map((c) => [c.id, shuffle([...c.holes])]));
-  const order: string[] = [];
-  let last = '';
-  while ([...pools.values()].some((pool) => pool.length > 0)) {
-    const round = shuffle(courseList.filter((c) => (pools.get(c.id)?.length ?? 0) > 0).map((c) => c.id));
-    // Keine Welt zweimal hintereinander (über die Rundengrenze hinweg).
-    if (round.length > 1 && round[0] === last) round.push(round.shift() as string);
-    for (const courseId of round) order.push((pools.get(courseId) as string[]).pop() as string);
-    last = round[round.length - 1];
+  const order = courseList.map((c) => c);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
   }
-  return order;
+  return order.map((course) => course.holes[Math.floor(random() * course.holes.length)]);
 }
 
 /** Der Kurs, zu dem ein Loch gehört. */

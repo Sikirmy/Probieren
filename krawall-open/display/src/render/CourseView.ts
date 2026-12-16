@@ -12,6 +12,7 @@ import { buildGates, type GateView } from './gates';
 import { buildLandmark, type Landmark } from './landmarks';
 import { buildWaterMaterial } from './water';
 import { buildVegetation } from './vegetation';
+import { buildDecor, type Decor } from './decor';
 import { plantTrees, windUniforms } from './trees';
 import { CHECKPOINT_ACTIVE, CHECKPOINT_INACTIVE } from './palette';
 import { biomeTheme, type BiomeTheme } from './biome';
@@ -26,6 +27,7 @@ export class CourseView {
   private readonly movers: THREE.Group[] = [];
   private landmark: Landmark | null = null;
   private readonly gates: GateView;
+  private readonly decor: Decor;
   private time = 0;
   private detail = true;
   readonly theme: BiomeTheme;
@@ -62,6 +64,22 @@ export class CourseView {
         this.theme,
       ),
     );
+    this.decor = buildDecor({
+      terrain: sim.terrain,
+      hole: sim.hole,
+      holePos: sim.holePos,
+      tee: { x: tee.x, z: tee.z, yaw: sim.hole.tee.yaw },
+      keepClear: [
+        { x: tee.x, z: tee.z, r: 10 },
+        { x: sim.holePos.x, z: sim.holePos.z, r: 12 },
+        ...sim.checkpoints.map((c) => ({ x: c.x, z: c.z, r: 4 })),
+        ...sim.hole.itemSpawns.map((c) => ({ x: c.x, z: c.z, r: 2 })),
+        ...sim.hole.props.map((p) => ({ x: p.x, z: p.z, r: (p.type === 'box' ? Math.hypot(p.size[0], p.size[2] ?? 1) / 2 : p.size[0]) + 1 })),
+      ],
+      theme: this.theme,
+      waterLevel: sim.hole.waterLevel,
+    });
+    this.root.add(this.decor.root);
     if (sim.hole.waterLevel !== null) this.root.add(this.buildWater(sim.hole.waterLevel));
     this.root.add(this.buildProps());
     this.root.add(this.buildScatter());
@@ -133,7 +151,9 @@ export class CourseView {
 
   private buildWater(level: number): THREE.Mesh {
     const t = this.sim.terrain;
-    const geometry = new THREE.PlaneGeometry(t.maxX - t.minX + 40, t.maxZ - t.minZ + 40);
+    // Am Strand reicht das Meer bis zum Horizont.
+    const margin = this.theme.land.sea ? 1500 : 40;
+    const geometry = new THREE.PlaneGeometry(t.maxX - t.minX + margin, t.maxZ - t.minZ + margin);
     geometry.rotateX(-Math.PI / 2);
     const material = buildWaterMaterial(t, level, this.theme.water);
     const mesh = new THREE.Mesh(geometry, material);
@@ -425,6 +445,7 @@ export class CourseView {
     this.time += dt;
     this.landmark?.update(dt, this.time);
     this.gates.update(this.time, this.sim.time);
+    this.decor.update(this.time);
     for (let i = 0; i < this.movers.length; i++) {
       const m = this.sim.movers[i];
       this.movers[i].position.set(

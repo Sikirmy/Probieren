@@ -22,7 +22,7 @@ export const SURFACE_TYPES: readonly SurfaceType[] = [
   'water',
 ];
 
-export type Biome = 'wald' | 'strand' | 'wueste' | 'schnee' | 'stadt';
+export type Biome = 'wald' | 'strand' | 'wueste' | 'schnee' | 'stadt' | 'vulkan';
 
 export type ItemTier = 'common' | 'rare' | 'epic';
 
@@ -313,8 +313,8 @@ export interface MoverDef {
   /** Drehung um Y in Grad. */
   rot?: number;
   surface: SurfaceType;
-  /** Aussehen: Holzfloss, schwebende Grasinsel, Eisscholle oder Sandsteinplatte. */
-  look: 'floss' | 'insel' | 'scholle' | 'platte';
+  /** Aussehen: Holzfloss, schwebende Grasinsel, Eisscholle, Sandsteinplatte oder Basaltplatte mit Glutritzen. */
+  look: 'floss' | 'insel' | 'scholle' | 'platte' | 'basalt';
 }
 
 /** Grosses Wahrzeichen am Rand des Lochs – nur Grafik, keine Kollision. */
@@ -327,7 +327,13 @@ export type LandmarkKind =
   | 'sonnentempel'
   | 'schneemann'
   | 'eisschloss'
-  | 'seilbahn';
+  | 'seilbahn'
+  | 'leuchtturm'
+  | 'sandburg'
+  | 'wrack'
+  | 'feuerberg'
+  | 'schmiede'
+  | 'glutturm';
 
 export interface LandmarkDef {
   kind: LandmarkKind;

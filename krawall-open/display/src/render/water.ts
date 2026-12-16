@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Terrain } from '@krawall/shared';
 import { windUniforms } from './trees';
 
-export function buildWaterMaterial(t: Terrain, level: number, colors: { shallow: number; deep: number }): THREE.ShaderMaterial {
+export function buildWaterMaterial(t: Terrain, level: number, colors: { shallow: number; deep: number; lava?: boolean }): THREE.ShaderMaterial {
   const w = t.nx + 1;
   const h = t.nz + 1;
   // Halbe Genauigkeit: lässt sich überall linear filtern (Float32 nicht auf jedem Gerät).
@@ -31,7 +31,8 @@ export function buildWaterMaterial(t: Terrain, level: number, colors: { shallow:
         uSize: { value: new THREE.Vector2(w * t.cell, h * t.cell) },
         uShallow: { value: new THREE.Color(colors.shallow) },
         uDeep: { value: new THREE.Color(colors.deep) },
-        uFoam: { value: new THREE.Color(0xffffff) },
+        uFoam: { value: new THREE.Color(colors.lava ? 0x2a1c22 : 0xffffff) },
+        uLava: { value: colors.lava ? 1 : 0 },
       },
     ]),
     vertexShader: /* glsl */ `
@@ -55,6 +56,7 @@ export function buildWaterMaterial(t: Terrain, level: number, colors: { shallow:
       uniform vec3 uDeep;
       uniform vec3 uFoam;
       uniform float uTime;
+      uniform float uLava;
       varying vec3 vWorld;
       void main() {
         vec2 uv = (vWorld.xz - uOrigin) / uSize;
@@ -73,6 +75,16 @@ export function buildWaterMaterial(t: Terrain, level: number, colors: { shallow:
         col = mix(col, uFoam, foam * 0.9);
         float alpha = mix(0.55, 0.88, smoothstep(0.0, 1.5, d));
         alpha = max(alpha, foam * 0.95);
+        if (uLava > 0.5) {
+          // Lava: zähe, langsam fliessende Adern (hell) zwischen dunkleren Schollen, am Ufer eine schwarze Kruste.
+          vec2 p = vWorld.xz * 0.12;
+          float flow = sin(p.x * 1.7 + uTime * 0.35 + sin(p.y * 1.3 + uTime * 0.2) * 1.6) * sin(p.y * 1.9 - uTime * 0.27 + sin(p.x * 0.9) * 1.4);
+          float veins = smoothstep(0.55, 0.95, 1.0 - abs(flow));
+          float pulse = 0.85 + 0.15 * sin(uTime * 1.3 + vWorld.x * 0.05);
+          col = mix(uDeep, uShallow, veins) * pulse;
+          col = mix(col, uFoam, (1.0 - smoothstep(0.1, 0.55, d)) * 0.85);
+          alpha = 1.0;
+        }
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

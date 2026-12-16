@@ -11,9 +11,7 @@ import { toy } from './toon';
 
 /** Erdschicht und Fels unter Inseln je Landschaft. */
 function islandColors(theme: BiomeTheme): { soil: number; rock: number } {
-  if (theme.land.mesas) return { soil: 0xd98a4e, rock: 0xc0704a };
-  if (theme.propCap === 0xf6fbff) return { soil: 0x8f97b0, rock: 0x7d88a6 };
-  return { soil: 0x8a5a34, rock: 0x8d8f9e };
+  return theme.island;
 }
 
 /** Felsiger Zapfen unter einer Insel: oben breit, unten spitz, unregelmässig. */
@@ -62,13 +60,19 @@ export function buildIsland(radius: number, thickness: number, theme: BiomeTheme
   cone.position.y = top - 1.1;
   group.add(cone);
   // Ranken (Wald) bzw. Eiszapfen (Schnee) hängen am Rand.
-  const hanging = theme.flowers ? toy(0x3f9f3a, { rim: 0.2 }) : theme.propCap === 0xf6fbff ? toy(0xcff2ff, { rim: 0.4 }) : null;
+  const vines = theme.island.hangingKind === 'vine';
+  const hanging =
+    theme.island.hanging === null
+      ? null
+      : theme.water.lava
+        ? new THREE.MeshBasicMaterial({ color: theme.island.hanging })
+        : toy(theme.island.hanging, { rim: vines ? 0.2 : 0.4 });
   if (hanging) {
     const count = Math.round(radius * 1.6);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + hash2(i, seed, 3);
       const len = 0.6 + hash2(i, seed, 4) * 1.6;
-      const geo = theme.flowers ? new THREE.CapsuleGeometry(0.08, len, 3, 6) : new THREE.ConeGeometry(0.18, len, 7).rotateX(Math.PI);
+      const geo = vines ? new THREE.CapsuleGeometry(0.08, len, 3, 6) : new THREE.ConeGeometry(0.18, len, 7).rotateX(Math.PI);
       const vine = new THREE.Mesh(geo, hanging);
       vine.position.set(Math.cos(a) * radius * 0.95, top - 0.55 - len / 2, Math.sin(a) * radius * 0.95);
       group.add(vine);
@@ -130,6 +134,28 @@ export function buildMover(def: MoverDef, theme: BiomeTheme, seed: number): THRE
       const cone = new THREE.Mesh(underside(Math.min(w, d) * 0.4, Math.min(w, d) * 0.5, seed), toy(0xc0704a, { rim: 0.2 }));
       cone.position.y = -h / 2;
       group.add(upper, lower, cone);
+      break;
+    }
+    case 'basalt': {
+      // Basaltplatte: dunkle Sechseck-Säulen, dazwischen glühende Ritzen.
+      const top = new THREE.Mesh(new RoundedBoxGeometry(w, h * 0.6, d, 3, 0.2), toy(0x4a4252, { rim: 0.3 }));
+      top.position.y = h * 0.2;
+      const glow = new THREE.Mesh(new RoundedBoxGeometry(w * 0.97, h * 0.18, d * 0.97, 2, 0.06), new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
+      glow.position.y = -h * 0.15;
+      const lower = new THREE.Mesh(new RoundedBoxGeometry(w * 0.9, h * 0.35, d * 0.9, 3, 0.15), toy(0x352e3c, { rim: 0.2 }));
+      lower.position.y = -h * 0.32;
+      const cone = new THREE.Mesh(underside(Math.min(w, d) * 0.4, Math.min(w, d) * 0.55, seed), toy(0x2e2834, { rim: 0.2 }));
+      cone.position.y = -h / 2;
+      // Sechseck-Kappen auf der Oberseite (nur Grafik).
+      const hex = new THREE.CylinderGeometry(0.55, 0.6, 0.12, 6);
+      const hexMat = toy(0x5a5064, { rim: 0.3 });
+      for (let i = 0; i < Math.round((w * d) / 3); i++) {
+        const cap = new THREE.Mesh(hex, hexMat);
+        cap.position.set((hash2(i, seed, 1) - 0.5) * (w - 1.2), h / 2 + 0.02, (hash2(i, seed, 2) - 0.5) * (d - 1.2));
+        cap.rotation.y = hash2(i, seed, 3) * Math.PI;
+        group.add(cap);
+      }
+      group.add(top, glow, lower, cone);
       break;
     }
     default: {

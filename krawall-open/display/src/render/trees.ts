@@ -167,6 +167,25 @@ export function treeGeometries(detail: TreeDetail = 'near'): TreeKit {
   fronds.push(new THREE.SphereGeometry(0.38, 10, 8).translate(top.x, top.y - 0.15, top.z));
   const palmCrown = mergeGeometries(fronds.map((g) => (g.index ? g.toNonIndexed() : g)));
 
+  // Toter Baum (Vulkan): verkohlter Stamm mit krummen, nackten Ästen – ein einziges, pro Baum eingefärbtes Stück.
+  const limb = (r0: number, r1: number, len: number, tilt: number, turn: number, x: number, y: number, z: number) => {
+    const g = new THREE.CylinderGeometry(r1, r0, len, far ? 5 : 7, 1);
+    g.translate(0, len / 2, 0);
+    g.rotateZ(tilt);
+    g.rotateY(turn);
+    g.translate(x, y, z);
+    return g;
+  };
+  const deadBody = mergeGeometries([
+    limb(0.36, 0.22, 3.2, 0.06, 0, 0, 0, 0),
+    limb(0.22, 0.12, 2.6, 0.18, 0, 0.19, 3.1, 0),
+    limb(0.16, 0.06, 2.2, 0.85, 0.3, 0.12, 2.4, 0),
+    limb(0.15, 0.05, 2.0, 0.95, 2.6, 0.05, 2.0, 0),
+    limb(0.13, 0.05, 1.7, 0.7, 4.4, 0.3, 4.2, 0),
+    limb(0.1, 0.04, 1.2, 1.1, 1.4, 0.35, 5.2, 0),
+    new THREE.SphereGeometry(0.42, ...ballSegments).scale(1, 0.5, 1),
+  ]);
+
   const kit: TreeKit = {
     shapes: {
       pine: { trunk: pineTrunk, crown: pineCrown, cap: null, sways: true },
@@ -174,6 +193,7 @@ export function treeGeometries(detail: TreeDetail = 'near'): TreeKit {
       round: { trunk: roundTrunk, crown: roundCrown, cap: null, sways: true },
       cactus: { trunk: null, crown: cactusBody, cap: null, sways: false },
       palm: { trunk: palmTrunk, crown: palmCrown, cap: null, sways: true },
+      deadtree: { trunk: null, crown: deadBody, cap: null, sways: false },
     },
     trunkMaterial: toy(0x8a5530, { rim: 0.15 }),
     crownMaterial: swayMaterial(toy(0xffffff, { rim: 0.28 }), 0.035),

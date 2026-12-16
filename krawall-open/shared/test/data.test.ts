@@ -114,7 +114,7 @@ describe.each([...HOLES.values()])('Loch $id', (hole) => {
     for (const mover of hole.movers ?? []) {
       expect(mover.period).toBeGreaterThan(2);
       expect(mover.size.every((v) => v > 0)).toBe(true);
-      expect(['floss', 'insel', 'scholle', 'platte']).toContain(mover.look);
+      expect(['floss', 'insel', 'scholle', 'platte', 'basalt']).toContain(mover.look);
       for (const f of [0, 0.5, 1]) {
         const x = mover.x + mover.path[0] * f;
         const z = mover.z + mover.path[2] * f;
@@ -189,14 +189,14 @@ describe('Kurswahl', () => {
     for (const course of COURSES.values()) expect(courseHoleIds(course.id)).toEqual(course.holes);
   });
 
-  it('Zufällige Welten: jedes Loch genau einmal, nie zweimal dieselbe Welt hintereinander', () => {
+  it('Zufällige Welten: aus jeder Welt ein Loch, jede Welt genau einmal', () => {
     const tour = courseHoleIds(TOUR_ID);
-    expect(new Set(tour).size).toBe(HOLES.size);
-    expect(tour).toHaveLength(HOLES.size);
-    // Die ersten Löcher stammen aus lauter verschiedenen Kursen.
-    const first = tour.slice(0, COURSES.size).map((id) => courseOfHole(id)?.id);
-    expect(new Set(first).size).toBe(COURSES.size);
-    for (let i = 1; i < tour.length; i++) expect(courseOfHole(tour[i])?.id).not.toBe(courseOfHole(tour[i - 1])?.id);
+    expect(tour).toHaveLength(COURSES.size);
+    expect(new Set(tour.map((id) => courseOfHole(id)?.id)).size).toBe(COURSES.size);
+    // Über viele Matches kommt jedes Loch einmal dran.
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) for (const id of courseHoleIds(TOUR_ID, mulberry32(seed))) seen.add(id);
+    expect(seen.size).toBe(HOLES.size);
   });
 
   it('Zufällige Welten: jedes Match eine andere Reihenfolge', () => {

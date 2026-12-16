@@ -33,6 +33,13 @@ export function surroundingsHeight(t: Terrain, waterLevel: number | null, theme:
     const rise = smoothstep(6, 70, d);
     const hills = theme.land.hills * (valueNoise2D(x / 55, z / 55, 11) * 0.5 + 0.5) * 16 + (valueNoise2D(x / 21, z / 21, 4) * 0.5 + 0.5) * 4;
     const far = smoothstep(120, EXTENT, d) * 38;
+    if (theme.land.sea) {
+      // Am Strand: hinter einem Sandstreifen fällt das Land ins Meer, nur hier und da ragt eine Insel heraus.
+      const sea = waterLevel ?? edge - 2;
+      const isle = smoothstep(0.6, 0.78, valueNoise2D(x / 70, z / 70, 13) * 0.5 + 0.5);
+      const top = sea - 5 + isle * (7 + hills * 0.8);
+      return lerp(d < 0.01 ? edge : base, top, smoothstep(4, 40, d));
+    }
     return lerp(d < 0.01 ? edge : base, base + hills + far, rise);
   };
 }
@@ -81,6 +88,11 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
         const cz = (tris[k][2] + tris[k + 1][2] + tris[k + 2][2]) / 3;
         const dist = outside(t, cx, cz);
         c.copy(meadow).lerp(hill, smoothstep(10, 80, dist)).lerp(distant, smoothstep(150, EXTENT, dist));
+        if (theme.land.sea) {
+          // Inseln im Meer: Sandsaum am Wasser, darüber grün.
+          const cy = (tris[k][1] + tris[k + 1][1] + tris[k + 2][1]) / 3;
+          c.copy(meadow).lerp(hill, smoothstep(1.2, 3, cy - (waterLevel ?? 0)) * smoothstep(8, 30, dist));
+        }
         c.offsetHSL(0, 0, (hash2(i * 2 + k, j, 5) - 0.5) * 0.05);
         for (let v = 0; v < 3; v++) {
           positions.push(tris[k + v][0], tris[k + v][1], tris[k + v][2]);
@@ -109,6 +121,7 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
     const d = outside(t, x, z);
     if (d < 14 || d > EXTENT - 40) continue;
     if (keepOut.some((k) => (x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r)) continue;
+    if (theme.land.sea && height(x, z) < (waterLevel ?? 0) + 1.6) continue;
     const density = smoothstep(14, 40, d) * (1 - smoothstep(200, EXTENT, d) * 0.7);
     if (valueNoise2D(x / 40, z / 40, 9) * 0.5 + 0.5 > density + 0.25) continue;
     spots.push({ x, y: height(x, z), z, s: 1.1 + hash2(k, 3, 77) * 0.9, r: hash2(k, 4, 77) * Math.PI * 2 });
@@ -145,7 +158,7 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
   group.add(mountains);
 
   // Schwebende Inseln am Himmel rund um den Platz, manche mit Wasserfall.
-  const fall = new THREE.MeshBasicMaterial({ color: 0xe6f8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  const fall = new THREE.MeshBasicMaterial({ color: theme.water.lava ? 0xff8a3a : 0xe6f8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: true, side: THREE.DoubleSide });
   const bushMat = toy(theme.trees.kinds[0] === 'cactus' ? 0x4caf50 : 0x4fb43c, { rim: 0.3 });
   for (let i = 0, placed = 0; placed < 9 && i < 80; i++) {
     const a = hash2(i, 1, 41) * Math.PI * 2;

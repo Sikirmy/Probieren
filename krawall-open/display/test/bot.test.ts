@@ -138,7 +138,7 @@ describe('Bot', () => {
   });
 
   it.each([...HOLES.values()])('vier Bots lochen auf $id innerhalb des Zeitlimits ein', (hole) => {
-    const limit = cloneBalancing().match.timeLimitByPar[String(hole.par)];
+    const limit = hole.timeLimit ?? cloneBalancing().match.timeLimitByPar[String(hole.par)];
     const { sim, resets } = playHole(hole, 4, 2, limit);
     for (const bot of sim.players) {
       expect(bot.mode, `${bot.id} bei (${bot.pos.x.toFixed(0)}, ${bot.pos.z.toFixed(0)})`).toBe('finished');

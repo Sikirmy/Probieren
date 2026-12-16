@@ -1,0 +1,599 @@
+{
+  "id": "vulkan-01",
+  "name": "Aschepfad",
+  "biome": "vulkan",
+  "par": 4,
+  "bounds": {
+    "minX": -70,
+    "maxX": 70,
+    "minZ": -24,
+    "maxZ": 320
+  },
+  "cell": 2,
+  "waterLevel": 0,
+  "killY": -12,
+  "base": {
+    "height": 1.4,
+    "surface": "rough"
+  },
+  "border": {
+    "width": 14,
+    "height": 10
+  },
+  "shore": {
+    "surface": "sand",
+    "height": 0.4
+  },
+  "terrain": [
+    {
+      "op": "noise",
+      "amp": 1.4,
+      "scale": 22,
+      "seed": 201
+    },
+    {
+      "op": "noise",
+      "amp": 0.4,
+      "scale": 7,
+      "seed": 202
+    },
+    {
+      "op": "ellipse",
+      "x": 0,
+      "z": -4,
+      "rx": 10,
+      "rz": 7,
+      "h": 3.2,
+      "blend": 6,
+      "surface": "fairway"
+    },
+    {
+      "op": "path",
+      "pts": [
+        [
+          0,
+          4.1,
+          3
+        ],
+        [
+          10,
+          60,
+          2.4
+        ],
+        [
+          -6,
+          120,
+          2.6
+        ],
+        [
+          -20,
+          180,
+          3
+        ],
+        [
+          -4,
+          240,
+          3.4
+        ],
+        [
+          6,
+          286,
+          3.6
+        ]
+      ],
+      "w": 13,
+      "blend": 6,
+      "surface": "fairway"
+    },
+    {
+      "op": "path",
+      "pts": [
+        [
+          -70,
+          92
+        ],
+        [
+          -20,
+          96
+        ],
+        [
+          30,
+          88
+        ],
+        [
+          70,
+          98
+        ]
+      ],
+      "w": 10,
+      "h": -2.4,
+      "blend": 4
+    },
+    {
+      "op": "path",
+      "pts": [
+        [
+          -70,
+          210
+        ],
+        [
+          -30,
+          204
+        ],
+        [
+          20,
+          214
+        ],
+        [
+          70,
+          206
+        ]
+      ],
+      "w": 10,
+      "h": -2.4,
+      "blend": 4
+    },
+    {
+      "op": "ellipse",
+      "x": 34,
+      "z": 150,
+      "rx": 18,
+      "rz": 24,
+      "h": -2.4,
+      "blend": 6
+    },
+    {
+      "op": "ellipse",
+      "x": -46,
+      "z": 140,
+      "rx": 12,
+      "rz": 22,
+      "dh": 4,
+      "blend": 10,
+      "surface": "rock"
+    },
+    {
+      "op": "ellipse",
+      "x": 46,
+      "z": 260,
+      "rx": 12,
+      "rz": 18,
+      "dh": 3.5,
+      "blend": 10,
+      "surface": "rock"
+    },
+    {
+      "op": "ellipse",
+      "x": 6,
+      "z": 292,
+      "rx": 13,
+      "rz": 10,
+      "h": 3.8,
+      "blend": 5,
+      "slope": [
+        0.012,
+        -0.01
+      ],
+      "surface": "green"
+    },
+    {
+      "op": "ellipse",
+      "x": 22,
+      "z": 58,
+      "rx": 4.5,
+      "rz": 6,
+      "rot": 20,
+      "dh": -0.7,
+      "blend": 3,
+      "surface": "sand"
+    },
+    {
+      "op": "ellipse",
+      "x": -14,
+      "z": 150,
+      "rx": 5,
+      "rz": 4,
+      "rot": -20,
+      "dh": -0.7,
+      "blend": 3,
+      "surface": "sand"
+    },
+    {
+      "op": "ellipse",
+      "x": -34,
+      "z": 186,
+      "rx": 4,
+      "rz": 5,
+      "rot": 0,
+      "dh": -0.7,
+      "blend": 3,
+      "surface": "sand"
+    },
+    {
+      "op": "ellipse",
+      "x": 20,
+      "z": 280,
+      "rx": 4,
+      "rz": 3.5,
+      "rot": 15,
+      "dh": -0.7,
+      "blend": 3,
+      "surface": "sand"
+    },
+    {
+      "op": "ellipse",
+      "x": -8,
+      "z": 300,
+      "rx": 4.5,
+      "rz": 3.5,
+      "rot": -10,
+      "dh": -0.7,
+      "blend": 3,
+      "surface": "sand"
+    }
+  ],
+  "props": [
+    {
+      "type": "box",
+      "x": 4,
+      "z": 93,
+      "y": 1.9,
+      "size": [
+        6,
+        0.4,
+        16
+      ],
+      "rot": 0,
+      "surface": "wood"
+    },
+    {
+      "type": "box",
+      "x": -18,
+      "z": 208,
+      "y": 2.4,
+      "size": [
+        6,
+        0.4,
+        16
+      ],
+      "rot": 0,
+      "surface": "wood"
+    },
+    {
+      "type": "cylinder",
+      "x": -18,
+      "z": 50,
+      "size": [
+        1.8,
+        3
+      ],
+      "surface": "rock"
+    },
+    {
+      "type": "cylinder",
+      "x": 30,
+      "z": 110,
+      "size": [
+        2,
+        3.4
+      ],
+      "surface": "rock"
+    },
+    {
+      "type": "cylinder",
+      "x": -34,
+      "z": 120,
+      "size": [
+        1.8,
+        3
+      ],
+      "surface": "rock"
+    },
+    {
+      "type": "cylinder",
+      "x": 12,
+      "z": 180,
+      "size": [
+        2,
+        3.4
+      ],
+      "surface": "rock"
+    },
+    {
+      "type": "cylinder",
+      "x": -26,
+      "z": 250,
+      "size": [
+        1.8,
+        3
+      ],
+      "surface": "rock"
+    },
+    {
+      "type": "box",
+      "x": 12,
+      "z": 72,
+      "size": [
+        5,
+        1.2,
+        0.8
+      ],
+      "rot": -15,
+      "surface": "rock"
+    },
+    {
+      "type": "box",
+      "x": -12,
+      "z": 168,
+      "size": [
+        5,
+        1.2,
+        0.8
+      ],
+      "rot": 20,
+      "surface": "rock"
+    },
+    {
+      "type": "box",
+      "x": -6,
+      "z": 262,
+      "size": [
+        5,
+        1.2,
+        0.8
+      ],
+      "rot": -20,
+      "surface": "rock"
+    },
+    {
+      "type": "pad",
+      "x": -2,
+      "z": 128,
+      "size": [
+        1.6,
+        0.5
+      ],
+      "rot": 10,
+      "surface": "wood",
+      "color": "#ff8a1f"
+    },
+    {
+      "type": "pad",
+      "x": -14,
+      "z": 230,
+      "size": [
+        1.6,
+        0.5
+      ],
+      "rot": -10,
+      "surface": "wood",
+      "color": "#ff8a1f"
+    },
+    {
+      "type": "island",
+      "x": 25,
+      "z": 148,
+      "y": 7,
+      "size": [
+        5.5,
+        2
+      ],
+      "surface": "rock"
+    },
+    {
+      "type": "pad",
+      "x": 11,
+      "z": 144,
+      "size": [
+        1.5,
+        0.5
+      ],
+      "rot": 74,
+      "surface": "wood",
+      "color": "#ff8a1f",
+      "launch": [
+        11,
+        20
+      ]
+    },
+    {
+      "type": "pad",
+      "x": 24.5,
+      "z": 152.5,
+      "size": [
+        1.5,
+        0.5
+      ],
+      "rot": -8,
+      "surface": "wood",
+      "color": "#ff8a1f",
+      "y": 7.85,
+      "launch": [
+        30.9,
+        15
+      ]
+    }
+  ],
+  "scatter": [
+    {
+      "kind": "tree",
+      "count": 110,
+      "seed": 211,
+      "surfaces": [
+        "rough"
+      ],
+      "clearance": 5,
+      "minSpacing": 7,
+      "scale": [
+        0.8,
+        1.5
+      ]
+    },
+    {
+      "kind": "rock",
+      "count": 40,
+      "seed": 212,
+      "surfaces": [
+        "rough",
+        "sand"
+      ],
+      "clearance": 3,
+      "minSpacing": 9,
+      "scale": [
+        0.6,
+        1.5
+      ]
+    }
+  ],
+  "tee": {
+    "x": 0,
+    "z": -4,
+    "yaw": 0,
+    "spacing": 2.1
+  },
+  "hole": {
+    "x": 6,
+    "z": 294
+  },
+  "checkpoints": [
+    {
+      "x": -4,
+      "z": 124
+    },
+    {
+      "x": -6,
+      "z": 236
+    }
+  ],
+  "itemSpawns": [
+    {
+      "x": 4,
+      "z": 30
+    },
+    {
+      "x": 14,
+      "z": 66
+    },
+    {
+      "x": -8,
+      "z": 106
+    },
+    {
+      "x": 6,
+      "z": 150
+    },
+    {
+      "x": 25,
+      "z": 146
+    },
+    {
+      "x": -22,
+      "z": 176
+    },
+    {
+      "x": -4,
+      "z": 222
+    },
+    {
+      "x": 10,
+      "z": 266
+    }
+  ],
+  "hazards": [],
+  "wind": {
+    "min": 0,
+    "max": 2
+  },
+  "itemRows": [
+    {
+      "x": 4,
+      "z": 24,
+      "count": 4
+    },
+    {
+      "x": -2,
+      "z": 112,
+      "count": 4
+    },
+    {
+      "x": -18,
+      "z": 190,
+      "count": 3
+    },
+    {
+      "x": 2,
+      "z": 250,
+      "count": 4
+    }
+  ],
+  "landmark": {
+    "kind": "feuerberg",
+    "x": -50,
+    "z": 340,
+    "rot": 0
+  },
+  "movers": [
+    {
+      "x": 46,
+      "y": 0.6,
+      "z": 82,
+      "size": [
+        5,
+        1.4,
+        5
+      ],
+      "path": [
+        0,
+        0,
+        22
+      ],
+      "period": 12,
+      "surface": "rock",
+      "look": "basalt"
+    },
+    {
+      "x": 30,
+      "y": 0.6,
+      "z": 210,
+      "size": [
+        5,
+        1.4,
+        5
+      ],
+      "path": [
+        -30,
+        0,
+        0
+      ],
+      "period": 16,
+      "surface": "rock",
+      "look": "basalt"
+    }
+  ],
+  "gates": [
+    {
+      "x": 23.2,
+      "y": 12.3,
+      "z": 161.7,
+      "radius": 3.2,
+      "rot": -8,
+      "target": {
+        "x": 2,
+        "z": 276
+      }
+    },
+    {
+      "x": -14,
+      "y": 12.7,
+      "z": 168,
+      "radius": 3.8,
+      "rot": -12,
+      "target": {
+        "x": 2,
+        "z": 276
+      },
+      "blades": 3,
+      "spin": 0.28
+    }
+  ]
+}
