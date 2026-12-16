@@ -32,7 +32,7 @@ export function getCourse(id: string): CourseDef {
   return course;
 }
 
-/** Kurswahl "Tour": alle Kurse abwechselnd. */
+/** Kurswahl "Zufällige Welten": Löcher aus allen Kursen, jedes Match neu gemischt. */
 export const TOUR_ID = 'tour';
 
 const BIOME_LABELS: Record<CourseDef['biome'], { icon: string; name: string }> = {
@@ -58,7 +58,7 @@ export const COURSE_CHOICES: readonly CourseChoice[] = [
     icon: BIOME_LABELS[course.biome].icon,
     short: `${BIOME_LABELS[course.biome].name} · ${course.holes.length} Löcher`,
   })),
-  { id: TOUR_ID, name: 'Grosse Tour', icon: '🗺️', short: 'Alle Kurse im Wechsel' },
+  { id: TOUR_ID, name: 'Zufällige Welten', icon: '🎲', short: 'Jedes Match neu gemischt' },
 ];
 
 export function isCourseChoice(id: unknown): id is string {
@@ -70,15 +70,28 @@ export function courseChoiceName(id: string): string {
 }
 
 /**
- * Löcher einer Kurswahl in Spielreihenfolge. Die Tour nimmt reihum je ein Loch aus jedem Kurs – schon bei
- * drei Löchern kommt so jede Landschaft dran.
+ * Löcher einer Kurswahl in Spielreihenfolge. "Zufällige Welten" mischt bei jedem Match neu: Jede Runde nimmt aus
+ * jedem Kurs ein zufälliges, noch nicht gespieltes Loch, die Kurse in zufälliger Reihenfolge – und nie zweimal
+ * hintereinander dieselbe Welt.
  */
-export function courseHoleIds(id: string): string[] {
+export function courseHoleIds(id: string, random: () => number = Math.random): string[] {
   if (id !== TOUR_ID) return [...getCourse(id).holes];
+  const shuffle = <T>(list: T[]): T[] => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+  const pools = new Map(courseList.map((c) => [c.id, shuffle([...c.holes])]));
   const order: string[] = [];
-  const longest = Math.max(...courseList.map((c) => c.holes.length));
-  for (let i = 0; i < longest; i++) {
-    for (const course of courseList) if (i < course.holes.length) order.push(course.holes[i]);
+  let last = '';
+  while ([...pools.values()].some((pool) => pool.length > 0)) {
+    const round = shuffle(courseList.filter((c) => (pools.get(c.id)?.length ?? 0) > 0).map((c) => c.id));
+    // Keine Welt zweimal hintereinander (über die Rundengrenze hinweg).
+    if (round.length > 1 && round[0] === last) round.push(round.shift() as string);
+    for (const courseId of round) order.push((pools.get(courseId) as string[]).pop() as string);
+    last = round[round.length - 1];
   }
   return order;
 }

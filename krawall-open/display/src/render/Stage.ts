@@ -30,8 +30,8 @@ export class Stage {
   views: StageView[] = [];
   /** Aktuelle Kachel-Aufteilung, für das HUD. */
   rects: ViewRect[] = [];
-  private width = 1;
-  private height = 1;
+  width = 1;
+  height = 1;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });

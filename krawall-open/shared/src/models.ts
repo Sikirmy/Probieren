@@ -342,6 +342,27 @@ export interface HazardVolume {
   max: Vec3;
 }
 
+/**
+ * Trickschuss-Tor: ein schwebender Ring. Fliegt ein Ball (oder springt ein Spieler) in Pfeilrichtung hindurch,
+ * schiesst ihn das Tor im hohen Bogen zur Landezone – eine Abkürzung für gekonnte Schüsse. Mit Propeller im Ring
+ * kommt nur durch, wer die Lücke trifft; sonst prallt der Ball zurück.
+ */
+export interface GateDef {
+  x: number;
+  /** Absolute Höhe der Ringmitte. */
+  y: number;
+  z: number;
+  radius: number;
+  /** Richtung, in die man durch muss (Grad, 0 = +Z). */
+  rot: number;
+  /** Landepunkt des Turbo-Flugs. */
+  target: Vec2;
+  /** Propeller im Ring: Zahl der Flügel (fehlt = freier Ring). */
+  blades?: number;
+  /** Umdrehungen pro Sekunde (Standard 0,3). */
+  spin?: number;
+}
+
 /** Reihe aus Item-Boxen quer über den Weg. */
 export interface ItemRow {
   x: number;
@@ -391,6 +412,8 @@ export interface HoleDef {
   movers?: MoverDef[];
   /** Wahrzeichen des Lochs. */
   landmark?: LandmarkDef;
+  /** Trickschuss-Tore (Abkürzungen für Ball und Spieler). */
+  gates?: GateDef[];
   /** Windstärke 0–3; pro Loch wird ein Wert aus dem Bereich gewürfelt. */
   wind: { min: number; max: number };
 }

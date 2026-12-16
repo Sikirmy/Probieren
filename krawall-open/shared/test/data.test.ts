@@ -14,6 +14,7 @@ import {
   generateScatter,
   itemBoxPositions,
   teePosition,
+  mulberry32,
 } from '../src/index';
 
 describe('Balancing', () => {
@@ -188,13 +189,27 @@ describe('Kurswahl', () => {
     for (const course of COURSES.values()) expect(courseHoleIds(course.id)).toEqual(course.holes);
   });
 
-  it('Tour: jedes Loch genau einmal, die Kurse im Wechsel', () => {
+  it('Zufällige Welten: jedes Loch genau einmal, nie zweimal dieselbe Welt hintereinander', () => {
     const tour = courseHoleIds(TOUR_ID);
     expect(new Set(tour).size).toBe(HOLES.size);
     expect(tour).toHaveLength(HOLES.size);
     // Die ersten Löcher stammen aus lauter verschiedenen Kursen.
     const first = tour.slice(0, COURSES.size).map((id) => courseOfHole(id)?.id);
     expect(new Set(first).size).toBe(COURSES.size);
+    for (let i = 1; i < tour.length; i++) expect(courseOfHole(tour[i])?.id).not.toBe(courseOfHole(tour[i - 1])?.id);
+  });
+
+  it('Zufällige Welten: jedes Match eine andere Reihenfolge', () => {
+    const starts = new Set<string>();
+    const thirds = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const tour = courseHoleIds(TOUR_ID, mulberry32(seed));
+      starts.add(tour[0]);
+      thirds.add(tour.slice(0, 3).join());
+    }
+    // Nicht immer dieselben Strecken: viele verschiedene erste Löcher und Dreierfolgen.
+    expect(starts.size).toBeGreaterThan(5);
+    expect(thirds.size).toBeGreaterThan(20);
   });
 
   it('jedes Loch hat das Biom seines Kurses', () => {

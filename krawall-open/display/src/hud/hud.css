@@ -1682,3 +1682,12 @@ body {
   height: 100%;
   background: var(--accent);
 }
+
+/* ───────── Meilenstein 13: Abblende zwischen den Kamerafahrten der Vorschau ───────── */
+
+.intro-fade {
+  position: absolute;
+  inset: 0;
+  background: #0a0f17;
+  opacity: 1;
+}

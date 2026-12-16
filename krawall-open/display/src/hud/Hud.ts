@@ -591,7 +591,7 @@ export class Hud {
   /** Kurs-Vorschau einblenden: Kino-Balken oben und unten, unten links der Titel des Lochs. */
   showIntro(info: { top: string; name: string; sub: string; skip: string }): void {
     this.intro.innerHTML =
-      '<div class="lb lb-top"></div><div class="lb lb-bottom"></div>' +
+      '<div class="intro-fade"></div><div class="lb lb-top"></div><div class="lb lb-bottom"></div>' +
       '<div class="intro-card"><div class="intro-top"></div><div class="intro-name"></div><div class="intro-sub"></div></div>' +
       '<div class="intro-skip"></div><div class="intro-progress"></div>';
     const card = this.intro.querySelector('.intro-card') as HTMLElement;
@@ -606,8 +606,11 @@ export class Hud {
     requestAnimationFrame(() => this.intro.classList.add('show'));
   }
 
-  setIntroProgress(progress: number): void {
+  /** Fortschritt der Vorschau und Abblende zwischen zwei Kamerafahrten (0 = klar, 1 = schwarz). */
+  setIntroProgress(progress: number, fade = 0): void {
     this.introBar.style.width = `${Math.round(progress * 1000) / 10}%`;
+    const shade = this.intro.firstElementChild as HTMLElement | null;
+    if (shade) shade.style.opacity = fade.toFixed(3);
   }
 
   hideIntro(): void {

@@ -667,7 +667,7 @@ export class Game {
     this.stage.views = [
       {
         camera: flyover.camera,
-        focus: () => flyover.camera.position,
+        focus: () => flyover.focus,
         prepare: () => {
           this.course.setActiveCheckpoint(-1);
           for (const other of this.views) {
@@ -679,6 +679,10 @@ export class Game {
       },
     ];
     this.layoutKey = '';
+    // Shader jetzt übersetzen, nicht mitten in der Fahrt (sonst stockt das erste Bild).
+    flyover.camera.aspect = this.stage.width / Math.max(1, this.stage.height);
+    flyover.camera.updateProjectionMatrix();
+    this.stage.renderer.compile(this.stage.scene, flyover.camera);
     const length = Math.round(Math.hypot(hole.hole.x - hole.tee.x, hole.hole.z - hole.tee.z));
     this.hud.showIntro({
       top: `${courseChoiceName(this.roster.settings.courseId)} · Loch ${index + 1}/${total}`,
@@ -945,9 +949,9 @@ export class Game {
       for (const pad of this.gamepads.pads.values()) pad.clearEdges();
       this.accumulator = 0;
       this.flyover.update(dt);
-      this.hud.setIntroProgress(this.flyover.progress);
+      this.hud.setIntroProgress(this.flyover.progress, this.flyover.fade);
       // Die Kamera fliegt auf die Golfer zu: alle winken.
-      if (!this.flyover.waved && this.flyover.progress > 0.7) {
+      if (!this.flyover.waved && this.flyover.progress > 0.78) {
         this.flyover.waved = true;
         for (const view of this.views) view.golfer.showEmote(view.seat.kind === 'bot' && Math.random() < 0.4 ? '😎' : '👋');
       }
