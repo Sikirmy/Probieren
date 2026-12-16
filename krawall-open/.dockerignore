@@ -5,3 +5,4 @@ e2e/out
 .git
 *.log
 *.zip
+.env

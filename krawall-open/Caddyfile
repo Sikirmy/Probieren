@@ -1,0 +1,14 @@
+# Krawall Open online: Caddy holt für die Domain automatisch ein echtes Zertifikat (Let's Encrypt),
+# verlängert es selbst und leitet alles – Display, /play und den WebSocket unter /ws – an das Spiel weiter.
+# Die Domain steht in der Datei .env (DOMAIN=...), siehe README, Abschnitt „Online-Server mit echtem HTTPS“.
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy {$UPSTREAM:krawall:8787}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

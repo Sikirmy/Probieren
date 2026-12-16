@@ -35,6 +35,7 @@ export type RelayErrorCode =
   | 'ROOM_FULL'
   | 'SPECTATORS_FULL'
   | 'SERVER_BUSY'
+  | 'TOO_MANY_TRIES'
   | 'BAD_MESSAGE';
 
 // ── Display -> Server ──

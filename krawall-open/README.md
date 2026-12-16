@@ -741,6 +741,7 @@ Display unter `/`, Controller unter `/play`, WebSocket unter `/ws`.
 
 - **Am Spielabend lokal:** `npm run build && npm start` auf dem Rechner am TV. Alle Wege bleiben im WLAN –
   das ist die Variante mit der kleinsten Latenz.
+- **Online mit echtem HTTPS:** siehe den nächsten Abschnitt – Spiel und Caddy per `docker compose`.
 - **Docker / Fly.io:** Ein [`Dockerfile`](Dockerfile) liegt bei.
 
   ```bash
@@ -757,6 +758,81 @@ Display unter `/`, Controller unter `/play`, WebSocket unter `/ws`.
 
 Über einen entfernten Server läuft jede Eingabe Handy → Server → Display; die Latenz hängt dann von der
 Entfernung zum Server ab.
+
+## Online-Server mit echtem HTTPS
+
+Mit [`docker-compose.yml`](docker-compose.yml) läuft das Spiel auf einem kleinen Server im Internet, davor
+[Caddy](https://caddyserver.com) als Vorschalt-Server. Caddy holt für die Domain automatisch ein echtes
+Zertifikat von Let's Encrypt und verlängert es selbst. Es gibt keine Zertifikatswarnung, das Handy kann
+vibrieren und den Lagesensor nutzen, und auch Freunde ausserhalb des WLANs können beitreten.
+
+**Was man braucht**
+
+- Einen kleinen Server (VPS) mit Linux, z. B. Ubuntu, und mindestens 2 GB RAM (der Build braucht so viel).
+  Das kostet bei den üblichen Anbietern einige Euro im Monat.
+- Eine Domain oder Subdomain, deren DNS-Eintrag (A-Record) auf die IP-Adresse des Servers zeigt, z. B.
+  `krawall.meine-domain.de`. Eine kostenlose Subdomain gibt es etwa bei DuckDNS.
+- Offene Ports **80** und **443** (TCP, für HTTP/3 auch 443 UDP) in der Firewall des Anbieters.
+
+**Einrichten** (einmal, auf dem Server)
+
+1. Docker installieren:
+
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   ```
+
+2. Das Spiel hochladen – vom eigenen Rechner aus, mit der ZIP-Datei von Krawall Open:
+
+   ```bash
+   scp krawall-open.zip root@SERVER-IP:
+   ```
+
+   Dann auf dem Server entpacken:
+
+   ```bash
+   apt-get install -y unzip && unzip krawall-open.zip && cd krawall-open
+   ```
+
+3. Die Domain eintragen:
+
+   ```bash
+   cp .env.example .env && nano .env
+   ```
+
+4. Starten (baut das Spiel, holt das Zertifikat und startet nach einem Neustart des Servers von selbst):
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+Danach `https://krawall.meine-domain.de` am Fernseher oder PC öffnen. Der QR-Code führt die Handys auf
+`https://krawall.meine-domain.de/play`. Ob das Zertifikat geklappt hat, zeigt das Protokoll von Caddy
+(„certificate obtained successfully“):
+
+```bash
+docker compose logs caddy
+```
+
+**Aktualisieren:** Neue ZIP-Datei hochladen und mit `unzip -o krawall-open.zip` entpacken. Die Datei `.env` bleibt
+dabei erhalten. Danach wieder `docker compose up -d --build`. Das Zertifikat liegt in einem eigenen
+Docker-Volume und bleibt ebenfalls erhalten.
+
+**Schutz im offenen Internet:** Der Server lässt pro Adresse höchstens 40 Verbindungen gleichzeitig zu. Wer
+20 falsche Raum-Codes in 10 Minuten eingibt, muss warten („Zu viele falsche Raum-Codes“). So kann niemand
+die vierstelligen Codes durchprobieren. Eine ganze Runde hinter einem Heim-Router teilt sich eine Adresse,
+deshalb sind die Grenzen grosszügig.
+
+**Gut zu wissen**
+
+- Das Bild gibt es nur auf **einem** Display. Wer von zu Hause mitspielt, steuert übers Internet, braucht das
+  Bild aber per Bildschirmfreigabe (z. B. in einem Videoanruf oder auf Discord). Das Bild kommt dort mit
+  einer kleinen Verzögerung an.
+- Handys im selben WLAN wie das Display verbinden sich weiterhin direkt (WebRTC), nur die Anmeldung läuft
+  über den Server. Handys von ausserhalb schicken ihre Eingaben über den Server – die Verzögerung hängt von
+  der Entfernung zum Server ab, ein Server im eigenen Land ist ideal.
+- Sitzen alle im selben Raum, bleibt `npm run build && npm start` auf dem Rechner am TV die schnellste
+  Variante.
 
 ## Aufbau
 

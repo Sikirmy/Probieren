@@ -7,3 +7,6 @@ e2e/out/
 
 # Weitergabe-Archive
 *.zip
+
+# Server-Einstellungen (Domain)
+.env

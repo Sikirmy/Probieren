@@ -150,7 +150,8 @@ krawall-open/
 ├── server/                 @krawall/server – Node.js + ws
 │   ├── src/relay.ts        Räume, Beitritt, Rollen, Reconnect, Weiterleitung (ohne Transport, testbar)
 │   ├── src/index.ts        HTTP, WebSocket unter /ws, Heartbeat, statische Dateien
-│   └── test/               Relay-Logik mit Attrappen, echter Server mit WebSockets
+│   ├── src/guard.ts        Schutz pro Adresse: offene Verbindungen, falsche Raum-Codes
+│   └── test/               Relay-Logik mit Attrappen, Schutz, echter Server mit WebSockets
 ├── e2e/handy.e2e.cjs       End-to-End-Test: Display + ein Handy im Headless-Browser
 ├── e2e/lobby.e2e.cjs       End-to-End-Test: Display + zehn Handys (Lobby, acht Kacheln, Reconnect)
 ├── e2e/match.e2e.cjs       End-to-End-Test: Display + zwei Handys + zwei Bots (ganzes Match über drei Löcher)
@@ -158,7 +159,9 @@ krawall-open/
 ├── e2e/chaos.e2e.cjs       End-to-End-Test: Golfcart, Wind, Zielwahl, restliche Items
 ├── e2e/modi.e2e.cjs        End-to-End-Test: Teams, Outfit, Emotes, Übersichtskamera, Team-Ergebnis
 ├── e2e/geraete.e2e.cjs     End-to-End-Test: WebRTC samt Rückfall, Gyro-Zielen, Gamepad
-└── Dockerfile
+├── Dockerfile
+├── docker-compose.yml      Online-Server: Spiel + Caddy (echtes HTTPS); Domain in .env (Vorlage .env.example)
+└── Caddyfile               Caddy: Zertifikat von Let's Encrypt, Weiterleitung an das Spiel
 ```
 
 In der Entwicklung ist der Vite-Server des Displays (Port 5173) die gemeinsame Adresse: Er leitet `/play` an den
@@ -716,6 +719,8 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | Übersichtskamera | rahmt alle aktiven Spieler, Bälle und das Loch; Blick vom Abschlag zum Loch | ein Bild ohne Splitscreen für viele Spieler auf kleinen Bildschirmen |
 | Bots im Kampf | setzen Items ein, wenn es passt, und schlagen bei jeder Begegnung mit 35 % Wahrscheinlichkeit zu | sie sollen mitmischen, aber das Golfspielen nicht vergessen |
 | Deployment | ein Port für alles; Dockerfile liegt bei, getestet | günstige Hoster bieten meist genau einen Port |
+| Online-Server | docker-compose mit Caddy davor; Caddy holt und verlängert das Zertifikat, das Spiel bleibt intern auf 8787 | echtes HTTPS ohne eigene Zertifikats-Logik im Spiel; WebSockets leitet Caddy von selbst weiter |
+| Schutz online | pro Adresse höchstens 40 Verbindungen und 20 falsche Raum-Codes in 10 min (`guard.ts`); hinter Caddy zählt der letzte Eintrag von X-Forwarded-For (`TRUST_PROXY=1`) | vier Buchstaben lassen sich sonst durchprobieren; eine Runde hinter einem Router teilt sich eine Adresse |
 
 ## 8. Stand der Meilensteine
 
@@ -737,6 +742,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 13 | Zwei neue Welten (Strand, Vulkan) mit je drei langen Löchern, Deko und Leben in allen Welten, Zufällige Welten pro Match neu, Trickschuss-Tore und Hochabschlag, Item-Gewichte, flache Raketen, Fadenkreuz für Schuss und Schrotflinte, Feuerschläger, ruhigere Kurs-Vorschau | **fertig** |
 | 13b | Feinschliff: kürzer ausser Gefecht (`knockout.gravity` 26, `lie` 0,35 s, `getUp` 0,3 s), Box-Reihen eine Box kürzer und Respawn 6 s, Wolke 6 m Blitzradius, Korkenknaller mit wenig Zielhilfe, Schrotflinte 14 m, XXL-Riese rennt Gegner um (Knockout-Stufe 2), Minikarte ganz aussen über dem Joystick ohne Antippen | **fertig** |
 | 13c | Suchdackel entfernt (14 Items); Warnung auf Kachel und Handy nur noch beim Sniper-Laser, Paparazzo-Gewicht 3 | **fertig** |
+| 13d | Online-Server: `docker-compose.yml` mit Caddy (echtes HTTPS von Let's Encrypt), `PUBLIC_URL`, `TRUST_PROXY`, Schutz gegen Durchprobieren von Raum-Codes, Healthcheck im Dockerfile | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.

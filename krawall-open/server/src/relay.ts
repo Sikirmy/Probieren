@@ -13,6 +13,7 @@ import {
   ROOM_CODE_LENGTH,
 } from '@krawall/shared';
 import type { RelayErrorCode, ServerToController, ServerToDisplay } from '@krawall/shared';
+import type { Guard } from './guard';
 
 /** Was die Relay-Logik von einer Verbindung braucht (WebSocket oder Test-Attrappe). */
 export interface RelaySocket {
@@ -28,6 +29,8 @@ export interface RelayOptions {
   maxRooms?: number;
   /** Zufallsquelle für Raum-Codes (Tests). */
   random?: () => number;
+  /** Bremse gegen das Durchprobieren von Raum-Codes (online). */
+  guard?: Guard;
 }
 
 interface Member {
@@ -66,6 +69,7 @@ export class Relay {
   private readonly maxRooms: number;
   private readonly random: () => number;
   private readonly lanAddresses: () => string[];
+  private readonly guard: Guard | null;
 
   constructor(options: RelayOptions = {}) {
     this.graceMs = options.graceMs ?? RECONNECT_GRACE_MS;
@@ -73,11 +77,15 @@ export class Relay {
     this.maxRooms = options.maxRooms ?? 1000;
     this.random = options.random ?? Math.random;
     this.lanAddresses = options.lanAddresses ?? (() => []);
+    this.guard = options.guard ?? null;
   }
 
-  /** Neue Verbindung anmelden. Der Aufrufer reicht Nachrichten und das Schliessen weiter. */
-  connect(socket: RelaySocket): RelayConnection {
-    return new RelayConnection(this, socket);
+  /**
+   * Neue Verbindung anmelden. Der Aufrufer reicht Nachrichten und das Schliessen weiter.
+   * `address` ist die Adresse des Gegenübers (für die Bremse gegen falsche Raum-Codes).
+   */
+  connect(socket: RelaySocket, address = 'lokal'): RelayConnection {
+    return new RelayConnection(this, socket, address);
   }
 
   get stats(): { rooms: number; clients: number } {
@@ -162,8 +170,13 @@ export class Relay {
 
   /** @internal */
   joinRoom(conn: RelayConnection, code: unknown, wantedRole: unknown, token: unknown): { room: Room; member: Member } | null {
+    if (this.guard && !this.guard.mayJoin(conn.address)) {
+      conn.fail('TOO_MANY_TRIES', 'Zu viele falsche Raum-Codes. Bitte in ein paar Minuten noch einmal versuchen.');
+      return null;
+    }
     const room = typeof code === 'string' ? this.rooms.get(code.trim().toUpperCase()) : undefined;
     if (!room) {
+      this.guard?.miss(conn.address);
       conn.fail('ROOM_NOT_FOUND', 'Diesen Raum gibt es nicht. Stimmt der Code?');
       return null;
     }
@@ -258,6 +271,8 @@ export class RelayConnection {
   constructor(
     private readonly relay: Relay,
     private readonly socket: RelaySocket,
+    /** @internal Adresse des Gegenübers. */
+    readonly address: string,
   ) {}
 
   /** @internal */

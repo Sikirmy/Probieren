@@ -1,0 +1,40 @@
+# Krawall Open als Online-Server mit echtem HTTPS.
+#
+#   cp .env.example .env        # Domain eintragen
+#   docker compose up -d --build
+#
+# "krawall" ist das Spiel (Relay, Display unter /, Handy unter /play). Es ist nur intern erreichbar;
+# nach aussen spricht allein Caddy auf Port 80 und 443 und kümmert sich um das Zertifikat.
+
+services:
+  krawall:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Die echte Adresse der Spieler steht hinter Caddy in X-Forwarded-For.
+      TRUST_PROXY: "1"
+      PUBLIC_URL: https://${DOMAIN:?Bitte DOMAIN in der Datei .env eintragen}
+    expose:
+      - "8787"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      krawall:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Bitte DOMAIN in der Datei .env eintragen}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Zertifikate bleiben bei Neustarts und Updates erhalten.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
