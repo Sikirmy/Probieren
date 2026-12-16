@@ -60,12 +60,12 @@
   {
     "id": "knallrohr",
     "name": "Knallrohr",
-    "short": "Raketenwerfer",
+    "short": "Raketen",
     "icon": "🧨",
     "tier": "rare",
     "category": "angriff",
     "use": "aim",
-    "description": "Raketenwerfer mit 2 Schuss: Die Rakete fliegt geradeaus (bis 70 m) und explodiert beim Aufprall. Wer im Umkreis von 4,5 m steht, fliegt rund 15 m weit, bei einem Volltreffer 30 m. Unter die eigenen Füsse geschossen = Raketensprung.",
+    "description": "Raketenwerfer mit 2 Schuss: Die Rakete fliegt geradeaus (bis 70 m) und explodiert beim Aufprall. Wer im Umkreis von 4,5 m steht, fliegt rund 15 m weit, bei einem Volltreffer 30 m. Fliegt sie knapp (2 m) an jemandem vorbei, zündet sie trotzdem. Unter die eigenen Füsse geschossen = Raketensprung.",
     "combat": true,
     "targeted": false,
     "params": {
@@ -76,6 +76,7 @@
       "ko": 2,
       "directKo": 3,
       "directRadius": 1.1,
+      "fuseRadius": 2.2,
       "armTime": 0.12,
       "selfBoost": 16,
       "assistDeg": 8

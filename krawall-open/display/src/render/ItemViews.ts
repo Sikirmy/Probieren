@@ -390,7 +390,7 @@ export class ItemViews {
     fire.position.set(x, y + 0.4, z);
     fire.scale.setScalar(0.4);
     this.root.add(fire);
-    this.effects.push({ mesh: fire, life: 0.45, left: 0.45, grow: radius * 0.75, kind: 'fire' });
+    this.effects.push({ mesh: fire, life: 0.65, left: 0.65, grow: radius * 0.75, kind: 'fire' });
     const core = new THREE.Mesh(
       new THREE.IcosahedronGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 1, depthWrite: false, fog: false }),
@@ -398,12 +398,12 @@ export class ItemViews {
     core.position.copy(fire.position);
     core.scale.setScalar(0.3);
     this.root.add(core);
-    this.effects.push({ mesh: core, life: 0.18, left: 0.18, grow: radius * 0.45, kind: 'fire' });
+    this.effects.push({ mesh: core, life: 0.26, left: 0.26, grow: radius * 0.45, kind: 'fire' });
     this.addShockwave(x, y, z, radius, 0xffd27a);
   }
 
   /** Flacher Ring, der sich am Boden bis `radius` ausbreitet (Aufprall, Explosion). */
-  addShockwave(x: number, y: number, z: number, radius: number, color: number, life = 0.5): void {
+  addShockwave(x: number, y: number, z: number, radius: number, color: number, life = 0.65): void {
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(1, 0.08, 6, 48).rotateX(Math.PI / 2),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, fog: false }),
@@ -423,7 +423,7 @@ export class ItemViews {
     dome.position.set(x, y, z);
     dome.scale.set(0.5, 0.25, 0.5);
     this.root.add(dome);
-    this.effects.push({ mesh: dome, life: 0.55, left: 0.55, grow: radius, kind: 'dome' });
+    this.effects.push({ mesh: dome, life: 0.8, left: 0.8, grow: radius, kind: 'dome' });
   }
 
   private updateEffects(dt: number): void {
@@ -770,6 +770,7 @@ function buildBlastRocket(): THREE.Group {
   flame.position.y = -0.36;
   group.add(flame);
   group.userData.flame = flame;
+  group.scale.setScalar(1.5); // auf Distanz gut erkennbar
   return group;
 }
 

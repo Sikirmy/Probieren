@@ -473,6 +473,29 @@ describe('Items', () => {
     expect(shooter.koPhase).toBeNull();
   });
 
+  it('Knallrohr: knapp vorbei zündet der Annäherungszünder', () => {
+    const w = world(2);
+    const [shooter, target] = w.players;
+    w.put(shooter, 0, 100, 0);
+    w.put(target, 1.8, 120); // 1,8 m neben der Flugbahn: kein Volltreffer, aber im Zünderkreis
+    w.run(0.2);
+    w.sim.items.give(shooter, 'knallrohr');
+    shooter.selected = 0;
+    const intent = w.intents.get(shooter.id)!;
+    intent.aimItem = true; // gehalten = ohne Zielhilfe, geradeaus
+    w.run(0.4);
+    intent.aimItem = false;
+    intent.useItem = true;
+    w.tick();
+    intent.useItem = false;
+    w.run(1.5);
+    const boom = w.events.find((e): e is Extract<SimEvent, { type: 'explosion' }> => e.type === 'explosion')!;
+    expect(boom).toBeDefined();
+    expect(boom.pos.z).toBeLessThan(121); // nicht erst am Ende der Reichweite
+    expect(target.koPhase).toBe('fly');
+    expect(target.koLevel).toBe(2); // Umkreis, kein Volltreffer
+  });
+
   it('Knallrohr: unter die eigenen Füsse = Raketensprung ohne Knockout', () => {
     const w = world(1);
     const p = w.players[0];

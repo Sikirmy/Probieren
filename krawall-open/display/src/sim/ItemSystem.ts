@@ -772,6 +772,9 @@ export class ItemSystem {
     // Spieler auf dem Weg? (Strecke dieses Schritts gegen den Brustpunkt jedes Spielers)
     let direct: PlayerSim | null = null;
     let best = Infinity;
+    // Annäherungszünder: fliegt die Rakete knapp an einem Gegner vorbei, geht sie trotzdem hoch.
+    let fuse = Infinity;
+    const fuseRadius = params.fuseRadius ?? params.directRadius;
     for (const player of sim.players) {
       if (!player.targetable) continue;
       if (player.id === rocket.ownerId && rocket.age < params.armTime + 0.4) continue;
@@ -781,6 +784,7 @@ export class ItemSystem {
       const cz = player.pos.z - rocket.pos.z;
       const along = Math.max(0, Math.min(step, cx * rocket.dir.x + cy * rocket.dir.y + cz * rocket.dir.z));
       const d = Math.hypot(cx - rocket.dir.x * along, cy - rocket.dir.y * along, cz - rocket.dir.z * along);
+      if (d <= fuseRadius && d > params.directRadius && player.id !== rocket.ownerId && player.iframesLeft <= 0) fuse = Math.min(fuse, along);
       if (d <= params.directRadius && along < best) {
         if (player.iframesLeft > 0) {
           rocket.dodgedBy.push(player.id);
@@ -793,6 +797,8 @@ export class ItemSystem {
     let travel = step;
     if (direct) travel = best;
     else if (blocked !== null) travel = Math.max(0, blocked - 0.05);
+    const fused = !direct && fuse < travel;
+    if (fused) travel = fuse;
     rocket.pos.x += rocket.dir.x * travel;
     rocket.pos.y += rocket.dir.y * travel;
     rocket.pos.z += rocket.dir.z * travel;
@@ -805,7 +811,7 @@ export class ItemSystem {
     }
     const hitGround = rocket.pos.y <= ground + 0.05;
     if (hitGround) rocket.pos.y = ground + 0.1;
-    if (direct || blocked !== null || hitGround) {
+    if (direct || fused || blocked !== null || hitGround) {
       this.explodeRocket(rocket, direct);
       return true;
     }

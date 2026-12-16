@@ -571,7 +571,7 @@ export class GolferView {
       // Bauchklatscher: flach wie ein Brett in der Luft, Bauch nach unten, Arme weit nach vorn gestreckt,
       // Beine gespreizt nach hinten. Im Sinkflug kippt die Nase etwas nach unten.
       const t = Math.min(1, (player.slamTime ?? 0) / 0.25);
-      dive = (Math.PI / 2) * t + (player.vel.y < 0 ? 0.25 : -0.1) * t;
+      dive = (Math.PI / 2) * t + (player.vel.y < 0 ? 0.12 : -0.08) * t;
       armLx = armRx = -2.95;
       armLz = 0.75 + Math.sin(this.time * 18) * 0.12;
       armRz = -0.75 - Math.sin(this.time * 18) * 0.12;
