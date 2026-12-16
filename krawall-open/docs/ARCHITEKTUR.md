@@ -116,12 +116,16 @@ krawall-open/
 │   │   │                   Sky (Himmel, Wolken), Surroundings (Landschaft, Wald, Berge), water (Wasser-Shader),
 │   │   │                   trees und vegetation (Bäume, Gras, Blumen, Büsche mit Wind-Wiegen), biome (Look pro Landschaft),
 │   │   │                   LobbyScene (Golfer-Reihe am Abschlag), BlobShadows (Schatten-Kleckse),
-│   │   │                   ItemViews (Item-Würfel, Suchdackel, Schusslinie, Vorschau, Laser)
+│   │   │                   ItemViews (Item-Würfel, Suchdackel, Schusslinie, Vorschau, Laser),
+│   │   │                   toon (Spielzeug-Material: Toon-Stufen + Randlicht, Umriss), face (Gesichter als
+│   │   │                   Canvas-Textur je Ausdruck), props (runde Felsen, Mauern, Zäune, Stege),
+│   │   │                   islands (schwebende Inseln, Flösse, Schollen, Platten), landmarks (Wahrzeichen je Loch)
 │   │   ├── hud/            DOM-Overlay: Lobby, Kachel-HUD mit Item-Karten, Killfeed, Rangliste, Ergebnis,
 │   │   │                   OverviewHud (Namensschilder und Spielerleiste der Übersichtskamera), Emote-Feed
 │   │   └── debug/          Physik-Linien
 │   └── test/               Headless-Tests: Simulation (auch mit acht Spielern), Kampf und Items, Match-Ablauf und
-│                           Punkte, Wegenetz und Bots, Lobby-Logik, Kachel-Aufteilung, Eingabe vom Handy; dazu Mess-Skripte
+│                           Punkte, Wegenetz und Bots, Lobby-Logik, Kachel-Aufteilung, Eingabe vom Handy, bewegliche
+│                           Plattformen und Inseln (world.test.ts); dazu Mess-Skripte
 │                           (probe.ts: Schlagweiten, botprobe.ts/bottrace.ts: Bots)
 ├── controller/             @krawall/controller – Vite, Vanilla TS, kein 3D
 │   └── src/
@@ -210,6 +214,16 @@ Adresse. In Produktion liefert der Relay-Server alles auf einem Port aus.
   Fahrers, Hindernis-Strahl, Bodenfolge, versinkt im Wasser. Mitfahrer hängen über `player.ride` am Cart.
   `SimWorld.interactKind` entscheidet, was der Kontext-Knopf gerade tut (einsteigen, aussteigen).
 - **Wind:** Wind beschleunigt nur fliegende Bälle (`balancing.wind`).
+- **Bewegliche Plattformen (`movers`):** kinematische Rapier-Körper. `moverPosition(def, t)` (shared) liefert
+  die Lage: Kosinus-Pendel zwischen Start und Start + `path`, Dauer `period`, Versatz `phase`. `moveMovers()`
+  setzt sie am Anfang jedes Schritts und merkt sich `prev`, `delta` und `vel`. Für den Charakter-Controller sind
+  Plattformen unsichtbar (`kccFilter`) – sonst schiebt Rapier die Figur selbst mit und sie fährt doppelt.
+  Stattdessen fängt `moverSupport(x, yVorher, yNachher, z)` Füsse auf, die in diesem Schritt die Oberkante
+  gekreuzt haben; der Spieler wird auf die Oberkante gesetzt und um `delta` mitgenommen. Ein ruhender Ball
+  wird um `delta` versetzt, ein rollender rollt relativ zur Plattform (Reibung auf die Relativgeschwindigkeit).
+- **Schwebende Inseln:** Props vom Typ `island` (Zylinder, `size` = [Radius, Dicke], `y` = Mitte). Sie tragen wie
+  Boden. `groundY(x, z, true)` und `probeGround(…, solidOnly)` überspringen Inseln und Plattformen: Wegenetz,
+  Bots und `isSafeGround` (Rettung) zählen sie nicht als festen Boden.
 
 ## 4. Datenmodelle
 
@@ -243,8 +257,15 @@ Vollständig in [`shared/src/models.ts`](../shared/src/models.ts). Die wichtigst
 `HoleDef` (eine JSON-Datei pro Loch): `id`, `name`, `biome`, `par`, `bounds`, `cell`, `waterLevel`, `killY`, `base`,
 `border`, `shore`, `terrain` (Operationen), `props` (Objekte mit Kollision), `scatter` (Bäume/Felsen), `tee`,
 `hole`, `checkpoints`, `itemSpawns` (Einzelboxen), `itemRows` (Box-Reihen: `x`, `z`, `count`, `angle?`,
-`spacing?`), `hazards`, `wind`, optional `timeLimit`. Props: `box`, `cylinder` und `pad` (Sprungpilz; `rot` =
-Wurfrichtung, `launch` = [vorwärts, hoch] in m/s).
+`spacing?`), `hazards`, `wind`, optional `timeLimit`, `movers` und `landmark`. Props: `box`, `cylinder`, `pad`
+(Sprungpilz; `rot` = Wurfrichtung, `launch` = [vorwärts, hoch] in m/s; mit `y` auch auf Inseln und Stegen) und
+`island` (schwebende Insel, `size` = [Radius, Dicke], `y` = Mitte).
+
+- `movers[]`: `x`, `y`, `z` (Start, Mitte der Platte), `size` [Breite, Höhe, Tiefe], `path` [dx, dy, dz],
+  `period` (s), `phase?` (0–1), `rot?` (Grad), `surface`, `look` (`floss`, `insel`, `scholle`, `platte`).
+- `landmark`: `kind` (`windmuehle`, `pilzhaus`, `baumriese`, `riesenkaktus`, `felsbogen`, `sonnentempel`,
+  `schneemann`, `eisschloss`, `seilbahn`), `x`, `z`, `rot?`, `scale?`. Nur Kulisse, ohne Kollision; der Wald
+  der Landschaft hält Abstand.
 
 Terrain-Operationen werden der Reihe nach gemalt:
 
@@ -679,11 +700,10 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 9 | Neue Kurse (Wüste, Schnee), Biom-Look und Kurswahl in der Lobby | **fertig** |
 | 10 | Steuerung erweitern: Gyro-Zielen, Gamepad am Display, WebRTC | **fertig** |
 | 11 | Überarbeitung: längere Löcher, Box-Reihen mit Roulette, einheitliche Item-Steuerung, Sniper, Schrotflinte, Knockout-Flug; drei Items entfernt | **fertig** (Punkte 1–7) |
-| 11b | Grafik im Stil verspielter Nintendo-Partyspiele (nur als Stilvorbild, eigene Figuren und Objekte) | offen |
+| 11b | Spielzeug-Look (Stil bunter Jump-'n'-Run-Spiele nur als Vorbild): Toon-Licht, satte Paletten, runde Formen; Golfer mit grossem Kopf, Gesicht, Händen, Schuhen und Squash & Stretch; Landmarke pro Loch, schwebende Inseln, bewegliche Plattformen, versteckte Abkürzungen | **fertig** (Punkt 8) |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.
-Offen ist die neue Grafik (Punkt 8 der Überarbeitung).
 
 Noch nicht geprüft, weil es hier nur einen Headless-Browser mit Software-Grafik und Touch-Simulation gibt:
 Bedienung unter iOS Safari und Android Chrome, Latenz im WLAN mit acht Geräten, Vollbild und

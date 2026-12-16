@@ -115,7 +115,7 @@ export function buildSurroundings(t: Terrain, waterLevel: number | null, theme: 
   }
   // Nahe Bäume zuerst: Bei vielen Kacheln zeichnet CourseView nur die vordere Hälfte (InstancedMesh.count).
   spots.sort((a, b) => outside(t, a.x, a.z) - outside(t, b.x, b.z));
-  for (const mesh of plantTrees(spots, theme, 0.2)) {
+  for (const mesh of plantTrees(spots, theme, 0.2, 'far')) {
     mesh.castShadow = false;
     mesh.name = 'forest';
     group.add(mesh);

@@ -73,9 +73,9 @@ export class Sky {
     // Dicke, runde Schönwetterwolken: fünf Kugeln in einer Reihe, darauf zwei kleinere.
     for (let i = 0; i < 5; i++) {
       const r = 1 - Math.abs(i - 2) * 0.2;
-      puffs.push(new THREE.SphereGeometry(r, 14, 10).translate((i - 2) * 1.0, (r - 1) * 0.35, (hash2(i, 3, 1) - 0.5) * 0.6));
+      puffs.push(new THREE.SphereGeometry(r, 10, 7).translate((i - 2) * 1.0, (r - 1) * 0.35, (hash2(i, 3, 1) - 0.5) * 0.6));
     }
-    puffs.push(new THREE.SphereGeometry(0.75, 14, 10).translate(-0.5, 0.55, 0.1), new THREE.SphereGeometry(0.62, 14, 10).translate(0.55, 0.5, -0.1));
+    puffs.push(new THREE.SphereGeometry(0.75, 10, 7).translate(-0.5, 0.55, 0.1), new THREE.SphereGeometry(0.62, 10, 7).translate(0.55, 0.5, -0.1));
     const geo = mergeGeometries(puffs);
     geo.scale(1, 0.68, 0.8);
     geo.computeVertexNormals();

@@ -65,9 +65,9 @@ function flower(): THREE.BufferGeometry {
 function bush(): THREE.BufferGeometry {
   if (bushGeo) return bushGeo;
   bushGeo = mergeGeometries([
-    new THREE.SphereGeometry(0.75, 14, 10).translate(0, 0.45, 0),
-    new THREE.SphereGeometry(0.55, 12, 9).translate(0.6, 0.35, 0.2),
-    new THREE.SphereGeometry(0.5, 12, 9).translate(-0.55, 0.3, -0.15),
+    new THREE.SphereGeometry(0.75, 11, 8).translate(0, 0.45, 0),
+    new THREE.SphereGeometry(0.55, 9, 7).translate(0.6, 0.35, 0.2),
+    new THREE.SphereGeometry(0.5, 9, 7).translate(-0.55, 0.3, -0.15),
   ]);
   return bushGeo;
 }

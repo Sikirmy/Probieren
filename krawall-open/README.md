@@ -4,7 +4,10 @@ Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grosse
 8 Spieler steuern ihren Golfer mit dem Handy. Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und
 versuchen, als Erste einzulochen.
 
-**Stand: Meilenstein 11 – Überarbeitung von Kursen, Items und Kampf.** Die Löcher sind rund ein Drittel länger
+**Stand: Meilenstein 11 – Überarbeitung von Kursen, Items und Kampf, dazu ein neuer Spielzeug-Look.** Alles ist
+rund, satt und warm beleuchtet: Golfer mit grossem Kopf, Gesicht, dicken Handschuhen und Schuhen, die beim
+Springen, Schlagen und Wegfliegen gestaucht und gestreckt werden; jedes Loch hat eine eigene grosse Landmarke,
+schwebende Inseln mit versteckten Sprungpilzen und bewegliche Plattformen. Die Löcher sind rund ein Drittel länger
 und voller Box-Reihen, Sprungpilze, Hindernisse und Abzweigungen; alle Items bedient man gleich (antippen =
 sofort mit Zielhilfe, halten = zielen); es gibt ein Sniper-Gewehr mit Zielfernrohr und eine Schrotflinte; wer
 getroffen wird, fliegt als Ragdoll davon. Dazu aus Meilenstein 10 Gyro-Zielen, Gamepads und WebRTC, aus
@@ -19,7 +22,7 @@ Gespielt wird **Jeder gegen jeden**, in **Teams** (2–4), als **Pure Golf** ohn
 Statt Splitscreen gibt es auf Wunsch eine **Übersichtskamera** für alle. Golfer tragen Hüte, Gesichter, Outfits,
 alberne Schläger und Ball-Spuren, die man durch Spielen freischaltet, und schicken **Emotes** vom Handy. Das
 Display spielt Musik und Geräusche. Die Welt hat einen Himmel mit Wolken, Hügel und Wald rund um den Platz,
-Wasser mit Schaum am Ufer, Gras und Blumen; die Golfer sind runde Cartoon-Figuren mit Umriss.
+Wasser mit Schaum am Ufer, Gras und Blumen; die Golfer sind kompakte Spielzeugfiguren mit Umriss und Mimik.
 Drei Kurse mit eigener Landschaft stehen zur Wahl – **Moosgrund** (Wald), **Sonnenkessel** (Wüste mit Oase,
 Canyon und Dünen) und **Frostspitz** (Schnee mit Eissee, Gletscherspalten und Gipfel) – oder die **Grosse Tour**
 durch alle drei.
@@ -54,13 +57,17 @@ Eingabe läuft, wo das WLAN es zulässt, **direkt per WebRTC** vom Handy zum Dis
 |---|---|
 | ![Zwei Kacheln: links Simi blickt durchs Zielfernrohr mit Fadenkreuz auf Lena, unten „Bereit – loslassen = Schuss“; rechts sieht Lena den Laser auf sich und die Warnung „Sniper-Laser auf dir – weg da!“](docs/bild-sniper.png) | ![Zwei Kacheln: links „Knockout! +5“, Lena fliegt im Hintergrund durch die Luft; rechts Lenas Sicht im Flug mit „KAWUMM! Simi hat dich erwischt!“](docs/bild-schrotflinte.png) |
 
-| Sprungpilz und Box-Reihe | |
+| Sprungpilz und Box-Reihe | Schwebende Insel und Lift |
 |---|---|
-| ![Links steht Simi auf einem pinken Sprungpilz, rechts schwebt vor Lena eine Reihe aus vier durchsichtigen Item-Würfeln quer über dem Fairway](docs/bild-sprungpilz.png) | |
+| ![Links steht Simi auf einem pinken Sprungpilz, rechts schwebt vor Lena eine Reihe aus vier durchsichtigen Item-Würfeln quer über dem Fairway](docs/bild-sprungpilz.png) | ![Über der Oase schwebt eine Insel mit Grasdeckel und orangem Felszapfen, darauf ein Sprungpilz und eine Item-Box; daneben eine Sandsteinplatte, die als Lift auf und ab fährt](docs/bild-insel.png) |
+
+| Moosgrund (Wald) | |
+|---|---|
+| ![Abschlag von Loch 1 Mooslichtung: runde Laubbäume und Tannen, ein Bach mit Insel und Floss, ein Holzzaun und Item-Boxen, hinten die Windmühle als Landmarke, am Himmel schwebende Inseln](docs/bild-welt.png) | |
 
 | Sonnenkessel (Wüste) | Frostspitz (Schnee) |
 |---|---|
-| ![Wüstenloch Kaktusallee: grünes Fairway im orangen Sand, Kakteen und Palmen, eine türkise Oase, Tafelberge am Horizont](docs/bild-wueste.png) | ![Schneeloch Gletscherspalte: grünes Fairway im Schnee, verschneite Tannen, eine Holzbrücke über die erste Spalte](docs/bild-schnee.png) |
+| ![Wüstenloch Kaktusallee: grünes Fairway im orangen Sand, Kakteen und Palmen, eine Oase, schwebende Inseln mit Sandsteinzapfen und hinten ein riesiger Kaktus als Landmarke](docs/bild-wueste.png) | ![Schneeloch Gletscherspalte: grünes Fairway im Schnee, verschneite Tannen, eine Reihe Item-Boxen, hinten ein Eisschloss mit blauen Turmdächern als Landmarke](docs/bild-schnee.png) |
 
 ![Handy, Reiter Match: unter den Modi vier Kurs-Karten – Moosgrund, Sonnenkessel (gewählt), Frostspitz und Grosse Tour](docs/bild-handy-kurswahl.png)
 
@@ -488,6 +495,26 @@ Der Tastatur-Spieler steuert so:
 | 2 Bachsprung | 3 | rechts um den Teich herum | Schlag über den Teich aufs Grün, zu Fuss über den langen Steg |
 | 3 Holzweg | 5 | S-Kurve um zwei Seen | geradeaus über beide Seen, verbunden durch zwei Stege |
 
+### Welt: Landmarken, Inseln und Plattformen
+
+Jedes Loch hat ein eigenes Wahrzeichen, das man schon vom Abschlag sieht. Es steht ausserhalb der Spielfläche
+und ist reine Kulisse (keine Kollision):
+
+| Kurs | Loch 1 | Loch 2 | Loch 3 |
+|---|---|---|---|
+| Moosgrund | Windmühle (Flügel drehen sich) | Pilzhaus (Rauch aus dem Kamin) | Baumriese mit Baumhaus |
+| Sonnenkessel | Riesenkaktus (Blüte wippt) | Felsbogen | Sonnentempel (Sonne dreht sich) |
+| Frostspitz | Schneemann | Eisschloss (Fahnen flattern) | Seilbahn (Gondel fährt) |
+
+- **Schwebende Inseln** sind versteckte Abkürzungen: Ein Sprungpilz, oft hinter einem Felsen versteckt,
+  schleudert auf die Insel; dort liegt eine Item-Box, und ein zweiter Pilz wirft einen weiter Richtung Loch.
+  Inseln tragen Spieler und Bälle wie normaler Boden. Bots und die Rettung aus dem Wasser zählen sie nicht als
+  festen Boden.
+- **Bewegliche Plattformen** – Flösse auf Bächen und Seen, Eisschollen über Spalten, Sandsteinplatten, ein
+  Lift neben der Oase – fahren auf fester Bahn hin und her. Wer darauf steht, fährt mit; ein Ball, der darauf
+  liegt, auch.
+- Über dem Horizont schweben weitere Deko-Inseln, teils mit Wasserfall.
+
 ### Schatten und Leistung
 
 Echte Schatten kosten pro Kachel einen zusätzlichen Durchgang über die ganze Szene. Deshalb gibt es sie nur
@@ -495,8 +522,9 @@ bei einer oder zwei Kacheln; ab drei Kacheln liegen stattdessen dunkle Kleckse u
 VIP kann Schatten in der Lobby ganz ausschalten (am Display: Taste M).
 
 Ab fünf Kacheln schaltet das Display auf eine sparsamere Detailstufe: Grasbüschel und Blumen fehlen, und vom
-Wald um den Platz wird nur die vordere Hälfte gezeichnet. Mit acht Kacheln sind das rund 120 000 Dreiecke
-pro Kachel. Alles Grüne ist instanziert (ein Zeichenaufruf pro Sorte); Wasser, Himmel und Wind laufen im
+Wald um den Platz wird nur die vordere Hälfte gezeichnet. Der Wald am Horizont hat ohnehin eine eigene,
+einfachere Detailstufe (weniger Rundungen als die Bäume auf dem Platz).
+Alles Grüne ist instanziert (ein Zeichenaufruf pro Sorte); Wasser, Himmel und Wind laufen im
 Shader und kosten die CPU nichts. Läuft das Bild einige Sekunden unter 40 Bildern pro Sekunde, schaltet das
 Display von selbst eine Stufe herunter (erst sparsame Details, dann etwas geringere Auflösung); die aktuelle
 Stufe zeigt das Debug-Overlay (Taste B).
@@ -635,5 +663,6 @@ e2e/         End-to-End-Tests mit Display und Handys
 docs/        Architektur
 ```
 
-Alle Namen, Figuren, Grafiken und Daten sind selbst erstellt; die Grafik besteht aus Primitives und wird zur
-Laufzeit erzeugt.
+Alle Namen, Figuren, Grafiken, Landmarken und Daten sind selbst erstellt; die Grafik wird zur Laufzeit aus
+Drehkörpern, Kugeln und verformten Grundformen erzeugt (Toon-Licht mit weichem Randlicht). Der Look orientiert
+sich am Stil bunter Jump-'n'-Run-Spiele, übernimmt aber keine fremden Figuren, Objekte, Namen oder Sounds.

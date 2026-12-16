@@ -91,6 +91,8 @@ let diag = async () => {};
 
   const mode = (phone) => phone.page.evaluate(() => document.querySelector('.pad')?.dataset.mode);
   const waitMode = (phone, m) => phone.page.waitForFunction((want) => document.querySelector('.pad')?.dataset.mode === want, m, { timeout: 15000 });
+  // In Simulationszeit warten: ein langsamer (Software-)Renderer bremst sonst die Physik mit aus.
+  const simWait = async (s) => { const t = await display.evaluate(() => window.game.world.time); await display.waitForFunction(([t0, d]) => { const w = window.game.world; return w.time < t0 || w.time - t0 >= d; }, [t, s], { timeout: 60000 }); };
   /** Eine freie Stelle auf dem Fairway: 30 m vor dem Abschlag, in Richtung Loch. */
   const spot = await display.evaluate(() => {
     const w = window.game.world;
@@ -116,7 +118,7 @@ let diag = async () => {};
   check('Handy zeigt Gas, Bremse und Aussteigen', (await simi.page.locator('.cart .pedal.gas').isVisible()) && (await simi.page.locator('.cart .pedal.brake').isVisible()) && /Aussteigen/.test(await simi.page.textContent('.cart .ctx.show')));
   const before = await st(0);
   await simi.down('.cart .pedal.gas');
-  await display.waitForTimeout(1500);
+  await simWait(1.5);
   await simi.page.screenshot({ path: `${out}/m6-1-handy-cart.png` });
   await simi.up();
   const after = await st(0);

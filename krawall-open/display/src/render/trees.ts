@@ -61,7 +61,9 @@ export function swayMaterial<M extends THREE.Material>(material: M, sway: number
   return material;
 }
 
-let kit: TreeKit | null = null;
+/** Zwei Detailstufen: nah (Platz) und fern (Wald am Horizont). */
+export type TreeDetail = 'near' | 'far';
+const kits: Partial<Record<TreeDetail, TreeKit>> = {};
 
 /** Lagen der Tanne: Radius, Höhe, Mitte. */
 function pineLayers(): [number, number, number][] {
@@ -72,32 +74,45 @@ function pineLayers(): [number, number, number][] {
   ];
 }
 
-/** Einmal gebaut, von Platz und Landschaft gemeinsam benutzt (nie entsorgt). */
-export function treeGeometries(): TreeKit {
-  if (kit) return kit;
+/** Einmal pro Detailstufe gebaut und gemeinsam benutzt (nie entsorgt). */
+export function treeGeometries(detail: TreeDetail = 'near'): TreeKit {
+  const cached = kits[detail];
+  if (cached) return cached;
+  const far = detail === 'far';
+  // Rundungen: genug Segmente, damit die Toon-Schattierung glatt wirkt – in der Ferne deutlich weniger.
+  const latheSegments = far ? 6 : 10;
+  const ballSegments: [number, number] = far ? [7, 5] : [11, 8];
   // Tannenlage als Drehkörper: Spitze oben, unten ein runder, leicht eingerollter Rand – wie ein Spielzeugbaum.
   const tier = (r: number, h: number, y: number) => {
     const top = y + h / 2;
     const bottom = y - h / 2;
-    const pts = [
-      new THREE.Vector2(0.001, top),
-      new THREE.Vector2(r * 0.3, top - h * 0.2),
-      new THREE.Vector2(r * 0.62, top - h * 0.55),
-      new THREE.Vector2(r * 0.9, bottom + h * 0.2),
-      new THREE.Vector2(r * 1.02, bottom + h * 0.06),
-      new THREE.Vector2(r * 0.96, bottom - h * 0.02),
-      new THREE.Vector2(r * 0.7, bottom + h * 0.02),
-      new THREE.Vector2(0.001, bottom + h * 0.12),
-    ];
-    return new THREE.LatheGeometry(pts, 14);
+    const pts = far
+      ? [
+          new THREE.Vector2(0.001, top),
+          new THREE.Vector2(r * 0.62, top - h * 0.55),
+          new THREE.Vector2(r * 1.0, bottom + h * 0.04),
+          new THREE.Vector2(0.001, bottom + h * 0.12),
+        ]
+      : [
+          new THREE.Vector2(0.001, top),
+          new THREE.Vector2(r * 0.3, top - h * 0.2),
+          new THREE.Vector2(r * 0.62, top - h * 0.55),
+          new THREE.Vector2(r * 0.9, bottom + h * 0.2),
+          new THREE.Vector2(r * 1.02, bottom + h * 0.06),
+          new THREE.Vector2(r * 0.96, bottom - h * 0.02),
+          new THREE.Vector2(r * 0.7, bottom + h * 0.02),
+          new THREE.Vector2(0.001, bottom + h * 0.12),
+        ];
+    return new THREE.LatheGeometry(pts, latheSegments);
   };
   const trunk = (r0: number, r1: number, h: number) => {
     const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 6; i++) {
-      const t = i / 6;
+    const rings = far ? 2 : 6;
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings;
       pts.push(new THREE.Vector2(lerpNum(r0, r1, t) + 0.18 * (1 - t) ** 4, t * h));
     }
-    return new THREE.LatheGeometry(pts, 10);
+    return new THREE.LatheGeometry(pts, far ? 6 : 8);
   };
   const pineTrunk = trunk(0.32, 0.2, 2.8);
   const pineCrown = mergeGeometries(pineLayers().map(([r, h, y]) => tier(r, h, y)));
@@ -105,7 +120,7 @@ export function treeGeometries(): TreeKit {
   const snowCap = mergeGeometries(pineLayers().map(([r, h, y]) => tier(r * 0.7, h * 0.56, y + h / 2 - (h * 0.56) / 2 + 0.06)));
   const roundTrunk = trunk(0.36, 0.22, 3.4);
   // Laubbaum: Krone aus runden, glatten Kugeln.
-  const ball = (r: number, x: number, y: number, z: number) => new THREE.SphereGeometry(r, 16, 12).translate(x, y, z);
+  const ball = (r: number, x: number, y: number, z: number) => new THREE.SphereGeometry(r, ...ballSegments).translate(x, y, z);
   const roundCrown = mergeGeometries([
     ball(1.9, 0, 4.4, 0),
     ball(1.35, 1.15, 3.85, 0.5),
@@ -152,7 +167,7 @@ export function treeGeometries(): TreeKit {
   fronds.push(new THREE.SphereGeometry(0.38, 10, 8).translate(top.x, top.y - 0.15, top.z));
   const palmCrown = mergeGeometries(fronds.map((g) => (g.index ? g.toNonIndexed() : g)));
 
-  kit = {
+  const kit: TreeKit = {
     shapes: {
       pine: { trunk: pineTrunk, crown: pineCrown, cap: null, sways: true },
       snowpine: { trunk: pineTrunk, crown: pineCrown, cap: snowCap, sways: true },
@@ -165,6 +180,7 @@ export function treeGeometries(): TreeKit {
     stiffMaterial: toy(0xffffff, { rim: 0.28 }),
     capMaterial: swayMaterial(toy(0xf6fbff, { rim: 0.2 }), 0.035),
   };
+  kits[detail] = kit;
   return kit;
 }
 
@@ -187,8 +203,8 @@ function hsl(range: HslRange, a: number, b: number): THREE.Color {
  * Pflanzt Bäume der zwei Arten des Bioms (instanziert, mit gemeinsamen Geometrien). Welche Art ein Baum
  * bekommt, hängt nur von seinem Standort ab.
  */
-export function plantTrees(spots: readonly TreeSpot[], theme: BiomeTheme, sink: number): THREE.InstancedMesh[] {
-  const k = treeGeometries();
+export function plantTrees(spots: readonly TreeSpot[], theme: BiomeTheme, sink: number, detail: TreeDetail = 'near'): THREE.InstancedMesh[] {
+  const k = treeGeometries(detail);
   const out: THREE.InstancedMesh[] = [];
   const matrix = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
