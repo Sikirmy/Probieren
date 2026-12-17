@@ -14,6 +14,8 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  /* Kein Doppeltippen-Zoom, auch ausserhalb des Spiels (Beitritt, Lobby). */
+  touch-action: manipulation;
 }
 
 body.playing {
@@ -72,6 +74,33 @@ button {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.join .install {
+  max-width: min(420px, 100%);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0.9;
+}
+
+.join .install-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 7px 14px;
+  border-radius: 12px;
+  border: 2px solid #fff;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.join .share-icon {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .join input {
@@ -504,12 +533,6 @@ button {
   white-space: nowrap;
 }
 
-.detail-text {
-  margin-top: 4px;
-  font-weight: 700;
-  opacity: 0.9;
-}
-
 .detail-target {
   margin-top: 5px;
   font-size: 13px;
@@ -520,105 +543,8 @@ button {
   color: #ff5a5f;
 }
 
-.detail-gesture {
-  margin-top: 5px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-  font-size: 11px;
-  color: var(--accent);
-}
-
 .item-detail[data-action='drop'] {
   border-color: #d8303c;
-}
-
-.item-detail[data-action='drop'] .detail-gesture {
-  color: #ff5a5f;
-  font-size: 14px;
-}
-
-/* Erklär-Karte nach dem Einsammeln, oben in der Mitte. */
-.pickup-card {
-  --cat: #fff;
-  position: absolute;
-  left: 50%;
-  top: 42px;
-  width: min(430px, 70%);
-  box-sizing: border-box;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 12px;
-  border-radius: 14px;
-  border: 3px solid var(--cat);
-  background: rgba(20, 32, 43, 0.95);
-  text-align: left;
-  pointer-events: none;
-  z-index: 6;
-  opacity: 0;
-  transform: translate(-50%, -12px);
-  transition: opacity 0.2s, transform 0.2s;
-}
-
-.pickup-card.show {
-  opacity: 1;
-  transform: translate(-50%, 0);
-  animation: pickup-pop 0.35s ease-out;
-}
-
-/* Wer gerade eine Karte hält, braucht das Detail-Panel – die Erklär-Karte tritt zurück. */
-.pad.item-held .pickup-card {
-  opacity: 0;
-}
-
-@keyframes pickup-pop {
-  from {
-    transform: translate(-50%, 0) scale(1.15);
-  }
-}
-
-.pickup-icon {
-  flex: none;
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34px;
-  background: color-mix(in srgb, var(--cat) 35%, var(--ink));
-}
-
-.pickup-body {
-  min-width: 0;
-}
-
-.pickup-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 16px;
-}
-
-.pickup-new {
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--ink);
-  font-size: 11px;
-}
-
-.pickup-text {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.25;
-  font-weight: 700;
-}
-
-.pickup-how {
-  margin-top: 3px;
-  font-size: 11px;
-  color: var(--accent);
 }
 
 /* Lock-on: Warnung und blinkender roter Rand */
@@ -2052,14 +1978,6 @@ button {
   animation: emote-sent 0.4s ease-out;
 }
 
-/* Beim Zielen: Beschreibung auf zwei Zeilen kürzen, damit ✕ und 🗑 frei bleiben. */
-.pad.item-aiming .item-detail .detail-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 /* ───────── Meilenstein 12: Handy-Layout – Karte in der Ecke, grössere Karten, Knöpfe im Bogen ───────── */
 
 .pad {
@@ -2169,25 +2087,6 @@ button {
 
 .item-detail {
   bottom: 124px;
-}
-
-/* Erklär-Karte nach dem Einsammeln: links oben über Joystick und Mitte, die Aktionsknöpfe bleiben frei. */
-.pickup-card {
-  left: 8px;
-  top: 44px;
-  width: min(440px, calc(63% - 16px));
-  transform: translateY(-12px);
-}
-
-.pickup-card.show {
-  transform: none;
-  animation: pickup-pop-left 0.35s ease-out;
-}
-
-@keyframes pickup-pop-left {
-  from {
-    transform: scale(1.12);
-  }
 }
 
 /* Aktionsknöpfe: farbiger Rand und Sockel, Icon gross, Beschriftung klein. */

@@ -4,7 +4,7 @@
 import './style.css';
 import type { LobbyState, MatchPhase } from '@krawall/shared';
 import { Connection, readSession } from './connection';
-import { enterPlayMode } from './device';
+import { enterPlayMode, installZoomGuards } from './device';
 import { JoinScreen, isRoomCode } from './join';
 import { LobbyView } from './lobby';
 import { Pad } from './pad';
@@ -173,4 +173,4 @@ document.addEventListener(
   },
   { passive: false },
 );
-document.addEventListener('gesturestart', (e) => e.preventDefault());
+installZoomGuards();

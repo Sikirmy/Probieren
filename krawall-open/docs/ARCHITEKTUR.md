@@ -93,8 +93,10 @@ krawall-open/
 │   │   └── courses/        wald/, wueste/, schnee/: je kurs.json und loch-01.json bis loch-03.json
 │   └── test/
 ├── display/                @krawall/display – Vite + Three.js + Rapier
+│   ├── public/             manifest.webmanifest (als App installierbar), icons/, Drittanbieter-Lizenzen
 │   ├── src/
 │   │   ├── main.ts
+│   │   ├── fullscreen.ts   Vollbild-Knopf ⛶ und Taste P; nach dem Neuladen zurück beim ersten Tastendruck
 │   │   ├── game/
 │   │   │   ├── Game.ts       Spielschleife; zeigt, was Match und Simulation melden, und schickt es an die Handys
 │   │   │   ├── Match.ts      Ablauf eines Matches: Löcher, Phasen, Zeiten, Punktestand (reine Logik)
@@ -134,6 +136,7 @@ krawall-open/
 │                           Plattformen und Inseln (world.test.ts); dazu Mess-Skripte
 │                           (probe.ts: Schlagweiten, botprobe.ts/bottrace.ts: Bots)
 ├── controller/             @krawall/controller – Vite, Vanilla TS, kein 3D
+│   ├── public/             manifest.webmanifest (Web-App: Vollbild, Querformat, Start unter /play/), icons/
 │   └── src/
 │       ├── main.ts         zeigt je nach Phase und Rolle: Beitreten, Lobby, Controller oder Zuschauer-Ansicht
 │       ├── connection.ts   WebSocket, Beitritt, Token, automatischer Reconnect
@@ -145,7 +148,7 @@ krawall-open/
 │       ├── pad.ts          Joystick, Wischen, Buttons, Item-Karten (Gesten), Schlag-Modus, Uhr und Punkte, Menü, Ergebnis
 │       ├── watch.ts        Zuschauer: Rangliste
 │       ├── ranking.ts, joystick.ts, minimap.ts
-│       ├── device.ts       Vollbild, Querformat, Wake Lock, Vibration
+│       ├── device.ts       Vollbild (kommt nach Verlust beim nächsten Tipp zurück), Zoomsperre, Installieren, Wake Lock, Vibration
 │       └── profile.ts      Profil im localStorage
 ├── server/                 @krawall/server – Node.js + ws
 │   ├── src/relay.ts        Räume, Beitritt, Rollen, Reconnect, Weiterleitung (ohne Transport, testbar)
@@ -743,6 +746,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 13b | Feinschliff: kürzer ausser Gefecht (`knockout.gravity` 26, `lie` 0,35 s, `getUp` 0,3 s), Box-Reihen eine Box kürzer und Respawn 6 s, Wolke 6 m Blitzradius, Korkenknaller mit wenig Zielhilfe, Schrotflinte 14 m, XXL-Riese rennt Gegner um (Knockout-Stufe 2), Minikarte ganz aussen über dem Joystick ohne Antippen | **fertig** |
 | 13c | Suchdackel entfernt (14 Items); Warnung auf Kachel und Handy nur noch beim Sniper-Laser, Paparazzo-Gewicht 3 | **fertig** |
 | 13d | Online-Server: `docker-compose.yml` mit Caddy (echtes HTTPS von Let's Encrypt), `PUBLIC_URL`, `TRUST_PROXY`, Schutz gegen Durchprobieren von Raum-Codes, Healthcheck im Dockerfile | **fertig** |
+| 13e | Handy als Web-App (`controller/public/manifest.webmanifest`, eigene Symbole, Vollbild + Querformat), Zoomsperre (Doppeltippen, Zwei-Finger-Gesten), Vollbild kommt nach Verlust zurück; Display: Knopf ⛶ und Taste P, als App installierbar; Item-Erklärungen am Handy entfernt | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,
 Debug-Overlay mit Physik-Linien und Latenz pro Handy, Zuschauer-Kamera für Eingelochte, Dockerfile.

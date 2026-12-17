@@ -2,6 +2,7 @@
 
 import { GAME_TITLE, PLAYER_COLORS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@krawall/shared';
 import type { PlayerProfile } from '@krawall/shared';
+import { installMode, onInstallChange, promptInstall } from './device';
 
 export function isRoomCode(code: string): boolean {
   return code.length === ROOM_CODE_LENGTH && [...code].every((c) => ROOM_CODE_ALPHABET.includes(c));
@@ -31,7 +32,8 @@ export class JoinScreen {
       `<label>Dein Name<input class="name" maxlength="14" autocomplete="nickname" placeholder="Name" enterkeyhint="go"></label>` +
       `<div class="colors" role="radiogroup" aria-label="Farbe"></div>` +
       `<div class="message" role="alert"></div>` +
-      `<button type="submit" class="go">Beitreten</button>`;
+      `<button type="submit" class="go">Beitreten</button>` +
+      `<div class="install"></div>`;
     (this.root.querySelector('h1') as HTMLElement).textContent = GAME_TITLE;
     this.room = this.root.querySelector('.room') as HTMLInputElement;
     this.name = this.root.querySelector('.name') as HTMLInputElement;
@@ -72,6 +74,27 @@ export class JoinScreen {
       onJoin(room, { ...profile, name, color: this.color });
     });
     parent.appendChild(this.root);
+    const install = this.root.querySelector('.install') as HTMLDivElement;
+    const paintInstall = () => this.paintInstall(install);
+    onInstallChange(paintInstall);
+    paintInstall();
+  }
+
+  /** Hinweis "Als App installieren": Knopf auf Android, kurze Anleitung auf dem iPhone, sonst nichts. */
+  private paintInstall(node: HTMLDivElement): void {
+    const mode = installMode();
+    node.textContent = '';
+    node.hidden = mode === 'none';
+    if (mode === 'button') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'install-btn';
+      button.textContent = '📲 Als App installieren – Vollbild, kein Zoomen';
+      button.addEventListener('click', () => void promptInstall());
+      node.appendChild(button);
+    } else if (mode === 'ios') {
+      node.innerHTML = '📲 <b>Als App:</b> unten auf <b>Teilen</b> <span class="share-icon">⬆︎</span> tippen, dann <b>„Zum Home-Bildschirm“</b> – danach Krawall vom Home-Bildschirm starten (Vollbild, kein Zoomen).';
+    }
   }
 
   private paintColor(): void {

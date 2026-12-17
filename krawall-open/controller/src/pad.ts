@@ -2,7 +2,7 @@
 // rechts die Aktions-Buttons bzw. im Schlag-Modus Winkel, Power-Leiste und Schlag-Button.
 // Der Joystick-Zustand geht mit 30 Hz raus, Buttons sofort als Ereignis.
 
-import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS, ITEMS_BY_ID, ITEM_CATEGORIES, ITEM_TIER_LABELS, ITEM_USE_HINTS, PLAYER_COLORS, TEAMS } from '@krawall/shared';
+import { BALANCING, HELD, INPUT_SEND_RATE, ITEMS, ITEMS_BY_ID, ITEM_CATEGORIES, PLAYER_COLORS, TEAMS } from '@krawall/shared';
 import type {
   ButtonId,
   EffectKind,
@@ -34,11 +34,6 @@ const ITEM_MOVE_PX = 12;
 const ZONE_SLACK_PX = 14;
 /** Neigung bzw. Entfernung beim Zielen: rad pro Pixel hoch/runter ziehen. */
 const LIFT_SENSITIVITY = 0.006;
-/** Wie lange die Erklär-Karte nach dem Einsammeln steht (ms): beim ersten Mal länger. */
-const PICKUP_CARD_MS = 3200;
-const PICKUP_CARD_NEW_MS = 5500;
-/** Welche Items dieses Handy schon kennt (localStorage). */
-const KNOWN_ITEMS_KEY = 'krawall.knownItems';
 
 /** Zieldrehung in rad pro Pixel Wischen: zügig beim Laufen, fein im Schlag-Modus. */
 const AIM_SENSITIVITY = 0.008;
@@ -119,19 +114,13 @@ export class Pad {
   /** Beim Zielen: Felder zum Abbrechen (Item bleibt) und Wegwerfen. */
   private readonly cancelZone: HTMLElement;
   private readonly dropZone: HTMLElement;
-  /** Beim Halten einer Item-Karte: was das Item tut, wen es trifft, wie man es einsetzt oder wegwirft. */
+  /** Beim Zielen mit einer Item-Karte: Name und wen es trifft (ohne Erklärtexte). */
   private readonly itemDetail: HTMLElement;
   private readonly detailHead: HTMLElement;
-  private readonly detailText: HTMLElement;
   private readonly detailTarget: HTMLElement;
-  private readonly detailGesture: HTMLElement;
-  /** Erklär-Karte nach dem Einsammeln. */
-  private readonly pickupCard: HTMLElement;
-  private pickupTimer = 0;
   /** Gehaltene Item-Karte: Slot und was beim Loslassen passiert. */
   private holding: { slot: number; action: 'use' | 'drop' | 'cancel'; aiming: boolean } | null = null;
   private lastItems = '';
-  private readonly knownItems: Set<string>;
 
   private you: MsgYou | null = null;
   private mode: ControllerMode = 'run';
@@ -219,11 +208,8 @@ export class Pad {
     for (let i = 0; i < BALANCING.items.slots; i++) this.slotButtons.push(this.bindSlot(el('button', 'slot', slots), i));
     this.itemDetail = el('div', 'item-detail', aimZone);
     this.detailHead = el('div', 'detail-head', this.itemDetail);
-    this.detailText = el('div', 'detail-text', this.itemDetail);
     this.detailTarget = el('div', 'detail-target', this.itemDetail);
-    this.detailGesture = el('div', 'detail-gesture', this.itemDetail);
     this.bindAim(aimZone);
-    this.knownItems = new Set(readKnownItems());
 
     // ── Rechts: Aktionen (Laufen) ──
     const run = el('section', 'zone actions run', this.root);
@@ -281,7 +267,6 @@ export class Pad {
     this.lockAlert = el('div', 'lock-alert', this.root, '🔴 Sniper-Laser auf dir – weg da!');
     this.count = el('div', 'count', this.root);
     this.toast = el('div', 'toast', this.root);
-    this.pickupCard = el('div', 'pickup-card', this.root);
     // Paparazzo: Das Handy wird weiss, solange man geblendet ist.
     this.blindNode = el('div', 'blind-veil', this.root, '📸 Geblendet!');
     // Zielwahl auf der Karte: Hinweis und Abbrechen.
@@ -529,25 +514,9 @@ export class Pad {
     el('span', 'detail-icon', this.detailHead, item.icon);
     el('b', '', this.detailHead, item.name);
     el('span', 'detail-cat', this.detailHead, ITEM_CATEGORIES[item.category].label);
-    this.detailText.textContent = item.description;
     this.detailTarget.textContent = this.targetLine(item);
+    this.detailTarget.hidden = this.detailTarget.textContent === '';
     this.detailTarget.classList.toggle('hit', (this.you?.aimTargets.length ?? 0) > 0);
-    this.detailGesture.textContent =
-      hold.action === 'drop'
-        ? '🗑 Loslassen = wegwerfen'
-        : hold.action === 'cancel'
-          ? '✕ Loslassen = abbrechen – das Item bleibt'
-          : item.use === 'scope'
-            ? '↔ ↕ Fadenkreuz · loslassen = Schuss (erst wenn geladen) · auf ✕ = abbrechen'
-            : item.use === 'area'
-              ? '↔ drehen · ↕ Entfernung · loslassen = einsetzen · auf ✕ = abbrechen'
-              : item.use === 'self' || item.use === 'place'
-                ? 'Loslassen = einsetzen · auf ✕ = abbrechen'
-                : item.id === 'bauchklatscher'
-                  ? '↔ Richtung · ↕ Weite · loslassen = abheben · auf ✕ = abbrechen'
-                  : item.id === 'knallrohr'
-                  ? '↔ zielen · ↕ hoch/runter (runter = Raketensprung) · loslassen = Feuer · auf ✕ = abbrechen'
-                  : '↔ zielen · loslassen = einsetzen · auf ✕ = abbrechen';
     this.itemDetail.dataset.action = hold.action;
   }
 
@@ -556,47 +525,15 @@ export class Pad {
     const targets = this.you?.aimTargets ?? [];
     const scope = this.you?.scope ?? -1;
     if (item.use === 'scope') {
-      if (scope < 0) return `🔭 ${ITEM_USE_HINTS.scope}`;
+      if (scope < 0) return '';
       const state = scope >= 1 ? 'Geladen – loslassen = Schuss!' : `Lädt … ${Math.round(scope * 100)} %`;
       return targets.length > 0 ? `🔭 ${state} · 🎯 ${targets.join(', ')}` : `🔭 ${state}`;
     }
-    if (item.use === 'self') return `✨ ${ITEM_USE_HINTS.self}`;
-    if (item.use === 'place') return `➜ ${ITEM_USE_HINTS[item.use]}`;
+    if (item.use === 'self' || item.use === 'place') return '';
     if (item.id === 'bauchklatscher') return targets.length > 0 ? `🤸 Landet auf: ${targets.join(', ')}` : '🤸 Kreis = Aufprall – niemand drin';
-    if (item.use === 'area' && targets.length === 0) return `➜ ${ITEM_USE_HINTS.area}`;
+    if (item.use === 'area' && targets.length === 0) return '';
     if (targets.length > 0) return `🎯 Trifft: ${targets.join(', ')}`;
     return item.use === 'auto' ? '🎯 Kein Gegner in Reichweite' : '🎯 Niemand im Visier – mit ↔ zielen';
-  }
-
-  /** Neues Item eingesammelt: Karte mit Icon, Name, Wirkung und Bedienung. */
-  private showPickup(item: ItemDef): void {
-    const fresh = !this.knownItems.has(item.id);
-    if (fresh) {
-      this.knownItems.add(item.id);
-      saveKnownItems(this.knownItems);
-    }
-    const card = this.pickupCard;
-    card.textContent = '';
-    card.style.setProperty('--cat', ITEM_CATEGORIES[item.category].hex);
-    el('div', 'pickup-icon', card, item.icon);
-    const body = el('div', 'pickup-body', card);
-    const head = el('div', 'pickup-head', body);
-    el('b', '', head, item.name);
-    el('span', 'detail-cat', head, `${ITEM_CATEGORIES[item.category].label} · ${ITEM_TIER_LABELS[item.tier]}`);
-    if (fresh) el('span', 'pickup-new', head, 'Neu!');
-    el('div', 'pickup-text', body, item.description);
-    const how =
-      item.use === 'scope'
-        ? 'Karte halten = Zielfernrohr · nach 0,8 s loslassen = Schuss'
-        : item.use === 'self'
-          ? 'Karte antippen = einsetzen'
-          : 'Antippen = sofort (Zielhilfe) · halten & ziehen = zielen · auf ✕ = abbrechen';
-    el('div', 'pickup-how', body, how);
-    card.classList.remove('show');
-    void card.offsetWidth;
-    card.classList.add('show');
-    window.clearTimeout(this.pickupTimer);
-    this.pickupTimer = window.setTimeout(() => card.classList.remove('show'), fresh ? PICKUP_CARD_NEW_MS : PICKUP_CARD_MS);
   }
 
   /** Wischen auf freier Fläche dreht Kamera und Zielrichtung. */
@@ -687,15 +624,7 @@ export class Pad {
     switch (msg.t) {
       case 'you': {
         const rankChanged = this.you?.rank !== msg.rank;
-        const before = this.you?.items;
         this.you = msg;
-        // Neu eingesammelt? Dann erklären, was es tut (nur echte Neuzugänge, nicht nach einem Reconnect).
-        if (before) {
-          msg.items.forEach((id, i) => {
-            const item = id && id !== before[i] ? ITEMS_BY_ID.get(id) : undefined;
-            if (item) this.showPickup(item);
-          });
-        }
         if (msg.mode !== this.mode) this.setMode(msg.mode);
         else if (msg.mode === 'spectate' && rankChanged) this.updateVeil();
         // Die Winkelstufe gehört dem Display; kurz nach eigenem Tippen aber nicht zurückspringen.
@@ -999,21 +928,4 @@ function setLabel(button: HTMLElement, label: string): void {
   const [icon, text] = label.includes('|') ? label.split('|') : ['', label];
   if (icon) el('span', 'btn-icon', button, icon);
   el('span', 'btn-label', button, text);
-}
-
-function readKnownItems(): string[] {
-  try {
-    const list: unknown = JSON.parse(localStorage.getItem(KNOWN_ITEMS_KEY) ?? '[]');
-    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveKnownItems(ids: Set<string>): void {
-  try {
-    localStorage.setItem(KNOWN_ITEMS_KEY, JSON.stringify([...ids]));
-  } catch {
-    // privater Modus: dann eben jedes Mal die lange Erklärung
-  }
 }

@@ -161,7 +161,7 @@ Das ist nur im eigenen WLAN unbedenklich. Danach gelten die Seiten als sicher, u
 1. Handy und Rechner ins selbe WLAN.
 2. Das Display zeigt die Lobby mit QR-Code, Adresse und Raum-Code (4 Buchstaben). **QR-Code scannen** – oder
    die Adresse im Handy-Browser öffnen und den Code eintippen.
-3. Namen eingeben, **Beitreten**. Keine App, kein Login.
+3. Namen eingeben, **Beitreten**. Kein Login, keine App aus dem Store nötig (siehe „Als App auf dem Handy“).
 4. In der Lobby am Handy **Farbe** und **Golfer** wählen. Der eigene Golfer steht sofort in der Reihe auf dem
    grossen Bildschirm. Farben, die schon jemand hat, sind gesperrt.
 5. **Bereit** tippen – der Golfer jubelt.
@@ -169,6 +169,24 @@ Das ist nur im eigenen WLAN unbedenklich. Danach gelten die Seiten als sicher, u
    **Match starten**, sobald alle bereit sind.
 
 ![Lobby am Handy: links die Spielerliste, in der Mitte Farbe, Golfer und die Match-Einstellungen, rechts „Bereit“ und „Match starten“](docs/bild-handy-lobby.png)
+
+### Als App auf dem Handy
+
+Der Controller lässt sich als **Web-App** auf den Startbildschirm legen. Von dort startet er ohne Browserleiste im
+Vollbild und im Querformat, und versehentliches Zoomen ist abgeschaltet.
+
+- **Android (Chrome):** Auf der Beitritts-Seite erscheint **„📲 Als App installieren“**. Antippen, bestätigen –
+  fertig. Alternativ im Menü ⋮ „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- **iPhone (Safari):** unten auf **Teilen** ⬆︎ tippen, dann **„Zum Home-Bildschirm“**. Die Beitritts-Seite zeigt
+  diesen Hinweis selbst an.
+- Danach Krawall über das Symbol starten und den Raum-Code vom grossen Bildschirm eintippen (die App merkt sich
+  Name und Farbe).
+
+Android installiert eine echte App nur über **HTTPS** – also über den Online-Server (siehe „Online-Server mit
+echtem HTTPS“). Im Heimnetz über `http://` legt Chrome nur eine Verknüpfung an, die im Browser öffnet; das
+iPhone legt die Web-App auch über `http://` an. Auch ohne Installation gilt: Kein Zoomen mehr per Doppeltippen
+oder Auseinanderziehen, und geht das Vollbild verloren (App gewechselt, Benachrichtigung), holt der nächste
+Tipp es auf Android zurück.
 
 Lädt die Seite auf dem Handy nicht, blockiert meist die Firewall des Rechners den Port 5173 (unter Windows beim
 ersten Start „Zugriff zulassen“ wählen).
@@ -322,9 +340,8 @@ Kurzbeschreibung („Schuss · 40 m“) und der Farbe seiner Kategorie: **rot = 
 - **Loslassen** feuert. Auf das Feld **✕** ziehen und loslassen bricht ab – das Item bleibt. Auf **🗑** ziehen
   wirft es weg. Beide Felder erscheinen beim Zielen über der Karte.
 - **Beim Zielen läuft man weiter:** Der andere Daumen bleibt auf dem Joystick.
-- Beim Halten erklärt ein Panel über den Karten, was das Item tut und welche Geste was bewirkt.
-- **Beim Einsammeln** erscheint oben eine Erklär-Karte mit Name, Kategorie, Seltenheit, Wirkung und Bedienung.
-  Ein Item, das das Handy noch nie gesehen hat, ist mit „Neu!“ markiert und bleibt länger stehen.
+- Beim Zielen nennt ein kleines Panel über den Karten den Namen des Items und wen es trifft – ohne
+  Erklärtexte. Was die Items tun, steht in der Tabelle oben.
 - Wer anvisiert wird, sieht das Fadenkreuz auch in der eigenen Kachel – Zeit für einen Hechtsprung.
 
 **🔭 Sniper (Adlerauge):** Antippen feuert nicht. **Halten** öffnet das Zielfernrohr: Die Kachel zoomt heran,
@@ -349,9 +366,9 @@ sehr breite Kegel reicht 14 m und trifft alle darin, auf jedem liegt ein Fadenkr
 kurzem Standbild, Kamerastoss, Rauch, Ton und Vibration und schiebt den Schützen zurück – in der Luft wird
 daraus ein Sprung-Boost.
 
-| Einsammeln: Erklär-Karte am Handy | Zielen: Vorschau auf dem grossen Bildschirm |
+| Item-Karten am Handy | Zielen: Vorschau auf dem grossen Bildschirm |
 |---|---|
-| ![Handy nach dem Einsammeln: Karte mit Korkenknaller, Kategorie Angriff, „Neu!“, Wirkung und „Antippen = sofort (Zielhilfe) · halten & ziehen = zielen · auf ✕ = abbrechen“; unten die Item-Karte „Schuss · 40 m“](docs/bild-item-einsammeln.png) | ![Zwei Kacheln: Simi zielt mit dem Korkenknaller – links leuchtet die Item-Karte, unten „🎯 Lena“, die Schusslinie führt zu Lena; rechts sieht Lena das Fadenkreuz und den roten Zielring um sich selbst](docs/bild-item-zielen.png) |
+| ![Handy im Spiel: unten drei Item-Karten – „Tempo +40 %“, „Schild 6 s“, „Schuss · 60 m“ –, links Joystick und Minikarte, rechts Schläger, Hecht und Sprung](docs/bild-item-einsammeln.png) | ![Zwei Kacheln: Simi zielt mit dem Korkenknaller – links leuchtet die Item-Karte, unten „🎯 Lena“, die Schusslinie führt zu Lena; rechts sieht Lena das Fadenkreuz und den roten Zielring um sich selbst](docs/bild-item-zielen.png) |
 
 Alle Werte der Items stehen in [`shared/data/items.json`](shared/data/items.json) und `balancing.json`.
 
@@ -455,7 +472,7 @@ Liegt der eigene Ball näher als 2 m, wechselt die rechte Seite von selbst in de
 - Schläger, Sprung und Hecht bleiben als kleine Knöpfe erreichbar; Sprung, Hecht und Schläger brechen das Aufladen ab.
   Die Item-Karten funktionieren auch hier.
 
-Beim Einsammeln erklärt das Handy links oben auf einer Karte, was das Item tut. Hat ein Sniper-Laser einen
+Hat ein Sniper-Laser einen
 erfasst, blinkt der Rand rot und eine Warnung erscheint – jetzt hilft ein Hechtsprung oder Deckung. Wer
 weggeflogen ist, sieht „Weggeflogen!“ mit der Zeit bis zum Aufstehen. Wer vom Paparazzo geblendet wird, dessen
 Handy wird kurz weiss. Kurz vor einem
@@ -538,6 +555,12 @@ ab, wechselt das Spiel unbemerkt zurück. Zum Vergleichen lässt sich WebRTC am 
 | überall | O | Kamera: Splitscreen ↔ Übersicht |
 | Match | J | Beitritts-Karte mit QR-Code ein/aus |
 | Match | H | Tastatur-Hilfe ein/aus |
+| überall | P | Vollbild ein/aus (auch per Knopf **⛶ Vollbild** unten rechts) |
+
+**Vollbild am Display:** Knopf **⛶ Vollbild** unten rechts oder Taste **P**. Im Vollbild verschwindet der
+Knopf und kommt bei einer Mausbewegung zurück. Nach dem Neuladen holt der erste Tastendruck oder Klick das
+Vollbild zurück. In Chrome und Edge lässt sich auch das Display als App installieren (Symbol in der
+Adressleiste); dann startet es gleich im Vollbild.
 
 Adress-Zusätze zum Testen: `?solo` überspringt die Lobby und startet sofort mit einem Tastatur-Spieler,
 `?hole=wald-03` lässt den Kurs mit diesem Loch beginnen, `?botviews` gibt auch Bots eine Kachel. Ein Match nur
@@ -703,7 +726,7 @@ ohne Kurs-Vorschau, ausser im Intro-Test):
   Kacheln, gleichzeitiger Abschlag, Reconnect, Zuschauer, Ergebnis, VIP-Wechsel, Neuladen des Displays.
 - `npm run e2e:match` – zwei Handys und zwei Bots: Match-Einstellungen, Zeitlimit, Schlussphase,
   Verlängerung, Punkte-Erklärung, Nachzügler ab dem nächsten Loch, Endstand, Nochmal, Match beenden.
-- `npm run e2e:kampf` – zwei Handys: Box-Reihen, Roulette und Respawn, Erklär-Karte beim Einsammeln,
+- `npm run e2e:kampf` – zwei Handys: Box-Reihen, Roulette und Respawn, keine Erklär-Karte beim Einsammeln,
   Item-Karten (antippen, halten und zielen mit Vorschau, auf ✕ abbrechen, auf 🗑 wegwerfen, beim Zielen
   weiterlaufen), Käseglocke, Knockout-Flug in drei Stufen mit Schutz danach, Korkenknaller gezielt und
   angetippt mit Zielhilfe, Sniper mit Zielfernrohr und Laser-Warnung, Schrotflinte, Killfeed, Knockout-Punkte.

@@ -1,0 +1,19 @@
+{
+  "name": "Krawall Open – Controller",
+  "short_name": "Krawall",
+  "description": "Das Handy als Controller für Krawall Open.",
+  "lang": "de",
+  "id": "/play/",
+  "start_url": "/play/",
+  "scope": "/play/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#14202b",
+  "theme_color": "#14202b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

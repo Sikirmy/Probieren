@@ -1691,3 +1691,46 @@ body {
   background: #0a0f17;
   opacity: 1;
 }
+
+/* Vollbild-Knopf unten rechts: ausserhalb des Vollbilds immer da, im Vollbild nur nach Mausbewegung. */
+.fullscreen-btn {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(20, 32, 43, 0.75);
+  color: #fff;
+  font: 800 15px system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.fullscreen-btn.show {
+  opacity: 0.85;
+  pointer-events: auto;
+}
+
+.fullscreen-btn:hover {
+  opacity: 1;
+}
+
+.fullscreen-btn span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.fullscreen-btn kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  font: inherit;
+  font-size: 12px;
+}

@@ -1,5 +1,6 @@
 import './hud/hud.css';
 import { GAME_TITLE, HOLES } from '@krawall/shared';
+import { installFullscreen } from './fullscreen';
 import { Game } from './game/Game';
 import { initPhysics } from './sim/physics';
 
@@ -10,6 +11,7 @@ async function boot(): Promise<void> {
 
   await initPhysics();
   const game = new Game(canvas, hudRoot);
+  installFullscreen(document.body);
 
   // Dev-Hilfen: ?hole=<id> beginnt den Kurs mit diesem Loch, ?solo startet sofort mit einem Tastatur-Spieler,
   // ?botviews gibt auch Bots eine Kachel.

@@ -46,6 +46,24 @@ let diag = async () => {};
   await display.waitForTimeout(600);
   await display.screenshot({ path: `${out}/1-display-join.png` });
 
+  // Web-App und Vollbild
+  const pwa = await display.evaluate(async () => {
+    const get = async (u) => { const r = await fetch(u); return { ok: r.ok, type: r.headers.get('content-type') ?? '', body: r.ok && u.endsWith('webmanifest') ? await r.json() : null }; };
+    const phone = await get('/play/manifest.webmanifest');
+    const host = await get('/manifest.webmanifest');
+    const icons = await Promise.all(['/play/icons/icon-192.png', '/play/icons/icon-512.png', '/play/icons/apple-touch-icon.png', '/icons/icon-512.png'].map((u) => fetch(u).then((r) => r.ok)));
+    return { phone: phone.body, host: host.body, icons, link: !!document.querySelector('link[rel=manifest]') };
+  });
+  check('Handy-Web-App: Manifest mit Vollbild, Querformat, Start unter /play/ und Symbolen', pwa.phone?.display === 'fullscreen' && pwa.phone.orientation === 'landscape' && pwa.phone.start_url === '/play/' && pwa.phone.icons.length >= 3 && pwa.icons.every(Boolean), JSON.stringify(pwa.phone?.display));
+  check('Display als App installierbar (Manifest, Vollbild)', pwa.link && pwa.host?.display === 'fullscreen');
+  check('Display zeigt den Vollbild-Knopf', await display.locator('.fullscreen-btn.show').isVisible());
+  await display.keyboard.press('KeyP');
+  await display.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 5000 }).catch(() => {});
+  check('Taste P schaltet das Display ins Vollbild', await display.evaluate(() => document.fullscreenElement !== null));
+  await display.keyboard.press('KeyP');
+  await display.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 5000 }).catch(() => {});
+  check('… und wieder heraus', await display.evaluate(() => document.fullscreenElement === null));
+
   // QR-Code vom Bildschirm lesen (falls die Hilfspakete da sind)
   let joinUrl = `${BASE}/play?room=${room}`;
   if (jsQR && PNG) {
@@ -81,6 +99,8 @@ let diag = async () => {};
   watch(phone, 'handy');
   await phone.goto(joinUrl, { waitUntil: 'load' });
   await phone.waitForSelector('.join .room');
+  check('Handy-Seite verlinkt Manifest und Home-Bildschirm-Symbol', await phone.evaluate(() => !!document.querySelector('link[rel=manifest][href$="/play/manifest.webmanifest"]') && !!document.querySelector('link[rel=apple-touch-icon]')));
+  check('Kein Doppeltippen-Zoom auf der Beitritts-Seite', await phone.evaluate(() => getComputedStyle(document.body).touchAction === 'manipulation'));
   check('Raum-Code aus dem Link vorbelegt', (await phone.inputValue('.join .room')) === room);
   await phone.fill('.join .name', 'Simi');
   await phone.locator('.swatch').nth(4).tap();
