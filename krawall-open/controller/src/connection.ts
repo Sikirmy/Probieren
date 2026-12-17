@@ -135,6 +135,7 @@ export class Connection {
     switch (msg.t) {
       case 'relay.joined':
         this.id = msg.id;
+        this.peer.iceServers = Array.isArray(msg.ice) ? msg.ice : [];
         this.hostConnected = true;
         try {
           localStorage.setItem(SESSION_KEY, JSON.stringify({ room: msg.room, token: msg.token }));

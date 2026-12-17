@@ -3,8 +3,10 @@
 #   cp .env.example .env        # Domain eintragen
 #   docker compose up -d --build
 #
-# "krawall" ist das Spiel (Relay, Display unter /, Handy unter /play). Es ist nur intern erreichbar;
-# nach aussen spricht allein Caddy auf Port 80 und 443 und kümmert sich um das Zertifikat.
+# "krawall" ist das Spiel (Relay, Display unter /, Handy unter /play, Fernsicht unter /sicht). Es ist nur
+# intern erreichbar; nach aussen spricht Caddy auf Port 80 und 443 und kümmert sich um das Zertifikat.
+# "turn" (coturn) leitet das Bild der Fernsicht weiter, wenn zwei Heim-Router keine direkte Verbindung
+# zulassen. Dafür in der Firewall öffnen: 3478 (UDP und TCP) und 49160–49200 (UDP).
 
 services:
   krawall:
@@ -14,6 +16,8 @@ services:
       # Die echte Adresse der Spieler steht hinter Caddy in X-Forwarded-For.
       TRUST_PROXY: "1"
       PUBLIC_URL: https://${DOMAIN:?Bitte DOMAIN in der Datei .env eintragen}
+      # Damit verteilt das Spiel zeitlich begrenzte Zugänge für den TURN-Server.
+      TURN_SECRET: ${TURN_SECRET:?Bitte TURN_SECRET in der Datei .env eintragen}
     expose:
       - "8787"
 
@@ -34,6 +38,36 @@ services:
       # Zertifikate bleiben bei Neustarts und Updates erhalten.
       - caddy_data:/data
       - caddy_config:/config
+
+  turn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    # Direkt am Netz des Servers: TURN braucht viele UDP-Ports und die echte öffentliche Adresse.
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --external-ip=$$(detect-external-ip)
+      - --realm=${DOMAIN:?Bitte DOMAIN in der Datei .env eintragen}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?Bitte TURN_SECRET in der Datei .env eintragen}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --no-loopback-peers
+      # Niemand soll über den TURN-Server ins interne Netz des Servers gelangen.
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --total-quota=60
+      - --bps-capacity=0
 
 volumes:
   caddy_data:

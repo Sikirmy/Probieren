@@ -34,6 +34,7 @@ export type RelayErrorCode =
   | 'ROOM_NOT_FOUND'
   | 'ROOM_FULL'
   | 'SPECTATORS_FULL'
+  | 'VIEWERS_FULL'
   | 'SERVER_BUSY'
   | 'TOO_MANY_TRIES'
   | 'BAD_MESSAGE';
@@ -51,8 +52,9 @@ export interface RelayCreate {
 /** Spiel-Nachricht an ein Handy, eine Gruppe oder alle. */
 export interface RelayTo {
   t: 'relay.to';
-  to: PlayerId | '*' | 'players' | 'spectators';
-  m: DisplayToController;
+  /** '*' = alle Handys (nicht die Fernsicht), 'viewers' = alle Fernsicht-Bildschirme. */
+  to: PlayerId | '*' | 'players' | 'spectators' | 'viewers';
+  m: DisplayToController | DisplayToViewer;
 }
 
 export interface RelayKick {
@@ -87,7 +89,8 @@ export interface RelayJoin {
   t: 'relay.join';
   v: number;
   room: string;
-  role: 'player' | 'spectator';
+  /** viewer = Fernsicht: ein Bildschirm zu Hause, der das Bild des Displays zeigt (kein Golfer). */
+  role: 'player' | 'spectator' | 'viewer';
   token?: string;
 }
 
@@ -117,12 +120,21 @@ export interface RelayCreated {
    * baut es daraus den Beitritts-Link für den QR-Code.
    */
   lanAddresses: string[];
+  /** STUN/TURN-Server für WebRTC (online: mit zeitlich begrenztem TURN-Zugang). Leer im Heimnetz. */
+  ice?: IceServer[];
+}
+
+/** Wie RTCIceServer, ohne DOM-Typen. */
+export interface IceServer {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
 }
 
 export interface RelayClientJoined {
   t: 'relay.clientJoined';
   id: PlayerId;
-  role: 'player' | 'spectator';
+  role: 'player' | 'spectator' | 'viewer';
   /** true = bekannter Token, Spieler übernimmt seinen bisherigen Golfer. */
   reconnected: boolean;
 }
@@ -142,7 +154,7 @@ export interface RelayClientLeft {
 export interface RelayFrom {
   t: 'relay.from';
   from: PlayerId;
-  m: ControllerToDisplay;
+  m: ControllerToDisplay | ViewerToDisplay;
 }
 
 // ── Server -> Handy ──
@@ -152,8 +164,10 @@ export interface RelayJoined {
   id: PlayerId;
   /** Im localStorage ablegen – Schlüssel für den Reconnect. */
   token: string;
-  role: 'player' | 'spectator';
+  role: 'player' | 'spectator' | 'viewer';
   room: string;
+  /** STUN/TURN-Server für WebRTC, siehe RelayCreated.ice. */
+  ice?: IceServer[];
 }
 
 export interface RelayError {
@@ -181,6 +195,42 @@ export type DisplayToServer = RelayCreate | RelayTo | RelayKick | RelayLock | Re
 export type ServerToDisplay = RelayCreated | RelayClientJoined | RelayClientLeft | RelayFrom | RelaySignal | RelayError;
 export type ControllerToServer = RelayJoin | RelayLeave | RelaySignal | ControllerToDisplay;
 export type ServerToController = RelayJoined | RelayError | RelayHost | RelayClosed | RelaySignal | DisplayToController;
+export type ServerToViewer = RelayJoined | RelayError | RelayHost | RelayClosed | RelaySignal | DisplayToViewer;
+
+// ═════════════════════════ Fernsicht: Display <-> Bildschirm zu Hause ═════════════════════════
+//
+// Das Display schickt sein Bild (Canvas) samt Ton als WebRTC-Video. Signaling läuft über relay.signal;
+// das Display bietet an. Dazu kommt `view` mit der Kachel-Aufteilung, damit der Zuschauer auf die Kachel
+// "seines" Spielers zoomen kann (die Anzeigen am Rand – Punkte, Items – sind HTML und nicht im Video).
+
+/** Fernsicht -> Display: "Bitte Bild schicken" (nach dem Beitritt und wenn das Display neu verbunden ist). */
+export interface MsgWatch {
+  t: 'watch';
+}
+
+export type ViewerToDisplay = MsgWatch;
+
+/** Kachel im Bild des Displays (Anteile 0..1, Ursprung oben links). */
+export interface ViewTile {
+  /** Spieler dieser Kachel; null = Übersicht oder Vorschau (das ganze Bild). */
+  id: PlayerId | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Display -> Fernsicht, bei jeder Änderung und jede Sekunde. */
+export interface MsgView {
+  t: 'view';
+  phase: MatchPhase;
+  /** Kurze Zeile wie "Loch 2/3 · Par 4 · 3:12". */
+  label: string;
+  players: { id: PlayerId; name: string; hex: string; points: number }[];
+  tiles: ViewTile[];
+}
+
+export type DisplayToViewer = MsgView;
 
 // ═════════════════════════ Spiel-Ebene: Handy -> Display ═════════════════════════
 
@@ -519,8 +569,6 @@ export function isRelayMessage(t: string): boolean {
 
 export const RTC_CHANNEL = 'krawall-fast';
 export const RTC_CHANNEL_OPTIONS = { ordered: false, maxRetransmits: 0 } as const;
-/** Nur im lokalen Netz: keine STUN/TURN-Server, damit nichts das WLAN verlässt. */
-export const RTC_CONFIG = { iceServers: [] as { urls: string }[] };
 /** So lange darf der Aufbau dauern, sonst bleibt es beim WebSocket. */
 export const RTC_TIMEOUT_MS = 8000;
 /** Handy -> Display über den Kanal. */

@@ -25,7 +25,8 @@
     "e2e:chaos": "node e2e/chaos.e2e.cjs",
     "e2e:modi": "node e2e/modi.e2e.cjs",
     "e2e:geraete": "node e2e/geraete.e2e.cjs && node e2e/intro.e2e.cjs",
-    "e2e:intro": "node e2e/intro.e2e.cjs"
+    "e2e:intro": "node e2e/intro.e2e.cjs",
+    "e2e:fernsicht": "node e2e/fernsicht.e2e.cjs"
   },
   "engines": {
     "node": ">=20"

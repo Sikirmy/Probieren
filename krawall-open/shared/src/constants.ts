@@ -6,6 +6,8 @@ export const GAME_TAGLINE = 'Alle schlagen gleichzeitig. Wer zuerst einlocht, ge
 export const MAX_PLAYERS = 8;
 /** Zuschauer per Handy (sehen Rangliste, senden Emotes). */
 export const MAX_SPECTATORS = 16;
+/** Fernsicht-Bildschirme pro Raum: Jeder bekommt ein eigenes Video vom Display (Upload beim Gastgeber). */
+export const MAX_VIEWERS = 6;
 export const ROOM_CODE_LENGTH = 4;
 /** Ohne leicht verwechselbare Buchstaben (I, O) – der Code wird vom TV abgelesen. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

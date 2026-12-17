@@ -56,9 +56,15 @@ Buttons gehen als eigenes Ereignis sofort raus und warten nicht auf den 30-Hz-Ta
 die Umlaufzeit (`ping`/`pong`, einmal pro Sekunde) und zeigt sie am Namen und im Debug-Overlay. Im Test auf einem
 Rechner lag sie bei 5–15 ms.
 
+**Fernsicht.** Bildschirme zu Hause treten mit der Rolle `viewer` bei (zählen nicht als Platz, `*` erreicht sie
+nicht). Nach ihrem `watch` bietet das Display ein Video an: `canvas.captureStream(30)` plus der Ton aus einem
+`MediaStreamAudioDestinationNode` (`display/src/net/ViewerHub.ts`, höchstens 3,5 Mbit/s, 1920 px breit). Die
+HTML-Anzeigen sind nicht im Video; dafür kommt bei Änderung, sonst jede Sekunde, `view` mit Phase, Uhr, Punkten und
+Kachel-Rechtecken. `/sicht` schneidet das Video auf die Kachel des gewählten Golfers zu.
+
 **WebRTC-Upgrade.** Nach dem Beitritt bietet das Handy einen DataChannel an (`controller/src/rtc.ts`), das
-Display nimmt an (`RelayClient`); der Server leitet nur `relay.signal` weiter. Keine STUN/TURN-Server – es geht
-nur um das lokale Netz. Über den Kanal laufen ausschliesslich die häufigen Zustands-Nachrichten (`RTC_UP`: `in`,
+Display nimmt an (`RelayClient`); der Server leitet nur `relay.signal` weiter. STUN/TURN gibt es nur online
+(`server/src/ice.ts`, mit `TURN_SECRET`); im Heimnetz bleibt die Liste leer. Über den Kanal laufen ausschliesslich die häufigen Zustands-Nachrichten (`RTC_UP`: `in`,
 `pong`; `RTC_DOWN`: `you`, `ping`), **ungeordnet und ohne Neuübertragung**: Ein verlorenes Paket ersetzt das
 nächste, und keins kann die folgenden aufhalten. Alles andere bleibt auf dem WebSocket, damit Lobby, Phasen und
 Ergebnisse zuverlässig und in Reihenfolge ankommen. Beide Seiten senden alle 0,5 s einen Herzschlag, der mitmeldet,
@@ -97,6 +103,7 @@ krawall-open/
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── fullscreen.ts   Vollbild-Knopf ⛶ und Taste P; nach dem Neuladen zurück beim ersten Tastendruck
+│   │   ├── sicht/          Fernsicht (/sicht, eigene Seite sicht.html): WebRTC-Bild annehmen, auf eine Kachel zuschneiden
 │   │   ├── game/
 │   │   │   ├── Game.ts       Spielschleife; zeigt, was Match und Simulation melden, und schickt es an die Handys
 │   │   │   ├── Match.ts      Ablauf eines Matches: Löcher, Phasen, Zeiten, Punktestand (reine Logik)
@@ -154,6 +161,7 @@ krawall-open/
 │   ├── src/relay.ts        Räume, Beitritt, Rollen, Reconnect, Weiterleitung (ohne Transport, testbar)
 │   ├── src/index.ts        HTTP, WebSocket unter /ws, Heartbeat, statische Dateien
 │   ├── src/guard.ts        Schutz pro Adresse: offene Verbindungen, falsche Raum-Codes
+│   ├── src/ice.ts          STUN/TURN-Zugänge (TURN REST, HMAC mit TURN_SECRET, 12 h gültig)
 │   └── test/               Relay-Logik mit Attrappen, Schutz, echter Server mit WebSockets
 ├── e2e/handy.e2e.cjs       End-to-End-Test: Display + ein Handy im Headless-Browser
 ├── e2e/lobby.e2e.cjs       End-to-End-Test: Display + zehn Handys (Lobby, acht Kacheln, Reconnect)
@@ -746,6 +754,7 @@ Wo die Vorgabe offen war, gilt Folgendes. Alles davon ist leicht zu ändern.
 | 13b | Feinschliff: kürzer ausser Gefecht (`knockout.gravity` 26, `lie` 0,35 s, `getUp` 0,3 s), Box-Reihen eine Box kürzer und Respawn 6 s, Wolke 6 m Blitzradius, Korkenknaller mit wenig Zielhilfe, Schrotflinte 14 m, XXL-Riese rennt Gegner um (Knockout-Stufe 2), Minikarte ganz aussen über dem Joystick ohne Antippen | **fertig** |
 | 13c | Suchdackel entfernt (14 Items); Warnung auf Kachel und Handy nur noch beim Sniper-Laser, Paparazzo-Gewicht 3 | **fertig** |
 | 13d | Online-Server: `docker-compose.yml` mit Caddy (echtes HTTPS von Let's Encrypt), `PUBLIC_URL`, `TRUST_PROXY`, Schutz gegen Durchprobieren von Raum-Codes, Healthcheck im Dockerfile | **fertig** |
+| 13f | Fernsicht: Display schickt Canvas + Ton per WebRTC an bis zu 6 Bildschirme (`net/ViewerHub.ts`), Rolle `viewer` im Relay, `view`-Nachricht mit Kacheln und Uhr, Seite `/sicht` schneidet auf den eigenen Golfer zu; Teilen-Knopf 📺 am Handy; coturn im docker-compose | **fertig** |
 | 13e | Handy als Web-App (`controller/public/manifest.webmanifest`, eigene Symbole, Vollbild + Querformat), Zoomsperre (Doppeltippen, Zwei-Finger-Gesten), Vollbild kommt nach Verlust zurück; Display: Knopf ⛶ und Taste P, als App installierbar; Item-Erklärungen am Handy entfernt | **fertig** |
 
 Bereits enthalten, obwohl erst später gefordert: Checkpoints, Reset bei Wasser/Abgrund/Aus, Hechtsprung,

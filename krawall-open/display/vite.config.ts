@@ -1,5 +1,18 @@
 import basicSsl from '@vitejs/plugin-basic-ssl';
+import { fileURLToPath } from 'node:url';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+/** /sicht (Fernsicht für zu Hause) ist eine eigene Seite: sicht.html. */
+const sichtRoute: Plugin = {
+  name: 'krawall-sicht',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url && /^\/sicht\/?(\?|$)/.test(req.url)) req.url = req.url.replace(/^\/sicht\/?/, '/sicht.html');
+      next();
+    });
+  },
+};
 
 // Ports wie in shared/src/constants.ts (DEV_PORTS).
 const CONTROLLER = 'http://localhost:5174';
@@ -10,7 +23,7 @@ const LAN_HOSTS = ['.local', '.lan', '.home', '.home.arpa', '.fritz.box'];
 // `vite --mode https` (npm run dev:https): selbst erzeugtes Zertifikat, damit Handys Gyro-Zielen und
 // "Bildschirm wach halten" bekommen – die gibt der Browser nur über HTTPS frei.
 export default defineConfig(({ mode }) => ({
-  plugins: mode === 'https' ? [basicSsl({ name: 'krawall-open' })] : [],
+  plugins: mode === 'https' ? [sichtRoute, basicSsl({ name: 'krawall-open' })] : [sichtRoute],
   server: {
     host: true, // auch im WLAN erreichbar, damit Handys später beitreten können
     port: 5173,
@@ -28,6 +41,12 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 6000, // Rapier bringt sein WASM eingebettet mit
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        sicht: fileURLToPath(new URL('./sicht.html', import.meta.url)),
+      },
+    },
   },
   test: {
     environment: 'node',

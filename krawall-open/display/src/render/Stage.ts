@@ -9,6 +9,8 @@ import { Sky } from './Sky';
 
 export interface StageView {
   camera: THREE.PerspectiveCamera;
+  /** Spieler dieser Kachel (für die Fernsicht); leer bei Übersicht, Vorschau und Lobby. */
+  playerId?: string;
   /** Wird direkt vor dem Zeichnen der Kachel aufgerufen (z. B. Sichtbarkeit pro Betrachter). */
   prepare?: () => void;
   /** Punkt, dem die Schattenkarte in dieser Kachel folgt (der Spieler der Kachel). */

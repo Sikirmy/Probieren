@@ -7,12 +7,13 @@ import {
   HOST_RECONNECT_GRACE_MS,
   MAX_PLAYERS,
   MAX_SPECTATORS,
+  MAX_VIEWERS,
   PROTOCOL_VERSION,
   RECONNECT_GRACE_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
 } from '@krawall/shared';
-import type { RelayErrorCode, ServerToController, ServerToDisplay } from '@krawall/shared';
+import type { IceServer, RelayErrorCode, ServerToController, ServerToDisplay, ServerToViewer } from '@krawall/shared';
 import type { Guard } from './guard';
 
 /** Was die Relay-Logik von einer Verbindung braucht (WebSocket oder Test-Attrappe). */
@@ -31,12 +32,14 @@ export interface RelayOptions {
   random?: () => number;
   /** Bremse gegen das Durchprobieren von Raum-Codes (online). */
   guard?: Guard;
+  /** STUN/TURN-Server für WebRTC, bei jedem Beitritt neu (TURN-Zugänge laufen ab). */
+  iceServers?: () => IceServer[];
 }
 
 interface Member {
   id: string;
   token: string;
-  role: 'player' | 'spectator';
+  role: 'player' | 'spectator' | 'viewer';
   /** null = getrennt, Reconnect-Fenster läuft. */
   conn: RelayConnection | null;
   graceTimer: ReturnType<typeof setTimeout> | null;
@@ -70,6 +73,7 @@ export class Relay {
   private readonly random: () => number;
   private readonly lanAddresses: () => string[];
   private readonly guard: Guard | null;
+  private readonly iceServers: () => IceServer[];
 
   constructor(options: RelayOptions = {}) {
     this.graceMs = options.graceMs ?? RECONNECT_GRACE_MS;
@@ -78,6 +82,7 @@ export class Relay {
     this.random = options.random ?? Math.random;
     this.lanAddresses = options.lanAddresses ?? (() => []);
     this.guard = options.guard ?? null;
+    this.iceServers = options.iceServers ?? (() => []);
   }
 
   /**
@@ -131,7 +136,7 @@ export class Relay {
   }
 
   private announceRoom(room: Room): void {
-    this.toHost(room, { t: 'relay.created', room: room.code, hostToken: room.hostToken, lanAddresses: this.lanAddresses() });
+    this.toHost(room, { t: 'relay.created', room: room.code, hostToken: room.hostToken, lanAddresses: this.lanAddresses(), ice: this.iceServers() });
     // Bereits verbundene Handys dem (neuen) Display melden; sie stellen sich daraufhin erneut vor.
     for (const member of room.members.values()) {
       if (!member.conn) continue;
@@ -195,9 +200,19 @@ export class Relay {
       }
     }
 
-    // Läuft ein Match oder sind alle Spielerplätze belegt, kommt man als Zuschauer herein;
-    // das Display holt Zuschauer in der nächsten Lobby auf freie Plätze nach (relay.role).
-    let role: Member['role'] = wantedRole === 'spectator' ? 'spectator' : 'player';
+    // Fernsicht: eigene Rolle mit eigener Grenze, unabhängig von Match und Spielerplätzen.
+    let role: Member['role'];
+    if (wantedRole === 'viewer') {
+      if (this.countRole(room, 'viewer') >= MAX_VIEWERS) {
+        conn.fail('VIEWERS_FULL', `Es schauen schon ${MAX_VIEWERS} Bildschirme zu – mehr schafft das Display nicht.`);
+        return null;
+      }
+      role = 'viewer';
+    } else {
+      // Läuft ein Match oder sind alle Spielerplätze belegt, kommt man als Zuschauer herein;
+      // das Display holt Zuschauer in der nächsten Lobby auf freie Plätze nach (relay.role).
+      role = wantedRole === 'spectator' ? 'spectator' : 'player';
+    }
     if (role === 'player' && (room.locked || this.countRole(room, 'player') >= MAX_PLAYERS)) role = 'spectator';
     if (role === 'spectator' && this.countRole(room, 'spectator') >= MAX_SPECTATORS) {
       conn.fail(
@@ -228,13 +243,13 @@ export class Relay {
   /** @internal Rollenwechsel durch das Display; nie mehr als 8 Spieler. */
   setRole(room: Room, id: unknown, role: unknown): void {
     const member = typeof id === 'string' ? room.members.get(id) : undefined;
-    if (!member || (role !== 'player' && role !== 'spectator') || member.role === role) return;
+    if (!member || member.role === 'viewer' || (role !== 'player' && role !== 'spectator') || member.role === role) return;
     if (this.countRole(room, role) >= (role === 'player' ? MAX_PLAYERS : MAX_SPECTATORS)) return;
     member.role = role;
   }
 
   private welcome(room: Room, member: Member, reconnected: boolean): void {
-    member.conn?.sendMessage({ t: 'relay.joined', id: member.id, token: member.token, role: member.role, room: room.code });
+    member.conn?.sendMessage({ t: 'relay.joined', id: member.id, token: member.token, role: member.role, room: room.code, ice: this.iceServers() });
     if (!room.host) member.conn?.sendMessage({ t: 'relay.host', connected: false });
     this.toHost(room, { t: 'relay.clientJoined', id: member.id, role: member.role, reconnected });
   }
@@ -286,7 +301,7 @@ export class RelayConnection {
   }
 
   /** @internal */
-  sendMessage(message: ServerToController | ServerToDisplay): void {
+  sendMessage(message: ServerToController | ServerToDisplay | ServerToViewer): void {
     this.sendRaw(JSON.stringify(message));
   }
 
@@ -373,9 +388,12 @@ export class RelayConnection {
       case 'relay.to': {
         if (!isObject(msg.m) || typeof msg.to !== 'string') return;
         const payload = JSON.stringify(msg.m);
-        if (msg.to === '*' || msg.to === 'players' || msg.to === 'spectators') {
+        if (msg.to === '*' || msg.to === 'players' || msg.to === 'spectators' || msg.to === 'viewers') {
           for (const member of room.members.values()) {
-            if (msg.to === '*' || (msg.to === 'players') === (member.role === 'player')) member.conn?.sendRaw(payload);
+            // '*' meint alle Handys; die Fernsicht bekommt nur, was ausdrücklich an 'viewers' geht.
+            const hit =
+              msg.to === '*' ? member.role !== 'viewer' : member.role === (msg.to === 'players' ? 'player' : msg.to === 'spectators' ? 'spectator' : 'viewer');
+            if (hit) member.conn?.sendRaw(payload);
           }
         } else {
           room.members.get(msg.to)?.conn?.sendRaw(payload);

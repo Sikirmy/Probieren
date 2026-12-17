@@ -15,6 +15,7 @@ import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
 import { CONTROLLER_PATH, DEV_PORTS, GAME_TITLE, PROTOCOL_VERSION, WS_PATH } from '@krawall/shared';
 import { Guard, clientAddress } from './guard';
+import { iceServersFromEnv } from './ice';
 import { Relay } from './relay';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
@@ -102,7 +103,7 @@ const guard = new Guard();
 setInterval(() => guard.sweep(), 60_000).unref();
 
 // Online (PUBLIC_URL gesetzt) sind die Adressen im Container wertlos für den Beitritts-Link.
-const relay = new Relay({ lanAddresses: PUBLIC_URL ? () => [] : lanAddresses, guard });
+const relay = new Relay({ lanAddresses: PUBLIC_URL ? () => [] : lanAddresses, guard, iceServers: () => iceServersFromEnv(process.env) });
 
 function addressOf(req: IncomingMessage): string {
   return clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY);
@@ -128,6 +129,8 @@ const server = createServer((req, res) => {
   }
   if (path === CONTROLLER_PATH || path.startsWith(`${CONTROLLER_PATH}/`)) {
     void serveStatic(res, CONTROLLER_DIST, path.slice(CONTROLLER_PATH.length) || '/');
+  } else if (path === '/sicht' || path === '/sicht/') {
+    void serveStatic(res, DISPLAY_DIST, '/sicht.html');
   } else {
     void serveStatic(res, DISPLAY_DIST, path);
   }

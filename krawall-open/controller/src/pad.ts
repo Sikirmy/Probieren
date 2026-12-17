@@ -18,6 +18,7 @@ import type {
   RankingRow,
   TeamRow,
 } from '@krawall/shared';
+import { sichtButton } from './sicht';
 import type { Connection } from './connection';
 import { buzz } from './device';
 import { Joystick } from './joystick';
@@ -296,6 +297,7 @@ export class Pad {
         void setGyroMode(next).then(paintGyro);
       });
     }
+    sichtButton(sheet, 'menu-item sicht', this.conn, '📺 Fernsicht für zu Hause – Link teilen');
     const leaveRoom = el('button', 'menu-item danger', sheet, 'Raum verlassen');
     leaveRoom.addEventListener('click', () => {
       this.menu.classList.remove('show');

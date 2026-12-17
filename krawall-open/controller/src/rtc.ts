@@ -2,12 +2,14 @@
 // häufigen Nachrichten (Eingabe, Pong; zurück: Spieler-Zustand, Ping) direkt durchs WLAN statt über den Server.
 // Scheitert er, merkt niemand etwas – dann bleibt es beim WebSocket.
 
-import { RTC_CHANNEL, RTC_CHANNEL_OPTIONS, RTC_CONFIG, RTC_HEARTBEAT_DEAF, RTC_HEARTBEAT_MS, RTC_HEARTBEAT_OK, RTC_STALE_MS, RTC_TIMEOUT_MS } from '@krawall/shared';
-import type { DisplayToController, RelaySignal } from '@krawall/shared';
+import { RTC_CHANNEL, RTC_CHANNEL_OPTIONS, RTC_HEARTBEAT_DEAF, RTC_HEARTBEAT_MS, RTC_HEARTBEAT_OK, RTC_STALE_MS, RTC_TIMEOUT_MS } from '@krawall/shared';
+import type { DisplayToController, IceServer, RelaySignal } from '@krawall/shared';
 
 export class PeerLink {
   onMessage: (message: DisplayToController) => void = () => {};
   onChange: () => void = () => {};
+  /** STUN/TURN vom Server (online); leer im Heimnetz – dort finden sich Handy und Display direkt. */
+  iceServers: IceServer[] = [];
 
   private pc: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
@@ -77,7 +79,7 @@ export class PeerLink {
     if (!PeerLink.supported) return;
     let pc: RTCPeerConnection;
     try {
-      pc = new RTCPeerConnection(RTC_CONFIG);
+      pc = new RTCPeerConnection({ iceServers: this.iceServers });
     } catch {
       return;
     }

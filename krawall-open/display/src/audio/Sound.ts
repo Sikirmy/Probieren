@@ -48,6 +48,9 @@ export class Sound {
   private sfx: GainNode | null = null;
   private music: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  /** Ausgang nach dem Kompressor – dort hängt auch die Ton-Spur der Fernsicht. */
+  private out: AudioNode | null = null;
+  private streamDest: MediaStreamAudioDestinationNode | null = null;
   /** Alle Töne an/aus (Taste L). */
   enabled = true;
   /** Musik an/aus am Display (Taste K); zusätzlich zur Lobby-Einstellung des VIP. */
@@ -80,7 +83,26 @@ export class Sound {
 
   /** Muss bei einer Nutzer-Geste aufgerufen werden (Klick, Taste). */
   unlock(): void {
-    if (typeof AudioContext === 'undefined') return;
+    if (!this.ensureContext() || !this.ctx) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.applyMusicVolume();
+  }
+
+  /**
+   * Ton als Spur für die Fernsicht (WebRTC). Legt den Audio-Graphen bei Bedarf schon an; bis jemand am Display
+   * eine Taste drückt oder klickt, bleibt er stumm (Regel der Browser) – danach hören die Zuschauer alles mit.
+   */
+  streamTrack(): MediaStreamTrack | null {
+    if (!this.ensureContext() || !this.ctx || !this.out) return null;
+    if (!this.streamDest) {
+      this.streamDest = this.ctx.createMediaStreamDestination();
+      this.out.connect(this.streamDest);
+    }
+    return this.streamDest.stream.getAudioTracks()[0] ?? null;
+  }
+
+  private ensureContext(): boolean {
+    if (typeof AudioContext === 'undefined') return false;
     if (!this.ctx) {
       const ctx = new AudioContext();
       this.ctx = ctx;
@@ -91,6 +113,7 @@ export class Sound {
       comp.threshold.value = -14;
       comp.ratio.value = 6;
       this.master.connect(comp).connect(ctx.destination);
+      this.out = comp;
       this.sfx = ctx.createGain();
       this.sfx.gain.value = 0.9;
       this.sfx.connect(this.master);
@@ -103,8 +126,7 @@ export class Sound {
       for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
       this.timer = window.setInterval(() => this.schedule(), 25);
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
-    this.applyMusicVolume();
+    return true;
   }
 
   toggleEnabled(): boolean {

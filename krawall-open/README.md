@@ -795,7 +795,8 @@ vibrieren und den Lagesensor nutzen, und auch Freunde ausserhalb des WLANs könn
   Das kostet bei den üblichen Anbietern einige Euro im Monat.
 - Eine Domain oder Subdomain, deren DNS-Eintrag (A-Record) auf die IP-Adresse des Servers zeigt, z. B.
   `krawall.meine-domain.de`. Eine kostenlose Subdomain gibt es etwa bei DuckDNS.
-- Offene Ports **80** und **443** (TCP, für HTTP/3 auch 443 UDP) in der Firewall des Anbieters.
+- Offene Ports **80** und **443** (TCP, für HTTP/3 auch 443 UDP) in der Firewall des Anbieters. Für die
+  Fernsicht zusätzlich **3478** (UDP und TCP) und **49160–49200** (UDP) für den TURN-Server.
 
 **Einrichten** (einmal, auf dem Server)
 
@@ -817,7 +818,8 @@ vibrieren und den Lagesensor nutzen, und auch Freunde ausserhalb des WLANs könn
    apt-get install -y unzip && unzip krawall-open.zip && cd krawall-open
    ```
 
-3. Die Domain eintragen:
+3. Die Domain und ein eigenes Geheimnis für den TURN-Server (`TURN_SECRET`) eintragen. Ein zufälliges
+   Geheimnis erzeugt `openssl rand -hex 32`:
 
    ```bash
    cp .env.example .env && nano .env
@@ -848,14 +850,42 @@ deshalb sind die Grenzen grosszügig.
 
 **Gut zu wissen**
 
-- Das Bild gibt es nur auf **einem** Display. Wer von zu Hause mitspielt, steuert übers Internet, braucht das
-  Bild aber per Bildschirmfreigabe (z. B. in einem Videoanruf oder auf Discord). Das Bild kommt dort mit
-  einer kleinen Verzögerung an.
+- Wer von zu Hause mitspielt, sieht das Bild über die **Fernsicht** (siehe unten).
 - Handys im selben WLAN wie das Display verbinden sich weiterhin direkt (WebRTC), nur die Anmeldung läuft
   über den Server. Handys von ausserhalb schicken ihre Eingaben über den Server – die Verzögerung hängt von
   der Entfernung zum Server ab, ein Server im eigenen Land ist ideal.
 - Sitzen alle im selben Raum, bleibt `npm run build && npm start` auf dem Rechner am TV die schnellste
   Variante.
+
+## Fernsicht: von zu Hause mitschauen
+
+Jeder Spieler kann das Bild des grossen Displays live auf einem eigenen Bildschirm sehen – Laptop, Fernseher
+oder Tablet. Gesteuert wird weiter mit dem Handy.
+
+1. Am Handy in der Lobby auf **📺** tippen (im Spiel: Menü → „📺 Fernsicht für zu Hause – Link teilen“). Das
+   Handy teilt den Link oder legt ihn in die Zwischenablage. Er sieht so aus:
+   `https://krawall.meine-domain.de/sicht?room=ABCD&p=…`
+2. Den Link am Bildschirm zu Hause öffnen und **▶ Zuschauen** drücken. Der Klick erlaubt dem Browser auch den Ton.
+3. Die Fernsicht zeigt nur die Kachel des eigenen Golfers, bildschirmfüllend. Oben in der Leiste stehen Loch, Uhr
+   und Punkte. Dort lässt sich auch ein anderer Spieler wählen oder mit „🖥️ Alles“ das ganze Bild zeigen. ⛶ oder
+   ein Doppelklick schalten auf Vollbild, 🔊 schaltet den Ton.
+
+![Fernsicht: Annas Kachel am Bildschirm zu Hause](docs/bild-fernsicht.png)
+
+**Gut zu wissen**
+
+- Das Display schickt das Bild selbst, per WebRTC wie bei einem Videoanruf. Pro Bildschirm braucht es bis zu
+  etwa **3,5 Mbit/s Upload** am Ort des Displays. Höchstens **6** Bildschirme schauen gleichzeitig zu.
+- Das Bild kommt mit einer kleinen Verzögerung an (meist unter einer halben Sekunde). Bei knapper Leitung
+  senkt der Browser Auflösung und Bildrate von selbst.
+- Ton gibt es erst, wenn am Display einmal eine Taste gedrückt oder geklickt wurde. Vorher bleibt der Browser
+  am Display stumm.
+- Zuschauer belegen keinen Platz im Raum, auch nicht wenn er abgeschlossen ist. Lädt das Display neu, kommt das
+  Bild von selbst wieder.
+- Im selben WLAN geht es auch ohne Online-Server, z. B. `http://192.168.1.20:5173/sicht?room=ABCD`.
+- Übers Internet verbinden sich Display und Bildschirm meist direkt. Lassen zwei Heim-Router das nicht zu,
+  leitet der TURN-Server aus `docker-compose.yml` (coturn) das Bild weiter. Dann zählt der Upload des
+  Servers. Die Zugänge dafür verteilt das Spiel selbst; sie gelten 12 Stunden.
 
 ## Aufbau
 

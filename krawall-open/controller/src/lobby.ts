@@ -27,6 +27,7 @@ import type { CosmeticSlot, Cosmetics, LobbyPlayer, LobbyState, MatchSettings, P
 import type { Connection } from './connection';
 import { buzz } from './device';
 import { EmoteButton } from './emotes';
+import { sichtButton } from './sicht';
 import { loadStats } from './stats';
 import { phoneSoundOn, setPhoneSound } from './uisound';
 import { GYRO_LABELS, gyroAvailable, gyroMode, setGyroMode, type GyroMode } from './gyro';
@@ -93,6 +94,7 @@ export class LobbyView {
     this.room = el('span', 'lobby-room', bar);
     this.statusLine = el('span', 'lobby-status', bar);
     new EmoteButton(bar, this.root, conn);
+    sichtButton(bar, 'leave sicht', conn, '📺');
     const leave = el('button', 'leave', bar, '✕');
     leave.addEventListener('click', () => {
       // Zweimal tippen, damit man nicht aus Versehen rausfliegt.

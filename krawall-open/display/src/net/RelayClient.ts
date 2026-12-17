@@ -1,8 +1,8 @@
 // Verbindung des Displays zum Relay-Server: legt den Raum an, empfängt Nachrichten der Handys
 // und schickt Spiel-Nachrichten an sie. Verbindet sich nach Abbrüchen von selbst neu.
 
-import { PROTOCOL_VERSION, RTC_CONFIG, RTC_DOWN, RTC_HEARTBEAT_DEAF, RTC_HEARTBEAT_MS, RTC_HEARTBEAT_OK, RTC_STALE_MS, RTC_UP, WS_PATH } from '@krawall/shared';
-import type { ControllerToDisplay, DisplayToController, DisplayToServer, PlayerId, RelaySignal, ServerToDisplay, Transport } from '@krawall/shared';
+import { PROTOCOL_VERSION, RTC_DOWN, RTC_HEARTBEAT_DEAF, RTC_HEARTBEAT_MS, RTC_HEARTBEAT_OK, RTC_STALE_MS, RTC_UP, WS_PATH } from '@krawall/shared';
+import type { ControllerToDisplay, DisplayToController, DisplayToServer, DisplayToViewer, IceServer, PlayerId, RelaySignal, ServerToDisplay, Transport } from '@krawall/shared';
 
 /** Direkter Kanal zu einem Handy (WebRTC). */
 interface Peer {
@@ -24,6 +24,14 @@ export class RelayClient {
   lanAddresses: string[] = [];
   /** Fehlermeldung des Servers, falls er den Raum verweigert hat. */
   error: string | null = null;
+  /** STUN/TURN-Server vom Server (online); leer im Heimnetz. */
+  ice: IceServer[] = [];
+  /** Fernsicht-Bildschirme im Raum – sie sind keine Handys und gehen an den ViewerHub. */
+  readonly viewers = new Set<PlayerId>();
+  onViewerJoined: (id: PlayerId) => void = () => {};
+  onViewerLeft: (id: PlayerId) => void = () => {};
+  onViewerWatch: (id: PlayerId) => void = () => {};
+  onViewerSignal: (id: PlayerId, data: RelaySignal['data']) => void = () => {};
 
   onStatus: () => void = () => {};
   onClientJoined: (id: PlayerId, role: 'player' | 'spectator', reconnected: boolean) => void = () => {};
@@ -100,6 +108,7 @@ export class RelayClient {
       case 'relay.created':
         this.room = msg.room;
         this.lanAddresses = msg.lanAddresses ?? [];
+        this.ice = Array.isArray(msg.ice) ? msg.ice : [];
         this.error = null;
         this.retryMs = 1000;
         try {
@@ -110,17 +119,34 @@ export class RelayClient {
         this.setStatus('online');
         break;
       case 'relay.clientJoined':
-        this.onClientJoined(msg.id, msg.role, msg.reconnected);
+        if (msg.role === 'viewer') {
+          this.viewers.add(msg.id);
+          this.onViewerJoined(msg.id);
+        } else {
+          this.onClientJoined(msg.id, msg.role, msg.reconnected);
+        }
         break;
       case 'relay.clientLeft':
+        if (this.viewers.has(msg.id)) {
+          if (msg.reason !== 'disconnect') this.viewers.delete(msg.id);
+          this.onViewerLeft(msg.id);
+          break;
+        }
         this.closePeer(msg.id);
         this.onClientLeft(msg.id, msg.reason);
         break;
       case 'relay.signal':
-        if (typeof msg.from === 'string') void this.onSignal(msg.from, msg.data);
+        if (typeof msg.from !== 'string') break;
+        if (this.viewers.has(msg.from)) this.onViewerSignal(msg.from, msg.data);
+        else void this.onSignal(msg.from, msg.data);
         break;
       case 'relay.from':
-        if (msg.m && typeof msg.m === 'object' && typeof msg.m.t === 'string') this.onMessage(msg.from, msg.m);
+        if (!msg.m || typeof msg.m !== 'object' || typeof msg.m.t !== 'string') break;
+        if (this.viewers.has(msg.from)) {
+          if (msg.m.t === 'watch') this.onViewerWatch(msg.from);
+        } else {
+          this.onMessage(msg.from, msg.m as ControllerToDisplay);
+        }
         break;
       case 'relay.error':
         this.error = msg.message;
@@ -162,6 +188,16 @@ export class RelayClient {
     this.sendRaw({ t: 'relay.to', to, m: message });
   }
 
+  /** Nachricht an alle Fernsicht-Bildschirme (immer über den Server, sie ist klein). */
+  sendViewers(message: DisplayToViewer): void {
+    if (this.viewers.size > 0) this.sendRaw({ t: 'relay.to', to: 'viewers', m: message });
+  }
+
+  /** WebRTC-Signaling an ein Handy oder einen Fernsicht-Bildschirm. */
+  signal(to: PlayerId, data: RelaySignal['data']): void {
+    this.sendRaw({ t: 'relay.signal', to, data });
+  }
+
   /** Läuft die Verbindung zu diesem Handy direkt (WebRTC) oder über den Server? */
   transport(id: PlayerId): Transport {
     return this.usable(this.peers.get(id)) ? 'webrtc' : 'ws';
@@ -176,7 +212,7 @@ export class RelayClient {
       this.closePeer(from);
       let pc: RTCPeerConnection;
       try {
-        pc = new RTCPeerConnection(RTC_CONFIG);
+        pc = new RTCPeerConnection({ iceServers: this.ice });
       } catch {
         return;
       }

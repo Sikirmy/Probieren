@@ -67,6 +67,7 @@ import { disposeObject } from '../render/dispose';
 import { GolferView } from '../render/GolferView';
 import { ItemViews } from '../render/ItemViews';
 import { spareRect, viewLayout } from '../render/layout';
+import { ViewerHub } from '../net/ViewerHub';
 import { LobbyScene } from '../render/LobbyScene';
 import { OverviewCamera } from '../render/OverviewCamera';
 import { Particles } from '../render/Particles';
@@ -166,6 +167,10 @@ export class Game {
   private readonly blobs = new BlobShadows(MAX_PLAYERS * 2);
   private readonly intents = new Map<PlayerId, PlayerIntent>();
   private readonly relay = new RelayClient();
+  /** Fernsicht: Bild und Ton an Bildschirme zu Hause. */
+  private readonly viewerHub: ViewerHub;
+  /** Zuletzt an die Fernsicht gemeldete Kachel-Aufteilung (bei Änderung sofort neu schicken). */
+  private viewKey = '';
   private readonly roster = new Roster();
   private readonly remotes = new Map<PlayerId, Remote>();
   private readonly bots = new Map<PlayerId, BotBrain>();
@@ -246,6 +251,12 @@ export class Game {
     };
     this.relay.onClientLeft = (id, reason) => this.onPhoneLeft(id, reason);
     this.relay.onMessage = (from, message) => this.onPhoneMessage(from, message);
+    this.viewerHub = new ViewerHub(this.relay, canvas, () => this.sound.streamTrack());
+    const watch = this.relay.onViewerWatch;
+    this.relay.onViewerWatch = (id) => {
+      watch(id);
+      this.viewKey = '';
+    };
     try {
       // Neu geladenes Display: Der bisherige VIP soll sein Amt behalten.
       this.roster.formerVip = sessionStorage.getItem(VIP_KEY);
@@ -256,6 +267,11 @@ export class Game {
   }
 
   // ───────────────────────── Zugriff für Konsole und automatisierte Tests ─────────────────────────
+
+  /** Fernsicht: Verbindungszustand je Bildschirm zu Hause (Konsole, Tests). */
+  get viewerStates(): Record<string, string> {
+    return this.viewerHub.states();
+  }
 
   /** Simulation des aktuellen Lochs. */
   get world(): SimWorld {
@@ -752,6 +768,7 @@ export class Game {
       .filter((view) => view.rig !== null)
       .map((view) => ({
         camera: (view.rig as CameraRig).camera,
+        playerId: view.seat.id,
         focus: () => view.player.pos,
         prepare: () => {
           this.course.setActiveCheckpoint(view.player.checkpoint);
@@ -987,7 +1004,9 @@ export class Game {
     if (this.slowTimer >= 1) {
       this.slowTimer = 0;
       this.everySecond();
+      this.viewKey = '';
     }
+    this.sendView();
 
     if (this.phase === 'lobby') this.updateLobby(dt);
     else this.updateViews(dt, this.accumulator / TICK);
@@ -1305,6 +1324,47 @@ export class Game {
         break;
     }
     this.hud.setFinal(final, label);
+  }
+
+  /**
+   * Fernsicht: Phase, Uhr, Spieler und Kachel-Aufteilung – jede Sekunde und sofort, wenn sich die Aufteilung
+   * ändert (Vorschau vorbei, Spieler eingelocht, Kamera umgeschaltet).
+   */
+  private sendView(): void {
+    if (this.relay.viewers.size === 0) return;
+    const views = this.stage.views;
+    const key = `${this.matchPhase()}|${views.map((v) => v.playerId ?? '-').join(',')}`;
+    if (key === this.viewKey) return;
+    this.viewKey = key;
+    const rects = viewLayout(views.length);
+    const round3 = (v: number) => Math.round(v * 1000) / 1000;
+    const tiles = views.map((view, i) => ({
+      id: view.playerId ?? null,
+      x: round3(rects[i]?.x ?? 0),
+      y: round3(rects[i]?.y ?? 0),
+      w: round3(rects[i]?.w ?? 1),
+      h: round3(rects[i]?.h ?? 1),
+    }));
+    const match = this.match;
+    let label = 'Lobby – gleich geht es los';
+    if (match) {
+      const hole = `Loch ${match.holeIndex + 1}/${match.holeOrder.length} · Par ${this.sim.hole.par}`;
+      label =
+        match.phase === 'matchResult'
+          ? 'Endstand'
+          : match.phase === 'holeResult'
+            ? `${hole} · Ergebnis`
+            : this.flyover
+              ? `${hole} · Vorschau`
+              : `${hole} · ${formatTime(match.phase === 'holeIntro' ? this.timeLimit : this.phaseLeft())}`;
+    }
+    const players = this.roster.seats.map((seat) => ({
+      id: seat.id,
+      name: seat.name,
+      hex: PLAYER_COLORS[seat.color].hex,
+      points: match ? match.total(seat.id) : 0,
+    }));
+    this.relay.sendViewers({ t: 'view', phase: this.matchPhase(), label, players, tiles });
   }
 
   /** Schatten-Klecks auf den Boden unter einem Golfer oder Ball legen. */
