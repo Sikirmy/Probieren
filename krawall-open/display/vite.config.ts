@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => ({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         sicht: fileURLToPath(new URL('./sicht.html', import.meta.url)),
+        // Stilmuster von Wobble Fair: Modelle aus art/ ansehen (/stilmuster.html).
+        stilmuster: fileURLToPath(new URL('./stilmuster.html', import.meta.url)),
       },
     },
   },

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Wobble Fair Stilmuster</title>
+<meta name="claude:search" content="Drehbares 3D-Stilmuster für das Partyspiel Wobble Fair. Man schaut sich einen Rummelplatz auf einer schwebenden Insel, vier lustige Spielfiguren mit Bewegungen und Farben, eine Seifenkiste, Bäume und einen Splitscreen mit vier Kacheln an. Bunte Cartoon-Welt, Style Guide, Art Style Sample.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{--ink:#33232e;--creme:#fff0d2;--rot:#ee4b36;--senf:#ffb928;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#8fd6de;color:var(--ink);font:600 16px/1.4 Nunito,"Trebuchet MS",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;top:16px;left:20px;right:20px;pointer-events:none}
+h1{margin:0;font:400 clamp(28px,5vw,46px)/1.05 Chango,"Trebuchet MS",sans-serif;color:var(--rot)}
+header p{margin:8px 0 0;max-width:36ch;width:fit-content;background:rgb(255 240 210/.86);padding:7px 14px;border-radius:14px}
+footer{position:fixed;left:0;right:0;bottom:0;padding:12px 16px 16px;display:grid;gap:10px;justify-items:center;pointer-events:none}
+footer>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:auto}
+button{font:inherit;font-weight:800;min-height:44px;min-width:44px;padding:8px 16px;border:0;border-radius:22px;background:var(--creme);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 rgb(51 35 46/.28)}
+button[aria-pressed=true]{background:var(--rot);color:#fff}
+#extra button[aria-pressed=true]{background:var(--ink);color:var(--creme)}
+#extra button.farbe{width:44px;padding:0;background:var(--c);border:4px solid var(--creme)}
+#extra button.farbe[aria-pressed=true]{border-color:var(--ink);background:var(--c)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#kacheln{position:fixed;inset:0;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:6px;background:none;pointer-events:none}
+#kacheln div{padding:10px 12px;display:flex;align-items:start}
+#kacheln span{background:var(--c);color:#fff;font-weight:800;padding:4px 14px 4px 10px;border-radius:18px;display:flex;align-items:center;gap:7px;font-size:17px;text-shadow:0 1px 2px rgb(0 0 0/.35)}
+#kacheln svg{width:20px;height:20px;fill:#fff}
+.kreuz header,.kreuz #extra{display:none}
+#laden{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#8fd6de}
+#laden i{display:block;width:min(260px,70vw);height:14px;border-radius:7px;background:rgb(51 35 46/.2);overflow:hidden}
+#laden b{display:block;height:100%;width:3%;background:var(--rot);border-radius:7px}
+@media(max-width:600px){header{top:12px;left:16px}header p{font-size:15px}footer{padding:8px 8px 12px}button{padding:8px 13px}#kacheln span{font-size:14px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><h1>Wobble Fair</h1><p id="text">Der Rummelplatz. Ziehen dreht die Ansicht, Antippen stupst eine Figur an.</p></header>
+<div id="kacheln" hidden></div>
+<footer><div id="extra"></div><div id="wahl"></div></footer>
+<div id="laden"><h1>Wobble Fair</h1><i><b id="balken"></b></i><span id="stand">Der Rummel wird aufgebaut …</span></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { clone as skelettKopie } from 'three/addons/utils/SkeletonUtils.js';
+
+const $ = (id) => document.getElementById(id);
+const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── Spieler: jede Farbe hat auch ein Symbol ──
+const SPIELER = [
+  { name: 'Stern', symbol: 'stern', farbe: '#e5402f', figur: 'lotte' },
+  { name: 'Tropfen', symbol: 'tropfen', farbe: '#2b78d8', figur: 'bruno' },
+  { name: 'Blitz', symbol: 'blitz', farbe: '#f7a90f', figur: 'kofi' },
+  { name: 'Herz', symbol: 'herz', farbe: '#8d49c4', figur: 'gerda' },
+];
+const SVG = {
+  stern: 'M12 1l3.2 7 7.6.8-5.7 5.1 1.6 7.5L12 17.6l-6.7 3.8 1.6-7.5L1.200 8.800l7.600-.8z',
+  tropfen: 'M12 1c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z',
+  blitz: 'M14 1L4 14h6l-2 9 11-14h-6z',
+  herz: 'M12 22C4 15 1 11 1 7a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 4-3 8-11 15z',
+};
+
+// ── Bühne ──
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch {
+  $('stand').textContent = 'Dieser Browser zeigt leider kein 3D (WebGL fehlt).';
+  throw new Error('WebGL fehlt');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.02;
+document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#f9e2bd', 34, 90);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.3;
+const sonne = new THREE.DirectionalLight('#ffe6bd', 3.1);
+sonne.castShadow = true;
+sonne.shadow.mapSize.set(2048, 2048);
+sonne.shadow.bias = -0.0004;
+sonne.shadow.normalBias = 0.03;
+sonne.shadow.radius = 5;
+scene.add(sonne, sonne.target, new THREE.HemisphereLight('#bfe9ff', '#d99a6a', 1.35));
+
+const himmel = new THREE.Mesh(
+  new THREE.SphereGeometry(120, 32, 24),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying float h;void main(){vec3 u=vec3(.33,.70,.80),m=vec3(.66,.88,.87),b=vec3(1.,.90,.72);vec3 c=mix(b,m,smoothstep(-.32,.06,h));c=mix(c,u,smoothstep(.02,.6,h));gl_FragColor=vec4(c,1.);}',
+  }),
+);
+scene.add(himmel);
+
+const insel = new THREE.Group();
+const studio = new THREE.Group();
+scene.add(insel, studio);
+{
+  const wolke = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 1, fog: false, emissive: '#ffe9cc', emissiveIntensity: 0.32 });
+  const kugel = new THREE.SphereGeometry(1, 20, 14);
+  for (const [x, y, z, s] of [[-24, 8, -26, 2.6], [20, 12, -34, 3.4], [3, 5, -42, 3], [-15, -6, -14, 2.2], [15, -7, -8, 2], [-34, 2, -8, 2.6], [34, 4, -14, 2.8], [0, -9, 4, 2.4]]) {
+    [[0, 0, 0, 1], [1.1, -0.15, 0.1, 0.75], [-1.15, -0.2, 0, 0.7], [0.45, 0.5, -0.1, 0.72], [1.9, -0.35, 0, 0.45], [-1.85, -0.4, 0.1, 0.4]].forEach(([a, b, c, r]) => {
+      const m = new THREE.Mesh(kugel, wolke);
+      m.position.set(x + a * s, y + b * s, z + c * s);
+      m.scale.set(r * s, r * s * 0.82, r * s * 0.8);
+      insel.add(m);
+    });
+  }
+  // Studioboden: läuft weich in den Hintergrund aus.
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.45, '#e8e8e8');
+  g.addColorStop(1, '#000');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 256, 256);
+  const boden = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: '#f3d6a4', roughness: 0.95, alphaMap: Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.NoColorSpace }), transparent: true }));
+  boden.rotation.x = -Math.PI / 2;
+  boden.receiveShadow = true;
+  studio.add(boden);
+}
+
+const kamera = new THREE.PerspectiveCamera(34, 1, 0.1, 260);
+const orbit = new OrbitControls(kamera, canvas);
+orbit.enableDamping = true;
+orbit.enablePan = false;
+orbit.maxPolarAngle = 1.62;
+
+// ── Laden ──
+const LEUTE = { lotte: 'Lotte', bruno: 'Bruno', kofi: 'Kofi', gerda: 'Oma Gerda' };
+const DATEIEN = [...Object.keys(LEUTE), 'seifenkiste', 'baeume', 'szene'];
+const bytes = {};
+const lader = new GLTFLoader();
+const laden = (name) => new Promise((ok, fehl) => lader.load(`models/${name}.glb`, ok, (e) => {
+  bytes[name] = e.loaded;
+  const mb = Object.values(bytes).reduce((a, b) => a + b, 0) / 1e6;
+  $('stand').textContent = `Der Rummel wird aufgebaut … ${mb.toFixed(1).replace('.', ',')} MB`;
+}, fehl)).then((g) => { $('balken').style.width = `${(++fertig / DATEIEN.length) * 100}%`; return g; });
+let fertig = 0;
+let modelle;
+try {
+  modelle = Object.fromEntries((await Promise.all(DATEIEN.map(laden))).map((g, i) => [DATEIEN[i], g]));
+} catch (e) {
+  $('stand').textContent = 'Die Modelle liessen sich nicht laden. Bitte die Seite neu öffnen.';
+  throw e;
+}
+
+/** Oberflächen: [Rauheit, Stoffschimmer]. Alles matt, nur Augen und Metall glänzen. */
+const FLAECHE = { spieler: [0.86, 0.35], stoff: [0.88, 0.35], haut: [0.58, 0.12], haar: [0.62, 0.25], auge: [0.08, 0], laub: [0.9, 0.2], bemalt: [0.82, 0], metall: [0.34, 0], licht: [0.5, 0] };
+const vorrat = new Map();
+function stoff(alt, farben) {
+  const key = alt.name + (farben[alt.name] ?? '');
+  if (!vorrat.has(key)) {
+    const [rauh, schimmer] = FLAECHE[alt.name] ?? FLAECHE.bemalt;
+    const m = new THREE.MeshPhysicalMaterial({ name: alt.name, vertexColors: true, roughness: rauh, sheen: schimmer, sheenRoughness: 0.6, sheenColor: '#ffe2c8', metalness: alt.name === 'metall' ? 0.55 : 0 });
+    if (farben[alt.name]) m.color.set(farben[alt.name]);
+    if (alt.name === 'licht') { m.emissive.set('#ffb648'); m.emissiveIntensity = 0.75; }
+    vorrat.set(key, m);
+  }
+  return vorrat.get(key);
+}
+function anmalen(obj, farben = {}) {
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    o.userData.stoff ??= o.material;
+    o.material = stoff(o.userData.stoff, farben);
+  });
+}
+const nurSymbol = (obj, symbol) => obj.traverse((o) => { if (o.name.startsWith('symbol_')) o.visible = o.name.startsWith(`symbol_${symbol}`); });
+
+class Figur {
+  constructor(spieler, name = spieler.figur, gross = 1.2) {
+    this.obj = new THREE.Group();
+    this.obj.scale.setScalar(gross);
+    this.mensch(name, spieler);
+  }
+  /** Eine andere Person einsetzen. */
+  mensch(name, spieler = this.spieler) {
+    this.name = name;
+    const alt = this.grund ?? 'stand';
+    this.obj.clear();
+    this.korper = skelettKopie(modelle[name].scene);
+    this.korper.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    this.obj.add(this.korper);
+    this.beinhoehe = this.korper.getObjectByName('huefte').position.y;
+    this.mixer = new THREE.AnimationMixer(this.korper);
+    this.akt = Object.fromEntries(modelle[name].animations.map((a) => [a.name, this.mixer.clipAction(a)]));
+    this.akt.treffer.setLoop(THREE.LoopOnce);
+    this.mixer.addEventListener('finished', () => { this.mund(false); this.spiel(this.grund); });
+    this.jetzt = null;
+    this.kleid(spieler);
+    this.mund(false);
+    this.spiel(alt, 0);
+    this.mixer.update(Math.random() * 3);
+  }
+  kleid(spieler) {
+    this.spieler = spieler;
+    anmalen(this.korper, { spieler: spieler.farbe });
+    nurSymbol(this.korper, spieler.symbol);
+  }
+  mund(oh) {
+    this.korper.traverse((o) => { if (o.name.startsWith('mund_')) o.visible = o.name.startsWith(oh ? 'mund_oh' : 'mund_froh'); });
+  }
+  spiel(name, blende = 0.18) {
+    if (name !== 'treffer') this.grund = name;
+    const neu = this.akt[name];
+    if (this.jetzt === neu && name !== 'treffer') return;
+    if (this.jetzt !== neu) this.jetzt?.fadeOut(blende);
+    this.mund(name === 'treffer');
+    neu.reset().fadeIn(blende).play();
+    this.jetzt = neu;
+  }
+  update(dt, tempo = 1) {
+    this.mixer.update(dt * tempo);
+  }
+}
+
+class Kiste {
+  constructor(spieler) {
+    this.obj = modelle.seifenkiste.scene.clone();
+    this.raeder = ['rad_vl', 'rad_vr', 'rad_hl', 'rad_hr'].map((n) => this.obj.getObjectByName(n));
+    this.fahrer = new Figur(spieler);
+    this.fahrer.spiel('fahren', 0);
+    this.fahrer.obj.position.set(0, 0.6 - this.fahrer.beinhoehe * 1.2, -0.5);
+    this.obj.add(this.fahrer.obj);
+    this.kleid(spieler);
+  }
+  kleid(spieler) {
+    this.spieler = spieler;
+    this.fahrer.obj.removeFromParent();
+    anmalen(this.obj, { spieler: spieler.farbe });
+    nurSymbol(this.obj, spieler.symbol);
+    this.obj.add(this.fahrer.obj);
+    this.fahrer.kleid(spieler);
+  }
+  update(dt, v = 0) {
+    for (const r of this.raeder) r.rotation.x += (v * dt) / (r.name.includes('_h') ? 0.39 : 0.3);
+    this.fahrer.update(dt);
+  }
+}
+
+// ── Rummelplatz ──
+insel.add(modelle.szene.scene);
+anmalen(modelle.szene.scene);
+modelle.szene.scene.updateMatrixWorld(true);
+const boden = modelle.szene.scene.getObjectByName('Boden');
+const strahl = new THREE.Raycaster();
+const hoehe = (x, z) => {
+  strahl.set(new THREE.Vector3(x, 8, z), new THREE.Vector3(0, -1, 0));
+  return strahl.intersectObject(boden)[0]?.point.y ?? 0;
+};
+const radObj = modelle.szene.scene.getObjectByName('rad');
+const gondeln = [...Array(8)].map((_, i) => modelle.szene.scene.getObjectByName(`gondel_${i}`));
+const ballons = modelle.szene.scene.getObjectByName('ballons');
+const nachbarn = [1, 2, 3].map((i) => modelle.szene.scene.getObjectByName(`insel_${i}`));
+const nachbarY = nachbarn.map((n) => n.position.y);
+
+// Rundkurs um die Mitte
+const RUND = [...Array(120)].map((_, i) => {
+  const a = (i / 120) * Math.PI * 2;
+  const x = 0.4 + 2.75 * Math.cos(a), z = 2.35 - 1.8 * Math.sin(a);
+  return new THREE.Vector3(x, hoehe(x, z), z);
+});
+const kurve = new THREE.CatmullRomCurve3(RUND, true);
+const laenge = kurve.getLength();
+function aufKurs(obj, s) {
+  const u = (((s / laenge) % 1) + 1) % 1;
+  const p = kurve.getPointAt(u), t = kurve.getTangentAt(u);
+  obj.position.copy(p);
+  obj.rotation.set(0, Math.atan2(t.x, t.z), 0);
+}
+
+const kart = new Kiste(SPIELER[2]);
+insel.add(kart.obj);
+const leute = [SPIELER[0], SPIELER[1], SPIELER[3]].map((s, i) => {
+  const f = new Figur(s, s.figur, 1.45);
+  const [x, z, r] = [[-1.3, 2.7, 0.3], [0, 2.5, 0], [1.3, 2.75, -0.3]][i];
+  f.obj.position.set(x, hoehe(x, z), z);
+  f.obj.rotation.y = r;
+  insel.add(f.obj);
+  return f;
+});
+leute[0].spiel('winken');
+leute[1].spiel('tanz');
+const laeufer = SPIELER.map((s) => { const f = new Figur(s, s.figur, 1.4); f.spiel('lauf', 0); f.obj.visible = false; insel.add(f.obj); return f; });
+
+// ── Studio ──
+const held = new Figur(SPIELER[0]);
+const reihe = [['lotte', -1.35, 'winken'], ['bruno', -0.42, 'stand'], ['kofi', 0.55, 'stand'], ['gerda', 1.4, 'stand']].map(([n, x, b]) => {
+  const f = new Figur(SPIELER.find((s) => s.figur === n));
+  f.obj.position.x = x;
+  f.obj.rotation.y = -x * 0.16;
+  f.spiel(b, 0);
+  studio.add(f.obj);
+  return f;
+});
+const schaukiste = new Kiste(SPIELER[2]);
+const baeume = modelle.baeume.scene;
+anmalen(baeume);
+baeume.scale.setScalar(0.92);
+baeume.position.x = -0.45;
+studio.add(held.obj, schaukiste.obj, baeume);
+
+// ── Ansichten ──
+let ansicht;
+const knopf = (text, an, tun, farbe) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  if (farbe) { b.className = 'farbe'; b.style.setProperty('--c', farbe); b.setAttribute('aria-label', text); } else b.textContent = text;
+  b.setAttribute('aria-pressed', an);
+  b.addEventListener('click', tun);
+  return b;
+};
+const farbKnoepfe = (ding) => SPIELER.map((s) => knopf(s.name, ding.spieler === s, () => { ding.kleid(s); extra(); }, s.farbe));
+const BEWEGUNG = { stand: 'Stehen', lauf: 'Rennen', winken: 'Winken', tanz: 'Tanzen', jubel: 'Jubeln', treffer: 'Treffer' };
+const ANSICHTEN = {
+  alle: { knopf: 'Figuren', text: 'Lotte, Bruno, Kofi und Oma Gerda. Ziehen dreht, Antippen stupst an.', pos: [0.4, 1.35, 5.6], ziel: [0, 0.82, 0], nah: 2.2, fern: 12, breit: 4.3 },
+  figur: { knopf: 'Einzeln', text: 'Jede Person bewegt sich gleich, sieht aber anders aus.', pos: [1.1, 1.45, 5], ziel: [0, 0.95, 0], nah: 1.3, fern: 9, breit: 2.6, extra: () => [
+    ...Object.entries(LEUTE).map(([k, t]) => knopf(t, held.name === k, () => { held.mensch(k); extra(); })),
+    ...Object.entries(BEWEGUNG).map(([k, t]) => knopf(t, held.grund === k, () => { held.spiel(k); extra(); })), ...farbKnoepfe(held)] },
+  rummel: { knopf: 'Rummelplatz', text: 'Der Rummelplatz. Ziehen dreht die Ansicht, Antippen stupst eine Figur an.', pos: [2.2, 5.4, 17.5], ziel: [0, 1.7, -0.6], nah: 7, fern: 30, breit: 13 },
+  kiste: { knopf: 'Seifenkiste', text: 'Die Seifenkiste für das Rennen: Bretter, ein halbes Fass und viel Mut.', pos: [4.2, 2.6, 6.4], ziel: [0, 0.95, 0], nah: 3, fern: 13, breit: 4.4, extra: () => farbKnoepfe(schaukiste) },
+  baeume: { knopf: 'Bäume', text: 'Bäume und Büsche aus dem Baukasten. Jeder kommt in vielen Varianten.', pos: [0.8, 2.6, 10], ziel: [0, 1.5, 0], nah: 4, fern: 16, breit: 7 },
+  vier: { knopf: '4 Kacheln' },
+};
+function extra() {
+  $('extra').replaceChildren(...(ANSICHTEN[ansicht].extra?.() ?? []));
+}
+function zeige(name) {
+  ansicht = name;
+  const a = ANSICHTEN[name];
+  const draussen = name === 'rummel' || name === 'vier';
+  insel.visible = draussen;
+  studio.visible = !draussen;
+  held.obj.visible = name === 'figur';
+  reihe.forEach((f) => (f.obj.visible = name === 'alle'));
+  schaukiste.obj.visible = name === 'kiste';
+  baeume.visible = name === 'baeume';
+  kart.obj.visible = name === 'rummel';
+  leute.forEach((f) => (f.obj.visible = name === 'rummel'));
+  laeufer.forEach((f) => (f.obj.visible = name === 'vier'));
+  if (name === 'vier') sichtPruefen();
+  $('kacheln').hidden = name !== 'vier';
+  document.body.classList.toggle('kreuz', name === 'vier');
+  $('text').textContent = a.text ?? '';
+  const g = draussen ? 11.5 : 4.5;
+  Object.assign(sonne.shadow.camera, { left: -g, right: g, top: g, bottom: -g, near: 1, far: 50 });
+  sonne.shadow.camera.updateProjectionMatrix();
+  sonne.position.set(9, 15, 10).multiplyScalar(draussen ? 1.3 : 0.8);
+  orbit.enabled = name !== 'vier';
+  $('wahl').replaceChildren(...Object.entries(ANSICHTEN).map(([k, v]) => knopf(v.knopf, k === name, () => zeige(k))));
+  extra();
+  rahmen();
+}
+/** Kamera so weit weg, dass das Motiv auch im Hochformat ganz aufs Bild passt. */
+function rahmen() {
+  const a = ANSICHTEN[ansicht];
+  if (!a.pos) return;
+  const ziel = new THREE.Vector3(...a.ziel), weg = new THREE.Vector3(...a.pos).sub(ziel);
+  const asp = innerWidth / innerHeight;
+  const noetig = a.breit / 2 / (Math.tan(THREE.MathUtils.degToRad(17)) * asp);
+  weg.setLength(Math.max(weg.length(), noetig * 1.05));
+  orbit.minDistance = a.nah;
+  orbit.maxDistance = Math.max(a.fern, weg.length() * 1.2);
+  orbit.target.copy(ziel);
+  kamera.position.copy(ziel).add(weg);
+  orbit.update();
+}
+function groesse() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  kamera.aspect = innerWidth / innerHeight;
+  kamera.updateProjectionMatrix();
+}
+addEventListener('resize', () => { groesse(); rahmen(); });
+
+$('kacheln').innerHTML = SPIELER.map((s) => `<div><span style="--c:${s.farbe}"><svg viewBox="0 0 24 24"><path d="${SVG[s.symbol]}"/></svg>${s.name}</span></div>`).join('');
+
+// Antippen: Figur anstupsen
+let start = null;
+canvas.addEventListener('pointerdown', (e) => (start = [e.clientX, e.clientY]));
+canvas.addEventListener('pointerup', (e) => {
+  if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 8 || ansicht === 'vier') return;
+  strahl.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), kamera);
+  const kandidaten = (ansicht === 'rummel' ? leute : ansicht === 'alle' ? reihe : ansicht === 'figur' ? [held] : []);
+  const box = new THREE.Box3();
+  const punkt = new THREE.Vector3();
+  const treffer = kandidaten.filter((f) => {
+    box.setFromCenterAndSize(f.obj.position.clone().add(new THREE.Vector3(0, 0.95, 0)), new THREE.Vector3(1.1, 1.9, 1));
+    return strahl.ray.intersectBox(box, punkt);
+  }).sort((a, b) => a.obj.position.distanceTo(kamera.position) - b.obj.position.distanceTo(kamera.position))[0];
+  if (treffer) { treffer.spiel('treffer', 0.05); extra(); }
+});
+
+// ── Lauf ──
+// Vorab prüfen, wie weit die Kamera hinter dem Läufer stehen darf, ohne dass etwas im Weg ist.
+const sicht = [];
+const ziel2 = new THREE.Vector3();
+function sichtPruefen() {
+  if (sicht.length) return;
+  const hindernisse = [modelle.szene.scene.getObjectByName('Kulisse'), ballons];
+  const roh = RUND.map((_, i) => {
+    const u = i / RUND.length, p = kurve.getPointAt(u), t = kurve.getTangentAt(u).setY(0).normalize();
+    const von = p.clone().add(new THREE.Vector3(0, 1.3, 0));
+    const ziel = p.clone().addScaledVector(t, -KAM.weit).add(new THREE.Vector3(0, KAM.hoch, 0));
+    const weg = ziel.sub(von), l = weg.length();
+    weg.normalize();
+    strahl.far = l + 0.8;
+    const quer = new THREE.Vector3(-t.z, 0, t.x);
+    // Drei Strahlen nebeneinander, damit auch schmale Dinge knapp neben der Mitte zählen.
+    const hit = [-0.7, 0, 0.7].flatMap((o) => {
+      strahl.set(von, ziel2.copy(weg).multiplyScalar(l).addScaledVector(quer, o).normalize());
+      return strahl.intersectObjects(hindernisse, false).slice(0, 1);
+    }).sort((x, y) => x.distance - y.distance)[0];
+    strahl.far = Infinity;
+    return hit ? Math.max(0.55, (hit.distance - 0.8) / l) : 1;
+  });
+  const n = roh.length;
+  const eng = roh.map((_, i) => Math.min(...[...Array(11)].map((_, k) => roh[(i + k - 5 + n) % n])));
+  eng.forEach((_, i) => sicht.push([...Array(11)].reduce((a, _, k) => a + eng[(i + k - 5 + n) % n], 0) / 11));
+}
+const KAM = { weit: 4.4, hoch: 3 };
+const kachelKamera = SPIELER.map(() => new THREE.PerspectiveCamera(52, 1, 0.1, 260));
+let s = 0;
+function schritt(dt, zeit) {
+  if (insel.visible) {
+    const t = ruhig ? 0 : zeit;
+    radObj.rotation.z = t * 0.16;
+    gondeln.forEach((g, i) => (g.rotation.z = -t * 0.16 + 0.07 * Math.sin(t * 1.3 + i)));
+    ballons.rotation.z = 0.06 * Math.sin(t * 0.9);
+    ballons.rotation.x = 0.05 * Math.sin(t * 1.2 + 1);
+    nachbarn.forEach((n, i) => (n.position.y = nachbarY[i] + 0.25 * Math.sin(t * 0.5 + i * 2)));
+    if (!ruhig) s += dt * 2.6;
+    if (ansicht === 'rummel') {
+      aufKurs(kart.obj, s);
+      kart.update(ruhig ? 0 : dt, 2.6);
+      leute.forEach((f) => f.update(dt));
+    } else {
+      laeufer.forEach((f, i) => {
+        aufKurs(f.obj, s * 1.05 + (i * laenge) / 4);
+        f.update(ruhig ? 0 : dt, 1.15);
+        const k = kachelKamera[i], r = f.obj.rotation.y;
+const q = sicht[Math.floor((((s * 1.05 + (i * laenge) / 4) / laenge) % 1) * sicht.length)] ?? 1;
+        k.position.set(f.obj.position.x - Math.sin(r) * KAM.weit * q, f.obj.position.y + 1.3 + (KAM.hoch - 1.3) * (0.6 + 0.4 * q), f.obj.position.z - Math.cos(r) * KAM.weit * q);
+        k.lookAt(f.obj.position.x + Math.sin(r) * 1.5, f.obj.position.y + 1.1, f.obj.position.z + Math.cos(r) * 1.5);
+      });
+    }
+  } else {
+    held.update(dt);
+    reihe.forEach((f) => f.update(dt));
+    schaukiste.update(ruhig ? 0 : dt, ansicht === 'kiste' ? 1.2 : 0);
+  }
+}
+function malen() {
+  if (ansicht !== 'vier') {
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+    orbit.update();
+    himmel.position.copy(kamera.position);
+    renderer.render(scene, kamera);
+    return;
+  }
+  const w = innerWidth, h = innerHeight, b = (w - 6) / 2, c = (h - 6) / 2;
+  renderer.setScissorTest(false);
+  renderer.setClearColor('#fff0d2');
+  renderer.clear();
+  renderer.setScissorTest(true);
+  kachelKamera.forEach((k, i) => {
+    const x = (i % 2) * (b + 6), y = i < 2 ? c + 6 : 0;
+    k.aspect = b / c;
+    k.updateProjectionMatrix();
+    renderer.setViewport(x, y, b, c);
+    renderer.setScissor(x, y, b, c);
+    himmel.position.copy(k.position);
+    renderer.shadowMap.autoUpdate = i === 0;
+    renderer.render(scene, k);
+  });
+  renderer.shadowMap.autoUpdate = true;
+}
+groesse();
+zeige('alle');
+const uhr = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(uhr.getDelta(), 0.05);
+  schritt(dt, uhr.elapsedTime);
+  malen();
+});
+$('laden').remove();
+window.muster = { zeige, held, reihe, renderer, kamera, orbit, schritt, malen };
+</script>
+</body>
+</html>
