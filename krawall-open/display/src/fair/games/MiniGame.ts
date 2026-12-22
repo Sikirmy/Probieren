@@ -22,7 +22,7 @@ export interface FairInput {
   b: boolean;
   /** Ducken bzw. rutschen. */
   c: boolean;
-  ev: { e: FairEventKind; x?: number; y?: number; v?: number }[];
+  ev: { e: FairEventKind; x?: number; y?: number; v?: number; d?: string }[];
 }
 
 export const idle = (): FairInput => ({ mx: 0, my: 0, ax: 0, ay: 0, tx: 0, ty: 0, sensor: false, a: false, b: false, c: false, ev: [] });

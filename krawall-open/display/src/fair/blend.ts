@@ -3,7 +3,7 @@
 import { angleDiff } from '@krawall/shared';
 
 /** Diese Zahlen sind stetige Grössen; alles andere (Punkte, Leben …) springt. */
-const SMOOTH = new Set(['x', 'y', 'z', 's', 'd', 'h', 'ox', 'oz', 'pit', 'duck', 'act', 'ch', 'tip', 'fat', 'st', 'v', 't', 'pt', 'r', 'left']);
+const SMOOTH = new Set(['x', 'y', 'z', 's', 'd', 'h', 'ox', 'oz', 'pit', 'duck', 'act', 'ch', 'tip', 'fat', 'st', 'v', 'st1', 't', 'pt', 'r', 'left']);
 /** Grössere Sprünge sind Versetzen (Neustart, Rückkehr), kein Laufen. */
 const JUMP = 4;
 

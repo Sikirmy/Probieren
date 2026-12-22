@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MiniId, PersonId } from '@krawall/shared';
+import { INK, cleanSketch, doodle, packLines, readLines, traitsOf } from '@krawall/shared';
+import type { MiniId, PersonId, Pt } from '@krawall/shared';
 import { GAMES } from '../src/fair/games';
 import { idle } from '../src/fair/games/MiniGame';
 import type { FairInput, MiniGame } from '../src/fair/games/MiniGame';
@@ -11,6 +12,10 @@ import type { Tomaten } from '../src/fair/games/tomaten';
 import type { Rennen } from '../src/fair/games/rennen';
 import type { Duell } from '../src/fair/games/duell';
 import type { Kellner } from '../src/fair/games/kellner';
+import type { Kritzel } from '../src/fair/games/kritzel';
+import { BOOT } from '../src/fair/games/angeln';
+import type { Angeln } from '../src/fair/games/angeln';
+import type { Tresor } from '../src/fair/games/tresor';
 
 const DT = 1 / 60;
 const make = <T extends MiniGame>(id: MiniId, humans: number, bots: number, seed = 1): T =>
@@ -41,7 +46,7 @@ function finite(v: unknown): boolean {
 }
 
 describe('Jedes Minispiel läuft mit Bots bis zum Ende', () => {
-  const max: Record<MiniId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96 };
+  const max: Record<MiniId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96, kritzel: 175, angeln: 82, tresor: 82 };
   for (const id of Object.keys(GAMES) as MiniId[]) {
     for (const n of [2, 3, 4, 8]) {
       it(`${id} mit ${n} Bots`, () => {
@@ -515,5 +520,147 @@ describe('Kellner-Chaos', () => {
     expect(Math.hypot(b.x + 1.4, b.z - 2.1)).toBeGreaterThan(0.7);
     expect(a.n).toBe(3);
     expect(b.n).toBeLessThan(7);
+  });
+});
+
+describe('Kritzelkampf', () => {
+  const circle = (r: number, spikes = 0): Pt[] => [...Array(25)].map((_, i) => {
+    const w = (i / 24) * Math.PI * 2;
+    const k = r * (spikes && i % 2 ? 1 + spikes : 1);
+    return [32 + Math.cos(w) * k, 30 + Math.sin(w) * k];
+  });
+  it('Zeichnungen überstehen Packen und Lesen, Unsinn wird abgelehnt', () => {
+    const lines: Pt[][] = [[[1, 2], [30, 40], [63, 0]], [[5, 5], [6, 9]]];
+    expect(readLines(packLines(lines))).toEqual(lines);
+    expect(cleanSketch(packLines(lines))).toBe(packLines(lines));
+    for (const bad of [7, null, '<b>', 'ABC', 'A'.repeat(900)]) expect(cleanSketch(bad)).toBeNull();
+    const zigzag = [...Array(12)].map((_, i) => [i % 2 ? 63 : 0, i] as Pt);
+    expect(12 * 63).toBeGreaterThan(INK);
+    expect(cleanSketch(packLines([zigzag]))).toBeNull();
+  });
+  it('Zacken stechen, Bauch hält aus, Beine laufen – und die Summe ist immer gleich', () => {
+    const legs = [0, 1, 2, 3].map((i) => [[20 + i * 8, 36], [20 + i * 8, 60]] as Pt[]);
+    const [fat, spiky, leggy] = [[circle(22)], [circle(12, 0.8)], [circle(8), ...legs]].map(traitsOf);
+    expect(fat.speck).toBeGreaterThan(Math.max(spiky.speck, leggy.speck));
+    expect(spiky.zacken).toBeGreaterThan(Math.max(fat.zacken, leggy.zacken));
+    expect(leggy.beine).toBeGreaterThan(Math.max(fat.beine, spiky.beine));
+    let r = 0;
+    for (const t of [fat, spiky, leggy, ...[...Array(12)].map(() => traitsOf(readLines(doodle(() => (r = (r + 0.37) % 1)))))]) expect(t.zacken + t.speck + t.beine).toBeCloseTo(12, 0);
+  });
+  it('alle Bot-Zeichnungen sind erlaubt', () => {
+    let r = 0;
+    for (let i = 0; i < 40; i++) expect(cleanSketch(doodle(() => (r = (r + 0.31) % 1)))).toBeTruthy();
+  });
+  it('gemaltes Bild zählt, wer nichts malt bekommt eines, und Rammen tut weh', () => {
+    const g = make<Kritzel>('kritzel', 2, 0);
+    const [a, b] = g.state.p;
+    const bild = packLines([circle(20)]);
+    let sent = false;
+    run(g, 40, (id) => {
+      const i = idle();
+      if (id === a.id && !sent) i.ev.push({ e: 'bild', d: bild });
+      if (id === a.id) sent = true;
+      return i;
+    }, 2);
+    expect(g.state.phase).toBe('kampf');
+    expect(a.bild).toBe(bild);
+    expect(b.bild.length).toBeGreaterThan(10);
+    g.state.gummi = null;
+    Object.assign(a, { x: -1.5, z: 0, a: Math.PI / 2, cd: 0 });
+    Object.assign(b, { x: 0.6, z: 0 });
+    const before = b.hp;
+    g.step(DT, (id) => ({ ...idle(), ev: id === a.id ? [{ e: 'a' }] : [] }));
+    for (let i = 0; i < 30; i++) g.step(DT, () => idle());
+    expect(b.hp).toBeLessThan(before - 5);
+    expect(a.hp).toBe(a.max);
+    expect(b.x).toBeGreaterThan(1.2);
+  });
+});
+
+describe('Angelkönig', () => {
+  /** Wirft auf einen Fisch direkt vor sich; `crank` entscheidet, wie gekurbelt wird. */
+  const fishing = (crank: (pulls: boolean) => number, kind = 2) => {
+    const g = make<Angeln>('angeln', 1, 0, 5);
+    const p = g.state.p[0];
+    g.state.f = [{ n: 999, k: kind, x: p.x, z: 1, a: 0 }];
+    // Sonst kämen neue Fische dazu.
+    g.state.f.push(...[...Array(12)].map((_, i) => ({ n: 1000 + i, k: BOOT, x: -8, z: 5.5, a: 0 })));
+    const seen = new Set<string>();
+    for (let i = 0; i < 60 * 25 && p.st !== 'fang' && !seen.has('pause'); i++) {
+      seen.add(p.st);
+      const inp = idle();
+      if ((p.st === 'ziel' && p.pt > 0.4) || (p.st === 'biss' && p.pt > 0.3)) inp.ev.push({ e: 'swing', v: 0.4 });
+      if (p.st === 'drill') inp.ax = crank(p.zieht) * DT;
+      g.step(DT, () => inp);
+      seen.add(p.st);
+    }
+    return { p, seen };
+  };
+  it('auswerfen, Biss abwarten, anreissen, kurbeln – Pausen beim Ziehen bringen den Hecht an Land', () => {
+    const { p, seen } = fishing((pulls) => (pulls ? 0 : 11));
+    expect([...seen]).toEqual(expect.arrayContaining(['wurf', 'wartet', 'biss', 'drill', 'fang']));
+    expect(p.kg).toBe(4);
+  });
+  it('stur weiterkurbeln zerreisst die Schnur', () => {
+    const { p } = fishing(() => 14);
+    expect(p.kg).toBe(0);
+    expect(p.st).toBe('pause');
+  });
+  it('wer den Schwimmer auf einen fremden Fisch wirft, klaut ihn', () => {
+    const g = make<Angeln>('angeln', 2, 0, 3);
+    const [a, b] = g.state.p;
+    g.state.f = [{ n: 999, k: 2, x: a.x, z: 1, a: 0 }];
+    const fx: string[] = [];
+    for (let i = 0; i < 60 * 20 && !fx.includes('geklaut'); i++) {
+      g.step(DT, (id) => {
+        const inp = idle();
+        const p = id === a.id ? a : b;
+        if (id === a.id && ((p.st === 'ziel' && p.pt > 0.4) || p.st === 'biss')) inp.ev.push({ e: 'swing', v: 0.4 });
+        if (id === b.id && a.st === 'drill' && p.st === 'ziel') {
+          p.a = Math.atan2(a.ox - b.x, a.oz - b.z);
+          inp.ev.push({ e: 'swing', v: 0.4 });
+        }
+        return inp;
+      });
+      g.state.f = g.state.f.filter((f) => f.n === 999);
+      fx.push(...g.fx.map((f) => f.k));
+      g.fx = [];
+    }
+    expect(fx).toContain('geklaut');
+    expect(b.st).toBe('drill');
+  });
+});
+
+describe('Tresorknacker', () => {
+  /** Dreht nur nach dem, was das Handy anzeigt: wird es kälter, andersherum. */
+  const byHeat = (g: Tresor, careful: boolean) => {
+    const p = g.state.p[0];
+    let last = 0;
+    let dir = 1;
+    return () => {
+      const inp = idle();
+      const w = g.warm(p);
+      if (w < last - 0.02) dir = -dir;
+      if (Math.abs(w - last) > 0.02) last = w;
+      if (w < 1 && !(careful && g.state.w.st !== 'geht')) inp.ax = dir * 1.3 * DT;
+      return inp;
+    };
+  };
+  it('mit der Anzeige am Handy allein findet man die Zahlen', () => {
+    const g = make<Tresor>('tresor', 1, 0, 4);
+    const { fx } = run(g, 90, byHeat(g, true), 1);
+    expect(g.state.p[0].auf).toBeGreaterThanOrEqual(3);
+    expect(fx.erwischt ?? 0).toBe(0);
+  });
+  it('wer weiterdreht, während der Wächter schaut, fliegt auf', () => {
+    const g = make<Tresor>('tresor', 1, 0, 4);
+    const { fx } = run(g, 90, byHeat(g, false), 1);
+    expect(fx.erwischt).toBeGreaterThan(1);
+  });
+  it('„Hatschi!“ weckt den Wächter sofort und geht nur mit Vorrat', () => {
+    const g = make<Tresor>('tresor', 1, 1, 4);
+    g.step(DT, () => ({ ...idle(), ev: [{ e: 'a' }] }));
+    expect(g.state.w.st).toBe('stutzt');
+    expect(g.state.p.map((p) => p.hat).sort()).toEqual([0, 1]);
   });
 });

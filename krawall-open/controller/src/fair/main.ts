@@ -72,7 +72,7 @@ function render(): void {
     pad = null;
   }
   document.body.classList.toggle('spielt', playing);
-  document.body.classList.toggle('quer', playing && (s!.game === 'rennen' || s!.game === 'tomaten' || s!.game === 'sumo' || s!.game === 'kellner'));
+  document.body.classList.toggle('quer', playing && (s!.game === 'rennen' || s!.game === 'tomaten' || s!.game === 'sumo' || s!.game === 'kellner' || s!.game === 'angeln'));
   page.hidden = playing;
   if (playing) {
     if (!pad || pad.game !== s!.game) {

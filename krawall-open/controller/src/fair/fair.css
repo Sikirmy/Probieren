@@ -150,6 +150,46 @@ body.spielt, body.spielt * { touch-action: none; }
 .kellner .tablett { position: absolute; left: 68%; top: 40%; width: min(34vh, 24vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: rgb(51 35 46 / .25); box-shadow: inset 0 0 0 5px rgb(255 255 255 / .5); }
 .kellner .tablett i { position: absolute; inset: 34%; border-radius: 50%; background: var(--papier); translate: calc(var(--x, 0) * 95%) calc(var(--y, 0) * 95%); }
 
+.kritzel .malfeld { display: none; position: absolute; inset: 0; z-index: 3; background: var(--c); align-items: center; justify-content: center; gap: 16px; padding: 10px; }
+.kritzel[data-mode=malen] .malfeld { display: flex; }
+.kritzel[data-mode=malen] .pad-kopf { z-index: 4; left: 13%; top: 24px; }
+.kritzel[data-mode=malen] .pad-kopf b { font-size: 2.6rem; }
+.kritzel[data-mode=fertig] .stick, .kritzel[data-mode=fertig] .taste { visibility: hidden; }
+.kritzel[data-mode=fertig] .pad-kopf { top: 38%; }
+.blatt { height: min(100%, 92vh); aspect-ratio: 1; border-radius: 18px; box-shadow: 0 6px 0 rgb(51 35 46 / .3); touch-action: none; }
+.malknopf { display: grid; gap: 12px; width: 150px; color: var(--ink); }
+.tinte { position: relative; height: 34px; border-radius: 17px; overflow: hidden; background: rgb(51 35 46 / .3); color: #fff; display: grid; place-items: center; isolation: isolate; }
+.tinte::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #2f4f8f; transform-origin: 0 50%; transform: scaleX(var(--voll, 1)); }
+
+.angeln .stick { width: 38%; }
+.angeln .schwung { position: absolute; inset: 0 0 0 40%; touch-action: none; border-left: 3px dashed rgb(255 255 255 / .35); display: grid; place-items: center; font: 400 1.6rem/1.2 Chango, sans-serif; text-align: center; padding: 60px 24px 20px; }
+.angeln[data-mode=biss] { background: var(--senf); color: var(--ink); }
+.angeln[data-mode=biss] .schwung { font-size: 2.4rem; animation: ruettel .12s infinite; }
+@keyframes ruettel { 50% { translate: 5px -4px; } }
+.angeln[data-mode=warten] .schwung { opacity: .6; }
+.angeln .kurbel { display: none; position: absolute; left: 68%; top: 56%; width: min(74vh, 48vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; touch-action: none; background: rgb(51 35 46 / .25); box-shadow: inset 0 0 0 16px rgb(255 255 255 / .35); rotate: var(--dreh, 0deg); }
+.angeln .kurbel::before { content: ''; position: absolute; left: 50%; top: 44%; width: 38%; height: 12%; border-radius: 1em; background: var(--papier); transform-origin: 0 50%; }
+.angeln .kurbel i { position: absolute; right: 2%; top: 36%; width: 28%; height: 28%; border-radius: 50%; background: var(--papier); box-shadow: 0 0 0 5px rgb(51 35 46 / .25); }
+.angeln[data-mode=kurbel] .kurbel, .angeln[data-mode=zieht] .kurbel { display: block; }
+.angeln[data-mode=kurbel] .stick, .angeln[data-mode=zieht] .stick, .angeln[data-mode=kurbel] .schwung, .angeln[data-mode=zieht] .schwung { display: none; }
+.angeln[data-mode=kurbel] { background: #3f9b3c; }
+.angeln[data-mode=zieht] { background: var(--rot); }
+.angeln[data-mode=zieht] .pad-kopf b, .angeln[data-mode=kurbel] .pad-kopf b { font-size: 2.2rem; }
+.angeln[data-mode=zieht] .pad-kopf, .angeln[data-mode=kurbel] .pad-kopf { left: 21%; top: 16%; }
+.angeln[data-mode=kurbel]::after, .angeln[data-mode=zieht]::after { content: 'Schnur'; position: absolute; left: 6%; bottom: 12%; width: 30%; height: 34px; border-radius: 17px; text-align: center; line-height: 34px; background: linear-gradient(90deg, #ff3a2a calc(var(--zug, 0) * 100%), rgb(51 35 46 / .35) 0); }
+
+.tresor { background: color-mix(in srgb, #ff5a1f calc(var(--warm, 0) * 100%), #34508f); transition: background .12s; }
+.tresor.hier { background: #ffb928; color: var(--ink); }
+.tresor[data-mode=still] { background: #7c1f2c; color: #fff; }
+.tresor .pad-kopf b { font-size: 1.8rem; }
+.tresor .schloss { position: absolute; left: 50%; top: 56%; width: min(72vh, 78vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; touch-action: none; rotate: var(--dreh, 0deg); background: radial-gradient(circle, var(--c) 0 27%, #33232e 27.5% 30%, var(--papier) 30.5% 92%, #33232e 92.5%); }
+.tresor .schloss i { position: absolute; left: 50%; top: 50%; width: 4px; height: 9%; margin-left: -2px; background: var(--ink); transform-origin: 50% 0; transform: rotate(calc(var(--i) * 15deg)) translateY(-490%); }
+.tresor .schloss i:nth-of-type(6n + 1) { width: 8px; margin-left: -4px; }
+.tresor .schloss i:first-of-type { background: var(--rot); }
+.tresor .schloss b { position: absolute; left: 44%; top: 27%; width: 12%; height: 46%; border-radius: 1em; background: var(--papier); }
+.tresor .taste.b { right: 4%; bottom: 7%; width: 112px; height: 112px; font-size: 1rem; background: rgb(255 248 232 / .55); }
+.tresor .taste.b::before { background: var(--creme); }
+
 body.blitz::after { content: ''; position: fixed; inset: 0; z-index: 30; background: #fff; pointer-events: none; animation: blitz .25s forwards; }
 @keyframes blitz { from { opacity: .75; } to { opacity: 0; } }
 
@@ -157,6 +197,12 @@ body.blitz::after { content: ''; position: fixed; inset: 0; z-index: 30; backgro
   body.quer::before { content: 'Dreh das Handy quer'; position: fixed; z-index: 25; left: 50%; top: 22%; translate: -50% 0; background: var(--ink); color: var(--creme); border-radius: 2em; padding: 10px 20px; white-space: nowrap; }
   .taste.a { width: 120px; height: 120px; }
   .taste.b { right: 5%; bottom: calc(9% + 136px); }
+  .kritzel .malfeld { flex-direction: column; }
+  .blatt { height: auto; width: min(100%, 62vh); }
+  .malknopf { grid-template-columns: 1fr 1fr 1fr; width: 100%; }
+  .tinte { grid-column: 1 / -1; }
+  .kritzel[data-mode=malen] .pad-kopf { left: 50%; top: 2%; }
+  .tresor .schloss { top: 46%; }
 }
 @media (max-height: 340px) {
   .taste.a { width: 124px; height: 124px; }

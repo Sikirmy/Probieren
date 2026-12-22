@@ -196,3 +196,29 @@ export function ring(inner: number, outer: number, color: string, opacity = 0.9)
   m.userData.own = true;
   return m;
 }
+
+/** Balken über einer Figur (Leben, Spannung). Schaut immer zur Kamera. */
+export class Gauge {
+  readonly root = new THREE.Group();
+  private readonly fill: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+
+  constructor(private readonly w = 1.2, h = 0.16, color = '#6fdc4b') {
+    const plane = (pw: number, ph: number, c: string, order: number) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, fog: false, toneMapped: false }));
+      m.renderOrder = order;
+      m.userData.own = true;
+      this.root.add(m);
+      return m;
+    };
+    plane(w + 0.08, h + 0.08, '#33232e', 21);
+    this.fill = plane(w, h, color, 22);
+  }
+
+  set(v: number, cam: THREE.Camera, color?: string): void {
+    const k = Math.min(1, Math.max(0.001, v));
+    this.fill.scale.x = k;
+    this.fill.position.x = (-(1 - k) * this.w) / 2;
+    if (color) this.fill.material.color.set(color);
+    this.root.quaternion.copy(cam.quaternion);
+  }
+}
