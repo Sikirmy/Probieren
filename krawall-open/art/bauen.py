@@ -23,10 +23,10 @@ def packen(path):
     subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'quantize', path, path, '--quantize-color', '8', '--quantize-normal', '8'], check=True, capture_output=True)
 
 
-def leicht(path, ziel, anteil=0.22):
+def leicht(path, ziel, anteil=0.22, fehler=0.004):
     """Sparfassung mit etwa einem Viertel der Dreiecke, für Spiele mit vielen Figuren und Kacheln."""
     if shutil.which('npx'):
-        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'simplify', path, ziel, '--ratio', str(anteil), '--error', '0.004'], check=True, capture_output=True)
+        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'simplify', path, ziel, '--ratio', str(anteil), '--error', str(fehler)], check=True, capture_output=True)
 
 
 def main():
@@ -45,6 +45,8 @@ def main():
         if mensch or name == 'seifenkiste':
             leicht(path, os.path.join(ZIEL, f'{name}_leicht.glb'))
         if name == 'requisiten':
+            # Ganz grobe Fassung für Bäume in der Ferne
+            leicht(path, os.path.join(ZIEL, 'fern.glb'), 0.007, 0.06)
             leicht(path, path, 0.3)
         print(f'✓ {name}.glb  {os.path.getsize(path) / 1024:.0f} KB  {time.time() - t:.0f} s')
 

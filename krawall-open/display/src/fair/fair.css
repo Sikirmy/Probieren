@@ -1,0 +1,180 @@
+/* Wobble Fair auf dem grossen Bildschirm: warme Pappkarten vor dem 3D-Bild. */
+:root {
+  --ink: #33232e;
+  --creme: #fff0d2;
+  --papier: #fff8e8;
+  --rot: #e5402f;
+  --senf: #ffb928;
+  --rand: clamp(12px, 2.2vmin, 28px);
+  color-scheme: light;
+  font: 700 clamp(14px, 1.9vmin, 22px) / 1.35 'Nunito Variable', 'Trebuchet MS', system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: #8fd6de; user-select: none; }
+#buehne { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#spiel, #tafel, #rufe { position: fixed; inset: 0; pointer-events: none; }
+h1, h2, h3, p { margin: 0; }
+.f-titel, .f-gross, .f-gross2, .f-ruf, .f-signal, .f-stand, .f-uhr, .f-platz, .f-code, h2, h3 { font-family: Chango, 'Trebuchet MS', sans-serif; font-weight: 400; line-height: 1.08; }
+
+/* ── Laden ── */
+.f-laden { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px; background: #8fd6de; text-align: center; }
+.f-ladebalken { width: min(320px, 70vw); height: 16px; border-radius: 8px; background: rgb(51 35 46 / .18); overflow: hidden; }
+.f-ladebalken i { display: block; height: 100%; width: 2%; border-radius: 8px; background: var(--rot); transition: width .3s; }
+.f-titel { font-size: clamp(34px, 6.4vmin, 78px); color: var(--rot); }
+
+/* ── Karten und Knöpfe ── */
+.f-karte { pointer-events: auto; background: var(--papier); border-radius: 26px; padding: clamp(16px, 2.6vmin, 34px); box-shadow: 0 6px 0 rgb(51 35 46 / .16), 0 18px 40px rgb(51 35 46 / .18); }
+.f-karte h2 { font-size: 1.35em; }
+.f-knopf { pointer-events: auto; font: inherit; font-weight: 800; color: var(--ink); text-align: center; text-decoration: none; min-height: 2.5em; padding: .45em 1.05em; border: 0; border-radius: 1.3em; background: #f3dcb0; cursor: pointer; box-shadow: 0 3px 0 rgb(51 35 46 / .22); transition: transform .12s; }
+.f-knopf:hover { transform: translateY(-1px); filter: brightness(1.04); }
+.f-knopf:active { transform: translateY(3px); box-shadow: none; }
+.f-knopf:focus-visible { outline: 4px solid #2b78d8; outline-offset: 2px; }
+.f-knopf:disabled { opacity: .45; cursor: default; }
+.f-knopf.an { background: var(--ink); color: var(--creme); }
+.f-knopf.los { background: var(--rot); color: #fff; font: 400 1.35em/1.1 Chango, sans-serif; padding: .7em 1.2em; }
+.f-reihe { display: flex; flex-wrap: wrap; gap: .55em; }
+.f-chip { --c: #888; display: inline-flex; align-items: center; gap: .45em; padding: .25em .85em .25em .35em; border-radius: 2em; background: var(--c); color: #fff; font-weight: 800; box-shadow: 0 0 0 3px var(--papier), 0 5px 14px rgb(51 35 46 / .25); white-space: nowrap; }
+.f-chip svg { width: 1.35em; height: 1.35em; padding: .16em; fill: #fff; background: rgb(51 35 46 / .22); border-radius: 50%; }
+.f-chip b:empty { display: none; }
+.f-chip b { padding: 0 .5em; border-radius: 1em; background: rgb(51 35 46 / .3); font-variant-numeric: tabular-nums; }
+.f-chip.off { opacity: .5; }
+
+/* ── Tafeln ── */
+.f-tafel { position: absolute; inset: 0; padding: var(--rand); }
+.f-tafel.neu > * { animation: f-rein .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.f-tafel.neu > :nth-child(2) { animation-delay: .07s; }
+.f-tafel.neu > :nth-child(3) { animation-delay: .14s; }
+@keyframes f-rein { from { opacity: 0; transform: translateY(26px) scale(.96); } }
+
+.f-tafel.lobby { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto; gap: var(--rand); align-items: start; }
+.beitritt { display: grid; gap: .5em; justify-items: center; text-align: center; width: clamp(230px, 40vmin, 460px); }
+.beitritt .f-titel { font-size: clamp(28px, 5.6vmin, 64px); }
+.f-qr { width: 100%; max-width: 38vmin; border-radius: 16px; overflow: hidden; }
+.f-qr svg { display: block; width: 100%; height: auto; }
+.f-code { font-size: 2.6em; color: var(--rot); letter-spacing: .12em; padding-left: .12em; }
+.f-adresse { opacity: .75; user-select: text; overflow-wrap: anywhere; }
+.f-karte.wahl { grid-column: 3; display: grid; gap: .8em; width: clamp(270px, 46vmin, 520px); max-height: 82vh; overflow: auto; }
+.f-spiele { display: grid; grid-template-columns: 1fr 1fr; gap: .55em; }
+.f-knopf.spiel { background: var(--t); color: #fff; padding: .55em .6em; display: grid; place-items: center; text-shadow: 0 1px 2px rgb(51 35 46 / .5); }
+.f-knopf.golf { grid-column: 1 / -1; }
+.f-fern { font-size: .86em; opacity: .8; user-select: text; overflow-wrap: anywhere; }
+.f-leute { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; }
+.f-leer { background: var(--papier); border-radius: 2em; padding: .5em 1.3em; }
+
+.f-kopf { display: grid; justify-items: center; gap: .3em; text-align: center; }
+.f-runde { background: var(--ink); color: var(--creme); border-radius: 2em; padding: .22em 1em; width: fit-content; }
+.f-gross2 { font-size: clamp(26px, 5vmin, 62px) !important; }
+.f-kopf .f-gross2 { color: #fff; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; }
+.f-zeit { font: 400 2em Chango, sans-serif; color: var(--rot); background: var(--papier); min-width: 2em; padding: .1em .3em; border-radius: 1em; }
+.f-karten { display: flex; justify-content: center; gap: var(--rand); margin-top: 5vh; }
+.f-spielkarte { width: min(28vw, 46vmin); min-height: 24vmin; padding: 1.3em; border-radius: 26px; background: var(--t); color: #fff; display: grid; grid-template-rows: auto 1fr auto; gap: .6em; box-shadow: 0 0 0 6px var(--papier), 0 18px 40px rgb(51 35 46 / .3); transition: transform .35s, opacity .35s; text-shadow: 0 1px 3px rgb(51 35 46 / .45); }
+.f-spielkarte h3 { font-size: 1.75em; }
+.f-spielkarte.sieger { transform: scale(1.1); }
+.f-spielkarte.raus { opacity: .35; transform: scale(.92); }
+.f-stimmen { display: flex; gap: .35em; min-height: 2em; }
+.f-stimmen i { width: 2em; height: 2em; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--papier); display: grid; place-items: center; animation: f-plopp .3s both; }
+.f-stimmen svg { width: 1.2em; fill: #fff; }
+.f-hinweis.hell { position: absolute; left: 50%; bottom: var(--rand); translate: -50% 0; background: var(--papier); padding: .35em 1.2em; border-radius: 2em; }
+.f-hinweis.hell:empty { display: none; }
+
+.f-rad { position: relative; width: 62vmin; height: 62vmin; margin: 3vh auto 0; }
+.f-scheibe { --weg: 5vmin; position: absolute; inset: 0; border-radius: 50%; border: 1.6vmin solid var(--papier); box-shadow: 0 0 0 .6vmin var(--ink), 0 18px 40px rgb(51 35 46 / .35); transition: transform 4.6s cubic-bezier(.12, .75, .12, 1); }
+.f-scheibe::after { content: ''; position: absolute; inset: 43%; border-radius: 50%; background: var(--papier); }
+.f-scheibe span { position: absolute; left: 50%; top: 50%; width: 21vmin; height: 5vmin; margin-top: -2.5vmin; transform-origin: 0 50%; color: #fff; font-weight: 900; font-size: 2.1vmin; line-height: 1.1; display: grid; align-items: center; justify-items: end; text-align: right; text-shadow: 0 1px 3px rgb(51 35 46 / .6); }
+.f-zeiger { position: absolute; left: 50%; top: -3.4vmin; translate: -50% 0; border: 2.6vmin solid transparent; border-top: 5vmin solid var(--rot); border-bottom: 0; filter: drop-shadow(0 3px 0 var(--ink)); }
+
+.f-tafel.intro { display: grid; align-content: end; justify-items: start; }
+.erklaerung { display: grid; gap: .65em; width: min(94vw, 78vmin); border-top: 14px solid var(--t); }
+.erklaerung .f-gross2 { color: var(--t); }
+.f-ziel { font-size: 1.15em; }
+.erklaerung dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .4em .9em; }
+.erklaerung dt { font-weight: 900; }
+.erklaerung dd { margin: 0; }
+.f-bereit { display: flex; flex-wrap: wrap; gap: .6em; }
+
+.f-tafel.result, .f-tafel.final { display: grid; place-items: center; }
+.rangliste { width: min(94vw, 110vmin); display: grid; gap: .6em; justify-items: center; }
+.rangliste .f-gross2 { color: var(--rot); text-align: center; }
+.f-liste { list-style: none; margin: .3em 0; padding: 0; width: 100%; display: grid; gap: .4em; }
+.f-liste li { display: grid; grid-template-columns: 2em minmax(6em, 1.1fr) 2fr minmax(3.2em, auto) 2.6em; align-items: center; gap: .7em; font-size: 1.1em; animation: f-rein .4s calc(.1s + var(--i) * .07s) both; }
+.f-liste .platz, .f-liste .punkte { font-family: Chango, sans-serif; font-weight: 400; text-align: right; }
+.f-liste .name { display: flex; align-items: center; gap: .4em; padding: .15em .7em .15em .25em; border-radius: 2em; background: var(--c); color: #fff; white-space: nowrap; overflow: hidden; }
+.f-liste svg { flex: none; width: 1.3em; height: 1.3em; padding: .15em; fill: #fff; background: rgb(51 35 46 / .22); border-radius: 50%; }
+.f-liste .balken { height: 1em; border-radius: 1em; background: rgb(51 35 46 / .1); overflow: hidden; }
+.f-liste .balken i { display: block; height: 100%; border-radius: 1em; background: var(--c); transition: width .8s .4s; }
+.f-liste .plus { color: #2f7f33; font-weight: 900; white-space: nowrap; }
+.f-preis { background: #ffe39a; border-radius: 1em; padding: .25em 1em; }
+.f-tafel.final { align-content: space-between; }
+.f-tafel.final .f-kopf { justify-self: center; }
+.f-tafel.final .schluss { justify-self: end; width: min(94vw, 56vmin); }
+.schluss .f-liste li { grid-template-columns: 1.6em 1fr 1fr 2em; }
+.schluss .f-liste li { font-size: 1em; }
+.schluss .f-reihe { justify-content: center; margin-top: .6em; align-items: center; }
+
+/* ── Anzeigen im Spiel ── */
+.f-board { position: absolute; left: 0; right: 0; bottom: var(--rand); display: flex; flex-wrap: wrap; justify-content: center; gap: .7em; font-size: 1.15em; }
+.f-chip.pop { animation: f-plopp .3s; }
+@keyframes f-plopp { 0% { transform: scale(.7); } 60% { transform: scale(1.18); } }
+.f-uhr { position: absolute; top: var(--rand); left: 50%; translate: -50% 0; font-size: 2em; min-width: 2.6em; text-align: center; background: var(--papier); border-radius: .7em; padding: .14em .5em; box-shadow: 0 4px 0 rgb(51 35 46 / .2); font-variant-numeric: tabular-nums; }
+.f-uhr.breit { font-size: 1.2em; }
+.f-uhr.eng { color: #fff; background: var(--rot); animation: f-puls 1s infinite; }
+@keyframes f-puls { 50% { transform: scale(1.1); } }
+.f-stand { position: absolute; top: calc(var(--rand) + 0em); left: 50%; translate: -50% 0; font-size: 2.6em; color: #fff; padding: .1em .55em; border-radius: .6em; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); box-shadow: 0 0 0 5px var(--papier); white-space: nowrap; }
+.f-stand ~ .f-uhr { top: calc(var(--rand) + 5.6em); font-size: 1.3em; }
+.f-ruf { position: absolute; left: 0; right: 0; top: calc(var(--rand) + 1%); text-align: center; font-size: clamp(30px, 7.5vmin, 92px); color: #fff; -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; opacity: 0; transform: scale(.7); transition: opacity .15s, transform .25s cubic-bezier(.2, 1.7, .4, 1); }
+.f-ruf.an { opacity: 1; transform: none; }
+.f-stand ~ .f-ruf, .f-ruf:has(~ .f-stand) { top: 17%; }
+.f-ruf.klein { font-size: calc(var(--u) * 9); top: 24%; }
+.f-signal { position: absolute; left: 0; right: 0; top: 13%; text-align: center; font-size: 13vmin; color: var(--papier); -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; opacity: 0; }
+.f-signal.an { opacity: 1; animation: f-plopp .16s; }
+.f-signal.los { color: var(--senf); font-size: 20vmin; top: 7%; }
+.f-gross { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26vmin; color: var(--senf); -webkit-text-stroke: .08em var(--ink); paint-order: stroke fill; opacity: 0; }
+@keyframes f-ruf { 0% { opacity: 0; transform: scale(.3); } 18% { opacity: 1; transform: scale(1.12); } 30%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.25); } }
+
+.f-tile { position: absolute; overflow: hidden; }
+.f-wer { position: absolute; left: calc(var(--u) * 2.4); top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 4.4); font-weight: 900; color: #fff; background: var(--c, var(--ink)); border-radius: 2em; padding: .1em .8em; box-shadow: 0 0 0 3px var(--papier); }
+.f-tile.rechts .f-wer { left: auto; right: calc(var(--u) * 2.4); }
+.f-kreuz { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 6); height: calc(var(--u) * 6); translate: -50% -50%; border: calc(var(--u) * .7) solid #fff; border-radius: 50%; filter: drop-shadow(0 0 2px var(--ink)); }
+.f-kreuz::after { content: ''; position: absolute; inset: 0; margin: auto; width: 22%; height: 22%; border-radius: 50%; background: var(--rot); }
+.f-kreuz.laden { border-style: dashed; animation: f-dreh .8s linear infinite; }
+@keyframes f-dreh { to { rotate: 360deg; } }
+.f-unten { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 3); display: flex; justify-content: center; align-items: center; gap: calc(var(--u) * 3); font-size: calc(var(--u) * 5); color: #fff; }
+.f-unten > *:not(:empty) { background: rgb(51 35 46 / .72); border-radius: 1em; padding: .06em .6em; }
+.f-herzen { color: #ff7a66; letter-spacing: .1em; }
+.f-ammo { letter-spacing: .04em; }
+.f-item:not(:empty) { background: var(--senf) !important; color: var(--ink); font-weight: 900; }
+.f-item.gross { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 13); font-size: calc(var(--u) * 5.4); border-radius: 1em; padding: .12em .7em; box-shadow: 0 0 0 4px var(--papier); animation: f-plopp .3s; }
+.f-matsch { position: absolute; inset: 0; opacity: 0; }
+.f-matsch svg { position: absolute; width: calc(var(--u) * 44); fill: #d9341f; opacity: .7; left: calc(-6% + var(--k) * 34%); top: calc(8% + (var(--k) - 1) * (var(--k) - 1) * 32%); rotate: calc(var(--k) * 70deg); }
+.f-platz { position: absolute; left: calc(var(--u) * 4); bottom: calc(var(--u) * 5); font-size: calc(var(--u) * 17); color: #fff; -webkit-text-stroke: .12em var(--ink); paint-order: stroke fill; }
+.f-drift { position: absolute; left: 50%; bottom: calc(var(--u) * 7); width: calc(var(--u) * 34); height: calc(var(--u) * 3.2); translate: -50% 0; border-radius: 2em; background: rgb(51 35 46 / .5); overflow: hidden; transition: opacity .2s; }
+.f-drift i { display: block; height: 100%; transform-origin: 0 50%; background: var(--papier); }
+.f-drift i.voll { background: var(--senf); }
+.f-strecke { position: absolute; left: 22%; right: 22%; top: calc(var(--rand) + .4em); height: .7em; border-radius: 1em; background: rgb(255 248 232 / .85); box-shadow: 0 3px 0 rgb(51 35 46 / .25); }
+.f-strecke i { position: absolute; top: 50%; width: 1.25em; height: 1.25em; margin: -.63em; border-radius: 50%; background: var(--c); border: 3px solid var(--papier); box-shadow: 0 2px 6px rgb(51 35 46 / .4); }
+.f-strecke i.ich { width: 1.8em; height: 1.8em; margin: -.9em; z-index: 1; }
+
+/* ── Drumherum ── */
+.f-ende { pointer-events: auto; position: absolute; right: calc(var(--rand) + 8.6em); bottom: var(--rand); font: inherit; font-size: .85em; color: var(--ink); background: rgb(255 248 232 / .75); border: 0; border-radius: 2em; padding: .4em 1em; opacity: 0; pointer-events: none; transition: opacity .3s; cursor: pointer; }
+body.maus .f-ende, .f-ende:focus-visible { opacity: .85; pointer-events: auto; }
+.f-status { position: fixed; left: 50%; bottom: 12%; translate: -50% 0; background: var(--ink); color: var(--creme); border-radius: 2em; padding: .6em 1.6em; z-index: 40; }
+.f-frage { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #8fd6de; }
+.f-frage .f-karte { display: grid; gap: .8em; width: min(92vw, 420px); }
+.f-frage label { display: grid; gap: .3em; }
+.f-frage input { font: 400 2em Chango, sans-serif; letter-spacing: .2em; text-align: center; padding: .3em; border: 3px solid var(--ink); border-radius: .5em; background: #fff; color: var(--ink); width: 100%; }
+.fullscreen-btn { position: fixed; right: var(--rand); bottom: var(--rand); z-index: 30; font: inherit; font-size: .8em; border: 0; border-radius: 2em; padding: .4em 1em; background: rgb(255 248 232 / .8); color: var(--ink); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.fullscreen-btn.show { opacity: .8; pointer-events: auto; }
+.fullscreen-btn kbd { font: inherit; opacity: .6; }
+
+@media (max-aspect-ratio: 1/1) {
+  .f-tafel.lobby { grid-template-columns: 1fr; grid-template-rows: none; overflow: auto; pointer-events: auto; }
+  .beitritt, .f-karte.wahl { grid-column: 1; width: 100%; }
+  .f-karten { flex-direction: column; align-items: center; }
+  .f-spielkarte { width: 100%; min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .f-tafel.neu > *, .f-liste li { animation: none; }
+}

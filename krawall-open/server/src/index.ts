@@ -42,6 +42,9 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.map': 'application/json',
   '.txt': 'text/plain; charset=utf-8',
+  '.glb': 'model/gltf-binary',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
@@ -129,8 +132,9 @@ const server = createServer((req, res) => {
   }
   if (path === CONTROLLER_PATH || path.startsWith(`${CONTROLLER_PATH}/`)) {
     void serveStatic(res, CONTROLLER_DIST, path.slice(CONTROLLER_PATH.length) || '/');
-  } else if (path === '/sicht' || path === '/sicht/') {
-    void serveStatic(res, DISPLAY_DIST, '/sicht.html');
+  } else if (/^\/(golf|sicht)\/?$/.test(path)) {
+    // Eigene Seiten: Krawall-Golf und seine Fernsicht.
+    void serveStatic(res, DISPLAY_DIST, `/${path.split('/')[1]}.html`);
   } else {
     void serveStatic(res, DISPLAY_DIST, path);
   }

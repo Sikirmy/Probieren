@@ -1,0 +1,68 @@
+// Mitspielen ohne Handy: ein "Handy" aus Tasten. Praktisch zum Ausprobieren.
+// WASD laufen, Pfeile zielen (oder auch laufen), Leertaste = Aktion, Umschalt = zweite Aktion, C = springen, E = Item.
+
+import { FAIR_HELD } from '@krawall/shared';
+import type { FairEventKind, FairFromPhone, GameId } from '@krawall/shared';
+
+export const KEY_PLAYER = 'tasten';
+
+export class Keys {
+  private readonly down = new Set<string>();
+  private seq = 0;
+  private ax = 0;
+  private ay = 0;
+  /** Wann kam das Signal beim Duell? */
+  private signalAt = 0;
+
+  constructor(private readonly send: (m: FairFromPhone) => void) {
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
+      this.down.add(e.code);
+      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+      this.press(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('blur', () => this.down.clear());
+  }
+
+  private axis(a: string, b: string): number {
+    return (this.down.has(b) ? 1 : 0) - (this.down.has(a) ? 1 : 0);
+  }
+
+  private event(e: FairEventKind, x?: number, v?: number): void {
+    this.send({ t: 'f.ev', e, x, v });
+  }
+
+  private press(code: string): void {
+    if (code === 'Space') {
+      const x = this.axis('KeyA', 'KeyD') + this.axis('ArrowLeft', 'ArrowRight');
+      if (this.game === 'tennis') this.event('swing', Math.max(-1, Math.min(1, x)), 0.6);
+      else if (this.game === 'duell') this.event('draw', undefined, this.signalAt ? (performance.now() - this.signalAt) / 1000 : undefined);
+      else this.event('a');
+    } else if (code === 'KeyE') this.event('item');
+    else if (code === 'KeyR') this.event('shake');
+    else if (code === 'KeyC') this.event('c');
+  }
+
+  private game: GameId | null = null;
+
+  signal(on: boolean): void {
+    this.signalAt = on ? performance.now() : 0;
+  }
+
+  update(game: GameId | null, dt: number): void {
+    this.game = game;
+    let mx = this.axis('KeyA', 'KeyD');
+    let my = this.axis('KeyS', 'KeyW');
+    if (game === 'tomaten') {
+      this.ax += this.axis('ArrowLeft', 'ArrowRight') * 2.2 * dt;
+      this.ay += this.axis('ArrowDown', 'ArrowUp') * 1.2 * dt;
+    } else {
+      mx += this.axis('ArrowLeft', 'ArrowRight');
+      my += this.axis('ArrowDown', 'ArrowUp');
+    }
+    const l = Math.max(1, Math.hypot(mx, my));
+    const h = (this.down.has('Space') ? FAIR_HELD.a : 0) | (this.down.has('ShiftLeft') || this.down.has('ShiftRight') ? FAIR_HELD.b : 0);
+    this.send({ t: 'f.in', s: ++this.seq, mx: mx / l, my: my / l, ax: this.ax, ay: this.ay, tx: 0, ty: 0, h });
+  }
+}

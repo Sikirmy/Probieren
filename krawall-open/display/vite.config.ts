@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-/** /sicht (Fernsicht für zu Hause) ist eine eigene Seite: sicht.html. */
-const sichtRoute: Plugin = {
-  name: 'krawall-sicht',
+/** Eigene Seiten: / ist Wobble Fair, /golf Krawall-Golf, /sicht dessen Fernsicht für zu Hause. */
+const pageRoutes: Plugin = {
+  name: 'krawall-seiten',
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
-      if (req.url && /^\/sicht\/?(\?|$)/.test(req.url)) req.url = req.url.replace(/^\/sicht\/?/, '/sicht.html');
+      if (req.url) req.url = req.url.replace(/^\/(golf|sicht)\/?(?=\?|$)/, '/$1.html');
       next();
     });
   },
@@ -23,7 +23,7 @@ const LAN_HOSTS = ['.local', '.lan', '.home', '.home.arpa', '.fritz.box'];
 // `vite --mode https` (npm run dev:https): selbst erzeugtes Zertifikat, damit Handys Gyro-Zielen und
 // "Bildschirm wach halten" bekommen – die gibt der Browser nur über HTTPS frei.
 export default defineConfig(({ mode }) => ({
-  plugins: mode === 'https' ? [sichtRoute, basicSsl({ name: 'krawall-open' })] : [sichtRoute],
+  plugins: mode === 'https' ? [pageRoutes, basicSsl({ name: 'krawall-open' })] : [pageRoutes],
   server: {
     host: true, // auch im WLAN erreichbar, damit Handys später beitreten können
     port: 5173,
@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        golf: fileURLToPath(new URL('./golf.html', import.meta.url)),
         sicht: fileURLToPath(new URL('./sicht.html', import.meta.url)),
         // Stilmuster von Wobble Fair: Modelle aus art/ ansehen (/stilmuster.html).
         stilmuster: fileURLToPath(new URL('./stilmuster.html', import.meta.url)),

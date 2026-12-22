@@ -3,16 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#14202b" />
-    <title>Krawall Open</title>
+    <meta name="theme-color" content="#8fd6de" />
+    <title>Wobble Fair</title>
     <!-- Als App installiert (Chrome/Edge: Symbol in der Adressleiste) startet das Display gleich im Vollbild. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
-    <canvas id="game"></canvas>
-    <div id="hud"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <canvas id="buehne"></canvas>
+    <div id="spiel"></div>
+    <div id="tafel"></div>
+    <div id="rufe"></div>
+    <script type="module" src="/src/fair/main.ts"></script>
   </body>
 </html>

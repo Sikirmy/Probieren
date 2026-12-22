@@ -2,19 +2,9 @@
 // Steht gross in der Lobby; während einer Runde blendet Taste J sie für Nachzügler ein.
 
 import { CONTROLLER_PATH } from '@krawall/shared';
+import { publicOrigin } from '../net/address';
 import { qrSvg } from '../net/qr';
 import type { RelayStatus } from '../net/RelayClient';
-
-/**
- * Adresse, unter der Handys den Controller erreichen. Läuft das Display unter "localhost",
- * wird die Adresse des Rechners im lokalen Netz eingesetzt – "localhost" wäre auf dem Handy das Handy selbst.
- */
-export function joinBase(lanAddresses: string[]): string {
-  const { protocol, hostname, port } = location;
-  const local = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
-  const host = local && lanAddresses.length > 0 ? lanAddresses[0] : hostname;
-  return `${protocol}//${host}${port ? `:${port}` : ''}${CONTROLLER_PATH}`;
-}
 
 export class JoinCard {
   readonly root: HTMLDivElement;
@@ -59,8 +49,8 @@ export class JoinCard {
         status === 'connecting' ? 'Verbinde mit dem Relay-Server …' : 'Kein Relay-Server erreichbar – Handys können gerade nicht beitreten.';
       return;
     }
-    const base = joinBase(lanAddresses);
-    this.qr.innerHTML = qrSvg(`${base}?room=${room}`);
+    const base = publicOrigin(lanAddresses) + CONTROLLER_PATH;
+    this.qr.innerHTML = qrSvg(`${base}/golf.html?room=${room}`);
     this.code.textContent = room;
     this.address.textContent = base.replace(/^https?:\/\//, '');
     this.hint.textContent = this.onlineHint;
