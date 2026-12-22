@@ -168,7 +168,7 @@ export class Fair {
         break;
       }
       case 'f.ev':
-        if (phone.ev.length < 8) phone.ev.push({ e: m.e, x: m.x === undefined ? undefined : num(m.x), y: m.y === undefined ? undefined : num(m.y), v: m.v === undefined ? undefined : num(m.v, 0, 10), d: typeof m.d === 'string' && m.d.length < 600 ? m.d : undefined });
+        if (phone.ev.length < 8) phone.ev.push({ e: m.e, x: m.x === undefined ? undefined : num(m.x), y: m.y === undefined ? undefined : num(m.y), v: m.v === undefined ? undefined : num(m.v, 0, 10) });
         break;
       case 'f.prof':
         if (s.phase === 'lobby' || s.phase === 'final') this.dress(p, cleanProfile(m.profile));

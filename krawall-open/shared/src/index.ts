@@ -10,4 +10,3 @@ export * from './scoring';
 export * from './rules';
 export * from './cosmetics';
 export * from './fair';
-export * from './kritzel';

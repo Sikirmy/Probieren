@@ -1,7 +1,6 @@
 // Mitspielen ohne Handy: ein "Handy" aus Tasten. Praktisch zum Ausprobieren.
 // WASD laufen, Leertaste = Aktion, Umschalt = zweite Aktion, E = Item. Beim Tomaten-Kommando wie am PC üblich: Maus zielt
 // (Klick ins Bild) oder Pfeile, Maustaste oder Q hält den Zoom, geschossen wird von selbst, Leertaste springt, Umschalt dasht, C rutscht.
-// Angeln: A/D zielt, Leertaste wirft und reisst an, W kurbelt. Tresor: A/D dreht. Beim Kritzelkampf malt der Zufall.
 
 import { FAIR_HELD } from '@krawall/shared';
 import type { FairEventKind, FairFromPhone, GameId } from '@krawall/shared';
@@ -57,7 +56,7 @@ export class Keys {
     }
     if (code === 'Space') {
       const x = this.axis('KeyA', 'KeyD') + this.axis('ArrowLeft', 'ArrowRight');
-      if (this.game === 'tennis' || this.game === 'angeln') this.event('swing', Math.max(-1, Math.min(1, x)), 0.6);
+      if (this.game === 'tennis') this.event('swing', Math.max(-1, Math.min(1, x)), 0.6);
       else if (this.game === 'duell') this.event('draw', undefined, this.signalAt ? (performance.now() - this.signalAt) / 1000 : undefined);
       // Beim Sumo lädt Halten den Stoss auf.
       else if (this.game !== 'sumo') this.event('a');
@@ -77,9 +76,6 @@ export class Keys {
     this.game = game;
     let mx = this.axis('KeyA', 'KeyD');
     let my = this.axis('KeyS', 'KeyW');
-    if (game === 'tresor') this.ax += (this.axis('KeyA', 'KeyD') + this.axis('ArrowLeft', 'ArrowRight')) * 1.7 * dt;
-    // Beim Angeln kurbelt man mit W oder Pfeil hoch.
-    if (game === 'angeln' && (this.down.has('KeyW') || this.down.has('ArrowUp'))) this.ax += 12 * dt;
     if (game === 'tomaten') {
       this.ax += this.axis('ArrowLeft', 'ArrowRight') * 2.2 * dt;
       this.ay += this.axis('ArrowDown', 'ArrowUp') * 1.2 * dt;

@@ -242,26 +242,3 @@ body.maus .f-ende, .f-ende:focus-visible { opacity: .85; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {
   .f-tafel.neu > *, .f-liste li { animation: none; }
 }
-
-/* ── Kritzelkampf ── */
-.k-tafel { position: absolute; inset: 21% 5% 13%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 15em)); grid-auto-flow: column; gap: 1.1em; justify-content: center; align-items: center; transition: opacity .3s, transform .3s; }
-.k-tafel.viele { grid-auto-flow: row; grid-template-columns: repeat(4, 10.5em); gap: .7em 1em; inset: 17% 5% 11%; }
-.k-tafel.weg { opacity: 0; transform: translateY(12%) scale(.9); }
-.k-karte { width: 15em; background: #fffdf5; border-radius: 1.1em; padding: .7em; display: grid; gap: .45em; justify-items: center; box-shadow: 0 0 0 .25em var(--c), 0 .6em 1.4em rgb(51 35 46 / .35); rotate: -1.2deg; }
-.k-karte:nth-child(even) { rotate: 1.4deg; }
-.viele .k-karte { width: 10.5em; padding: .45em; }
-.k-bild { width: 100%; aspect-ratio: 1; border-radius: .7em; background: repeating-linear-gradient(0deg, transparent 0 11%, #d5e6f3 11% 11.5%), repeating-linear-gradient(90deg, transparent 0 11%, #d5e6f3 11% 11.5%); }
-.k-bild svg { width: 100%; height: 100%; display: block; fill: none; }
-.k-karte.fertig::after { content: 'Fertig!'; position: absolute; right: -.4em; top: -.7em; background: #6fdc4b; color: var(--ink); font-weight: 800; border-radius: 2em; padding: .1em .8em; rotate: 6deg; }
-.schau .k-karte.fertig::after { display: none; }
-.k-werte { width: 100%; display: grid; gap: .3em; font-weight: 800; }
-.k-werte:empty { display: none; }
-.k-werte label { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; gap: .4em; }
-.k-werte i { height: .7em; border-radius: 1em; background: linear-gradient(90deg, var(--c) calc(var(--v) * 100%), rgb(51 35 46 / .15) 0); }
-.viele .schau .k-bild, .viele.schau .k-bild { width: 60%; }
-.k-ruf { position: absolute; left: 0; right: 0; top: calc(var(--rand) + 1.45em); text-align: center; font: 400 2.5em/1.1 Chango, sans-serif; color: var(--papier); -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; }
-
-/* ── Tresorknacker ── */
-.t-licht { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .16s; box-shadow: inset 0 0 14vmin 3vmin #ffb928; }
-.t-licht.stutzt { opacity: .55; animation: f-puls .4s infinite; }
-.t-licht.schaut { opacity: 1; box-shadow: inset 0 0 12vmin 1.5vmin #ff3a2a; }

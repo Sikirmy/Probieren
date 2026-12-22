@@ -212,55 +212,6 @@ let diag = async () => {};
   await shot('tennis');
   await back();
 
-  // Finger im Kreis (Kurbel, Drehschloss) oder als Strich (Zeichenblatt)
-  const trace = async (points, ms = 14) => {
-    const c = await mia.context().newCDPSession(mia);
-    const at = ([x, y]) => [{ x, y }];
-    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(points[0]) });
-    for (const p of points.slice(1)) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(p) }); await mia.waitForTimeout(ms); }
-    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await c.detach();
-  };
-  const circle = ([x, y], r, turns, n) => [...Array(n + 1)].map((_, i) => { const w = (i / n) * Math.PI * 2 * turns; return [x + Math.cos(w) * r, y + Math.sin(w) * r]; });
-
-  await game('kritzel');
-  const sheet = await center(mia, '.blatt');
-  await trace(circle(sheet, 80, 1, 20));
-  await mia.waitForTimeout(300);
-  const pic = (await me()).bild;
-  await shot('kritzel');
-  await mia.click('.malknopf .los');
-  await mia.waitForTimeout(300);
-  check('Kritzelkampf: Zeichnung und „Fertig“ kommen an', pic.length > 20 && (await me()).fertig, `${pic.length} Zeichen`);
-  check('Kritzelkampf: Zeichnung ist auch zu Hause zu sehen', await home.waitForFunction((d) => window.fair.link.sample()?.state.g.p.some((p) => p.bild === d), pic, { timeout: 4000 }).then(() => true, () => false));
-  await back();
-
-  await game('tresor');
-  const s0 = (await me()).a;
-  await trace(circle(await center(mia, '.schloss'), 90, 0.2, 10), 40);
-  await mia.waitForTimeout(250);
-  const s1 = (await me()).a;
-  check('Tresor: Rad im Uhrzeigersinn dreht das Schloss mit', Math.abs(s1 - s0 - Math.PI * 0.4) < 0.25, `${s0.toFixed(2)} → ${s1.toFixed(2)}`);
-  await tilt({ x: 0, y: 9.8, z: 0 }, { x: 0, y: 0, z: 0 }, { alpha: 0, beta: 0, gamma: -90 }, 20);
-  const s2 = (await me()).a;
-  check('Tresor: Handy drehen dreht das Schloss auch', Math.sin(s2 - s1) > 0.15, `${s1.toFixed(2)} → ${s2.toFixed(2)}`);
-  await shot('tresor');
-  await back();
-
-  await game('angeln');
-  await mia.waitForTimeout(400);
-  await touch(mia, 600, 300, 0, -170, 20);
-  await mia.waitForTimeout(200);
-  check('Angeln: Wischen wirft aus', (await me()).st === 'wurf' || (await me()).st === 'wartet', (await me()).st);
-  await host.waitForFunction(() => { const s = window.fair.fair.state; const i = s.players.find((p) => p.name === 'Mia').id; const p = s.g.p.find((q) => q.id === i); if (p.st === 'wartet' && !s.g.f.some((f) => Math.hypot(f.x - p.ox, f.z - p.oz) < 1)) Object.assign(s.g.f[0], { x: p.ox + 0.5, z: p.oz }); return p.st === 'biss'; }, null, { timeout: 15000, polling: 30 }).catch(() => {});
-  await touch(mia, 600, 300, 0, -170, 20);
-  await mia.waitForTimeout(250);
-  const reel = await mia.locator('.kurbel').isVisible();
-  if (reel) await trace(circle(await center(mia, '.kurbel'), 80, 2, 28));
-  check('Angeln: Anreissen beim Biss, dann kurbeln', reel && ((await me()).v > 4 || (await me()).st !== 'drill'), JSON.stringify({ st: (await me()).st, v: (await me()).v.toFixed(1) }));
-  await shot('angeln');
-  await back();
-
   await game('duell');
   await host.waitForFunction(() => window.fair.fair.state.g.phase === 'zieht' || window.fair.fair.state.g.round > 1, null, { timeout: 30000 });
   await host.waitForTimeout(30);

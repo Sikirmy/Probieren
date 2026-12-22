@@ -8,8 +8,6 @@ verschiedenen Orten aus. Bots füllen auf.
 |---|---|
 | ![Lobby: vier Figuren stehen auf einem Rummelplatz vor dem Schild „Wobble Fair“, links der QR-Code, rechts die Spielauswahl](docs/bild-fair-lobby.jpg) | ![Karacho-Karts im Splitscreen mit vier Kacheln, jede hinter einem eigenen Kart](docs/bild-fair-rennen.jpg) |
 | ![Tomaten-Kommando in einem Marktviertel, vier Kacheln in Ich-Sicht](docs/bild-fair-tomaten.jpg) | ![Bauch-Sumo: vier Figuren schubsen sich auf einer runden Scheibe über einem Suppentopf](docs/bild-fair-sumo.jpg) |
-| ![Kritzelkampf: gemalte Wesen mit Kulleraugen kämpfen auf einem Zeichenblock, vier Figuren schauen zu](docs/bild-fair-kritzel.jpg) | ![Angelkönig: vier Figuren angeln vom Steg in einem See voller Fischschatten](docs/bild-fair-angeln.jpg) |
-| ![Tresorknacker: vier Figuren drehen an Tresoren, oben leuchtet der Wächter mit der Lampe](docs/bild-fair-tresor.jpg) | |
 
 | Spiel | Mit Bewegung | Nur mit Tippen |
 |---|---|---|
@@ -19,9 +17,6 @@ verschiedenen Orten aus. Bots füllen auf.
 | **Karacho-Karts** – drei Runden mit Drifts und Paketen | wie ein Lenkrad drehen | links lenken, „Driften“ halten |
 | **Duell um zwölf** – Reaktion | beim Signal hochreissen | grosser Knopf |
 | **Kellner-Chaos** – Teller balancieren | Handy ist das Tablett | sachte laufen, „Dash“ drängt andere weg |
-| **Kritzelkampf** – ein Wesen malen, dann kämpfen die Zeichnungen | Handy nach vorn stossen rammt | mit dem Finger malen, dann links laufen und „Rammen“ |
-| **Angelkönig** – wer holt am meisten Kilo aus dem See? | schwingen wirft aus und reisst an | wischen, dann im Kreis kurbeln |
-| **Tresorknacker** – Schloss knacken, ohne dass der Wächter es sieht | Handy wie ein Drehschloss drehen | Rad mit dem Finger drehen, „Hatschi!“ weckt den Wächter |
 | **Ein Loch Golf** – ein kurzes Loch aus Krawall-Golf | neigen zielt fein | ziehen und loslassen |
 
 **Loslegen:** `npm install`, `npm run dev`, dann **http://localhost:5173** öffnen und mit den Handys den QR-Code
@@ -31,8 +26,7 @@ scannen. Bewegungssteuerung gibt der Handy-Browser nur über HTTPS frei, also `n
 **Ohne Handy ausprobieren:** in der Lobby „Mit Tastatur mitspielen“. WASD läuft, die Pfeile zielen, Leertaste ist
 die Aktion, Umschalt die zweite, E benutzt das Paket. Beim Tomaten-Kommando zielt die Maus (ins Bild klicken),
 geschossen wird von selbst: Maustaste oder Q halten zoomt, Leertaste springt, Umschalt dasht, C rutscht, E Fähigkeit,
-R lädt nach, 1 bis 3 Waffe. Beim Angeln zielt A/D, Leertaste wirft und reisst an, W kurbelt. Am Tresor dreht A/D.
-Beim Kritzelkampf malt mit Tastatur der Zufall.
+R lädt nach, 1 bis 3 Waffe.
 
 **Freunde zu Hause:** Sie öffnen auf ihrem Computer oder Fernseher `https://<eure-adresse>/?room=ABCD` und scannen
 dann den QR-Code auf **ihrem** Bildschirm. Der zeigt dasselbe Turnier mit ihren eigenen Kacheln.
@@ -769,7 +763,7 @@ Zehn End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten (das Display
 ohne Kurs-Vorschau, ausser im Intro-Test):
 
 - `npm run e2e:fair` – Wobble Fair: zwei Handys, ein Bildschirm zu Hause mit eigenem Handy, Turnier mit Abstimmung
-  und Joker, die Bedienung aller neun Minispiele, nachgestellte Bewegungssensoren, Neuladen, Wechsel zum Golf und zurück.
+  und Joker, die Bedienung aller sechs Spiele, nachgestellte Bewegungssensoren, Neuladen, Wechsel zum Golf und zurück.
 - `npm run e2e:ausflug` – ein Loch Golf mitten im Turnier: Hauptbildschirm, Handys und der Bildschirm zu Hause wechseln
   hinüber und kommen mit den Punkten zurück
 - `npm run e2e:handy` – ein Display und ein Handy: Beitritt per QR-Code, Lobby, Zielen, Schlag, Laufen,

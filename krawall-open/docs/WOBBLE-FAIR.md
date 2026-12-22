@@ -1,6 +1,6 @@
 # Wobble Fair – Plan und Stand
 
-## Stand: Kern, neun Minispiele und Golf im Turnier sind spielbar
+## Stand: Kern, sechs Spiele und Golf im Turnier sind spielbar
 
 | Teil | Stand |
 |---|---|
@@ -8,9 +8,9 @@
 | Turnier: 3, 5 oder 8 Spiele, Abstimmung, Glücksrad, Letzter wählt, Joker, Sonderpreise, letzte Runde doppelt | fertig |
 | Einzelspiele direkt aus der Lobby | fertig |
 | Weitere Bildschirme bei Freunden zu Hause (`/?room=ABCD`) | fertig, ohne Vorausberechnung: Die eigene Figur reagiert online um die Laufzeit der Leitung plus etwa 0,1 s später |
-| Bauch-Sumo, Pfannen-Tennis, Tomaten-Kommando, Karacho-Karts, Duell um zwölf, Kellner-Chaos, Kritzelkampf, Angelkönig, Tresorknacker | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
+| Bauch-Sumo, Pfannen-Tennis, Tomaten-Kommando, Karacho-Karts, Duell um zwölf, Kellner-Chaos | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
 | Krawall-Golf | im Turnier als „Ein Loch Golf“ (zufälliges Loch mit Par 3 oder 4), ganze Kurse über die Lobby (`/golf`); Grafik und Figuren noch die alten |
-| Der Schwindler, Tortenschlacht | offen |
+| Kritzelkampf, Tresorknacker, Der Schwindler, Angelkönig, Tortenschlacht | offen |
 | Probelauf der Bewegung vor jedem Spiel, eigene Musik je Spiel, Rückblick am Ende | offen |
 
 ### So funktioniert es
@@ -84,8 +84,8 @@ Jedes Spiel hat eine eigene Handy-Steuerung. Jede Bewegungssteuerung hat zusätz
 | 4 | **Tomaten-Kommando** | Taktik-Shooter in 3D, 2 gegen 2 in Runden: Marktviertel mit zwei Plätzen, Nahkampf, Automatik und Zoomrohr, Dash, Rutschen, eine Fähigkeit pro Figur | Linker Daumen läuft, rechter Daumen zielt grob, das Handy neigen zielt fein. Geschossen wird von selbst, „Zoom“ gilt beim Halten, schütteln lädt nach. | Splitscreen: Ich-Sicht, eine Kachel pro Spieler |
 | 5 | **Bauch-Sumo** | Dicke Anzüge, eine schrumpfende Plattform, wer runterfällt ist raus | Handy kippen zum Laufen, nach vorn stossen zum Rempeln | Gemeinsam |
 | 6 | **Kellner-Chaos** | Ein volles Tablett durch ein überfülltes Restaurant tragen | Handy flach wie ein Tablett halten. Was man wackelt, wackelt auch auf dem Bildschirm. | Gemeinsam |
-| 7 | **Kritzelkampf** | Jeder malt ein Wesen, danach kämpfen die Zeichnungen gegeneinander. Zacken stechen, ein runder Bauch hält viel aus, Beine machen schnell; die Summe ist immer gleich. | Auf dem Handy malen, im Kampf laufen und rammen | Gemeinsam |
-| 8 | **Tresorknacker** | Alle knacken gleichzeitig einen Tresor, aber der Wächter schaut immer wieder hin | Handy oder Rad drehen; wie heiss die Stelle ist, zeigt nur das eigene Handy | Gemeinsam |
+| 7 | **Kritzelkampf** | Jeder malt ein Wesen, danach kämpfen die Zeichnungen gegeneinander. Lange Beine laufen schneller, Stacheln tun weh. | Auf dem Handy malen, im Kampf nur ein Knopf | Gemeinsam |
+| 8 | **Tresorknacker** | Alle knacken gleichzeitig einen Tresor, aber die Wache hört mit | Handy langsam drehen und auf das Klicken aus dem eigenen Handy hören | Gemeinsam |
 | 9 | **Duell um zwölf** | Reaktionsduell: warten, warten, ziehen. Wer zu früh zuckt, verliert. | Handy an der Hüfte halten und beim Signal hochreissen | Gemeinsam |
 | 10 | **Der Schwindler** | Alle bekommen am Handy dieselbe Aufgabe, nur einer nicht. Wer ist es? | Geheime Infos und Abstimmung am Handy | Gemeinsam |
 | 11 | **Angelkönig** | Auswerfen, Biss abwarten, einholen, und den anderen die Fische klauen | Auswurfbewegung, danach mit dem Finger kurbeln | Gemeinsam |

@@ -49,7 +49,7 @@ export const FAIR_PEOPLE: readonly { id: PersonId; name: string }[] = [
 
 export const FAIR_BOT_NAMES = ['Schorsch', 'Uschi', 'Ferdi', 'Traudl', 'Poldi', 'Resi', 'Xaver'];
 
-export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner' | 'kritzel' | 'angeln' | 'tresor' | 'golf';
+export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner' | 'golf';
 /** Minispiele, die Wobble Fair selbst rechnet; Golf läuft auf seiner eigenen Seite. */
 export type MiniId = Exclude<GameId, 'golf'>;
 
@@ -113,30 +113,6 @@ export const FAIR_GAMES: readonly GameInfo[] = [
     how: 'Laufen mit dem Daumen. Das Handy ist dein Tablett: Neig es gegen das Kippen. „Dash“ drängt andere weg.',
     howTouch: 'Laufen mit dem Daumen, und zwar sachte: Wer reisst, verliert Teller. „Dash“ drängt andere weg.',
     tint: '#70407f',
-  },
-  {
-    id: 'kritzel',
-    name: 'Kritzelkampf',
-    goal: 'Malt am Handy ein Wesen, dann kämpfen die Zeichnungen. Zacken stechen, ein dicker Bauch hält viel aus, Beine machen schnell.',
-    how: 'Mit dem Finger malen. Im Kampf mit dem Daumen laufen und rammen: Knopf drücken oder Handy nach vorn stossen.',
-    howTouch: 'Mit dem Finger malen. Im Kampf links laufen und rechts „Rammen“ drücken. Vorsicht, Radiergummi!',
-    tint: '#d9588f',
-  },
-  {
-    id: 'angeln',
-    name: 'Angelkönig',
-    goal: 'Wer holt am meisten Kilo aus dem See? Wirf neben einen Schatten, zieh beim Biss an und kurbel ihn ein.',
-    how: 'Links zielen, Handy schwingen wirft aus. Beim Biss hochreissen, dann mit dem Finger kurbeln – Pause, wenn er zieht!',
-    howTouch: 'Links zielen, rechts wischen wirft aus. Beim Biss wischen, dann im Kreis kurbeln – Pause, wenn er zieht!',
-    tint: '#2f86c9',
-  },
-  {
-    id: 'tresor',
-    name: 'Tresorknacker',
-    goal: 'Dreh das Schloss, bis es am Handy ganz heiss ist, und halt dort still. Schaut der Wächter, rührt sich niemand!',
-    how: 'Handy wie ein Drehschloss drehen, oder mit dem Finger am Rad. „Hatschi!“ weckt den Wächter und bringt andere in Not.',
-    howTouch: 'Mit dem Finger das Rad drehen. „Hatschi!“ weckt den Wächter und bringt andere in Not.',
-    tint: '#5b5f8f',
   },
   {
     id: 'golf',
@@ -217,7 +193,7 @@ export interface FairState {
 /** Gehaltene Knöpfe in `f.in`. */
 export const FAIR_HELD = { a: 1, b: 2, left: 4, right: 8, sensor: 16, c: 32 } as const;
 
-export type FairEventKind = 'a' | 'b' | 'c' | 'swing' | 'shake' | 'draw' | 'item' | 'dash' | 'weapon' | 'bild';
+export type FairEventKind = 'a' | 'b' | 'c' | 'swing' | 'shake' | 'draw' | 'item' | 'dash' | 'weapon';
 
 export interface FairInputMsg {
   t: 'f.in';
@@ -242,8 +218,6 @@ export interface FairEventMsg {
   v?: number;
   /** Wischen: hoch 1, runter -1. */
   y?: number;
-  /** Kritzelkampf: die Zeichnung (siehe kritzel.ts). */
-  d?: string;
 }
 
 export interface FairProfile {
@@ -282,8 +256,6 @@ export interface FairPad {
   weapon?: number;
   dash?: number;
   zoom?: boolean;
-  /** Welche Bedienung gerade dran ist (Malen/Kämpfen, Auswerfen/Kurbeln …). */
-  mode?: string;
   /** Ausser Gefecht. */
   off?: boolean;
 }

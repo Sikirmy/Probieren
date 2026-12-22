@@ -1,7 +1,7 @@
 // Die Bedienflächen der Minispiele. Jede schickt dieselbe kleine Eingabe (`f.in`) und einzelne Ereignisse (`f.ev`).
 
-import { FAIR_HELD, FAIR_COLORS, INK, SKETCH, inkOf, packLines } from '@krawall/shared';
-import type { FairEventKind, FairFromPhone, FairPad, GameId, Pt } from '@krawall/shared';
+import { FAIR_HELD } from '@krawall/shared';
+import type { FairEventKind, FairFromPhone, FairPad, GameId } from '@krawall/shared';
 import { buzz } from '../device';
 import { yawRate } from '../gyro';
 import { Joystick } from '../joystick';
@@ -37,10 +37,6 @@ export class GamePad {
   private info: FairPad = { t: 'f.pad' };
   private readonly buttons = new Map<string, HTMLElement>();
   private art: HTMLElement | null = null;
-  /** Finger am Rad: Dann zählt die Drehung des Handys nicht. */
-  private dialing = false;
-  private notch = 0;
-  private sheet: Sheet | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -62,36 +58,6 @@ export class GamePad {
     clearInterval(this.timer);
     motion.onSample = null;
     this.root.remove();
-  }
-
-  /** Im Kreis streichen: Der überstrichene Winkel zählt (im Uhrzeigersinn positiv). */
-  private dial(zone: HTMLElement): void {
-    let id = -1;
-    let last = 0;
-    const angle = (e: PointerEvent) => {
-      const b = zone.getBoundingClientRect();
-      return Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2);
-    };
-    zone.addEventListener('pointerdown', (e) => {
-      id = e.pointerId;
-      zone.setPointerCapture(id);
-      last = angle(e);
-      this.dialing = true;
-    });
-    zone.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== id) return;
-      const w = angle(e);
-      const d = Math.atan2(Math.sin(w - last), Math.cos(w - last));
-      last = w;
-      aim.x += d;
-    });
-    const end = (e: PointerEvent) => {
-      if (e.pointerId !== id) return;
-      id = -1;
-      this.dialing = false;
-    };
-    zone.addEventListener('pointerup', end);
-    zone.addEventListener('pointercancel', end);
   }
 
   private event(e: FairEventKind, x?: number, v?: number, y?: number): void {
@@ -173,28 +139,6 @@ export class GamePad {
         this.hold('b', 'Bremse', FAIR_HELD.b);
         this.button('item', '', () => this.event('item'));
         break;
-      case 'kritzel':
-        this.sheet = new Sheet(this.field, (d) => this.send({ t: 'f.ev', e: 'bild', d }), () => this.event('b'));
-        this.addStick();
-        this.button('a', 'Rammen', () => this.event('a'));
-        break;
-      case 'angeln': {
-        this.art = el('div', 'schwung', this.field, '');
-        this.swipe(this.art);
-        const crank = el('div', 'kurbel', this.field);
-        el('i', '', crank);
-        this.dial(crank);
-        this.addStick(true);
-        break;
-      }
-      case 'tresor': {
-        this.art = el('div', 'schloss', this.field);
-        for (let i = 0; i < 24; i++) el('i', '', this.art).style.setProperty('--i', String(i));
-        el('b', '', this.art);
-        this.dial(this.art);
-        this.button('b', 'Hatschi!', () => this.event('a'));
-        break;
-      }
       case 'golf':
         el('p', 'golfweg', this.field, 'Ab auf den Golfplatz …');
         break;
@@ -298,18 +242,7 @@ export class GamePad {
     const up = toScreen(s.up, screenAngle());
     switch (this.game) {
       case 'sumo':
-      case 'kritzel':
-        if (this.push.feed(s) && !this.info.mode?.startsWith('mal')) this.event('swing');
-        break;
-      case 'angeln': {
-        // Nach dem Wurf schwingt der Arm zurück; das soll nicht als Anreissen zählen.
-        const w = this.swings.feed(s);
-        if (w && (this.info.mode === 'wurf' || this.info.mode === 'biss')) this.swing(0, w.v);
-        break;
-      }
-      case 'tresor':
-        // Drehung um die Achse aus dem Bildschirm heraus, im Uhrzeigersinn; Zittern zählt nicht.
-        if (!this.dialing && Math.abs(s.rot.z) > 8) aim.x -= ((s.rot.z * Math.PI) / 180) * s.dt * 1.5;
+        if (this.push.feed(s)) this.event('swing');
         break;
       case 'tennis': {
         const w = this.swings.feed(s);
@@ -350,13 +283,6 @@ export class GamePad {
       if (!this.stick?.touched && motion.live) mx = this.steer;
       this.art?.style.setProperty('--dreh', `${mx * 70}deg`);
     }
-    if (this.game === 'tresor' || this.game === 'angeln') {
-      this.root.style.setProperty('--dreh', `${(aim.x * 180) / Math.PI}deg`);
-      // Feine Rasten; je heisser, desto deutlicher.
-      const n = Math.floor(aim.x / 0.3);
-      if (n !== this.notch && (this.game === 'angeln' || (this.info.a ?? 0) > 0.4)) buzz('tap');
-      this.notch = n;
-    }
     if (motion.live) h |= FAIR_HELD.sensor;
     if (this.game === 'kellner' && this.art) {
       this.art.style.setProperty('--x', String(this.tx));
@@ -385,10 +311,6 @@ export class GamePad {
     text(this.big, p.big ?? '');
     text(this.small, p.small ?? '');
     this.root.classList.toggle('raus', p.off === true);
-    if (p.mode && this.root.dataset.mode !== p.mode) {
-      this.root.dataset.mode = p.mode;
-      if (p.mode === 'malen') this.sheet?.clear();
-    }
     const max = p.pipsMax ?? 0;
     if (this.pips.childElementCount !== max) {
       this.pips.textContent = '';
@@ -403,15 +325,6 @@ export class GamePad {
       this.buttons.get('dash')?.style.setProperty('--voll', String(p.dash ?? 1));
       this.buttons.get('item')?.style.setProperty('--voll', String(p.b ?? 1));
       WEAPONS.forEach((_, i) => this.buttons.get(`waffe${i}`)?.classList.toggle('an', p.weapon === i));
-    }
-    if (this.game === 'angeln' && this.art) {
-      const how = motion.live ? 'Schwing' : 'Wisch';
-      text(this.art, p.mode === 'biss' ? (motion.live ? 'HOCHREISSEN!' : 'WISCHEN!') : p.mode === 'wurf' ? `${how} zum Auswerfen` : 'Ruhig halten …');
-      this.root.style.setProperty('--zug', String(p.a ?? 0));
-    }
-    if (this.game === 'tresor') {
-      this.root.style.setProperty('--warm', String(p.a ?? 0));
-      this.root.classList.toggle('hier', p.a === 1 && p.mode === 'dreht');
     }
     if (this.game === 'tennis') {
       this.root.classList.toggle('dran', p.a === 1);
@@ -430,99 +343,5 @@ export class GamePad {
       text(item, p.item ?? 'Kein Paket');
       item.classList.toggle('leer', !p.item);
     }
-  }
-}
-
-/** Zeichenblatt für den Kritzelkampf: malen, zurück, neu, fertig – mit begrenzter Tinte. */
-class Sheet {
-  private readonly canvas: HTMLCanvasElement;
-  private readonly meter: HTMLElement;
-  private lines: Pt[][] = [];
-
-  constructor(parent: HTMLElement, private readonly changed: (d: string) => void, done: () => void) {
-    const root = el('div', 'malfeld', parent);
-    this.canvas = el('canvas', 'blatt', root);
-    this.canvas.width = this.canvas.height = 640;
-    const side = el('div', 'malknopf', root);
-    this.meter = el('div', 'tinte', side);
-    el('span', '', this.meter, 'Tinte');
-    const add = (cls: string, label: string, f: () => void) => el('button', `knopf ${cls}`, side, label).addEventListener('click', f);
-    add('zurueck', 'Zurück', () => {
-      this.lines.pop();
-      this.draw();
-      this.changed(packLines(this.lines));
-    });
-    add('neu', 'Neu', () => {
-      this.clear();
-      this.changed('');
-    });
-    add('los', 'Fertig!', done);
-    let id = -1;
-    const at = (e: PointerEvent): Pt => {
-      const b = this.canvas.getBoundingClientRect();
-      return [clamp(((e.clientX - b.left) / b.width) * SKETCH, 0, SKETCH - 1), clamp(((e.clientY - b.top) / b.height) * SKETCH, 0, SKETCH - 1)];
-    };
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (id >= 0 || this.left <= 2) return;
-      id = e.pointerId;
-      this.canvas.setPointerCapture(id);
-      this.lines.push([at(e)]);
-    });
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== id) return;
-      const line = this.lines[this.lines.length - 1];
-      const p = at(e);
-      const q = line[line.length - 1];
-      if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 2 || this.left <= 0) return;
-      line.push(p);
-      this.draw();
-    });
-    const end = (e: PointerEvent) => {
-      if (e.pointerId !== id) return;
-      id = -1;
-      const line = this.lines[this.lines.length - 1];
-      // Nur getippt: ein kurzer Strich.
-      if (line.length < 2) line.push([Math.min(SKETCH - 1, line[0][0] + 2), line[0][1]]);
-      this.draw();
-      this.changed(packLines(this.lines));
-    };
-    this.canvas.addEventListener('pointerup', end);
-    this.canvas.addEventListener('pointercancel', end);
-    this.draw();
-  }
-
-  private get left(): number {
-    return INK - inkOf(this.lines);
-  }
-
-  clear(): void {
-    this.lines = [];
-    this.draw();
-  }
-
-  private draw(): void {
-    const x = this.canvas.getContext('2d')!;
-    const k = this.canvas.width / SKETCH;
-    x.fillStyle = '#fffdf5';
-    x.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    x.strokeStyle = '#d5e6f3';
-    x.lineWidth = 2;
-    for (let i = 8; i < SKETCH; i += 8) {
-      x.beginPath();
-      x.moveTo(i * k, 0);
-      x.lineTo(i * k, this.canvas.height);
-      x.moveTo(0, i * k);
-      x.lineTo(this.canvas.width, i * k);
-      x.stroke();
-    }
-    x.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--c').trim() || FAIR_COLORS[1].hex;
-    x.lineWidth = 2.4 * k;
-    x.lineCap = x.lineJoin = 'round';
-    for (const l of this.lines) {
-      x.beginPath();
-      l.forEach(([px, py], i) => (i ? x.lineTo(px * k, py * k) : x.moveTo(px * k, py * k)));
-      x.stroke();
-    }
-    this.meter.style.setProperty('--voll', String(clamp(this.left / INK, 0, 1)));
   }
 }
