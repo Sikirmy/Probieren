@@ -79,6 +79,33 @@ const PLAY: Record<string, (s: Sound, v: number) => void> = {
   teller: (s) => s.bounce(3),
   serviert: (s) => s.pickup(),
   satt: (s) => s.checkpoint(),
+  wumms: (s) => s.boom(0.6),
+  ballhops: (s, v) => s.bounce(Math.min(8, v)),
+  bande: (s) => s.bounce(5),
+  platt: (s) => s.hit(true),
+  tor: (s) => s.fanfare(),
+  doppelt: (s) => s.alarm(),
+  gold: (s) => s.alarm(),
+  heiss: (s) => s.alarm(),
+  gegeben: (s) => s.boing(),
+  autsch: (s) => s.hit(false),
+  peng: (s) => s.shotgun(),
+  kegel: (s) => s.swing(),
+  wurf: (s) => s.swing(),
+  klatsch: (s) => s.splash(),
+  riesig: (s) => {
+    s.boom(0.8);
+    s.splash();
+  },
+  gefangen: (s) => {
+    s.block();
+    s.pickup();
+  },
+  begraben: (s) => s.thunder(),
+  greif: (s) => s.whoosh(),
+  boing: (s) => s.boing(true),
+  wursthieb: (s) => s.hit(true),
+  kraxel: (s) => s.shove(),
 };
 
 let count = 0;

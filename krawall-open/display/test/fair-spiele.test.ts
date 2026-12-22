@@ -11,6 +11,13 @@ import type { Tomaten } from '../src/fair/games/tomaten';
 import type { Rennen } from '../src/fair/games/rennen';
 import type { Duell } from '../src/fair/games/duell';
 import type { Kellner } from '../src/fair/games/kellner';
+import type { Torten } from '../src/fair/games/torten';
+import type { Dach } from '../src/fair/games/dach';
+import { course } from '../src/fair/games/roofs';
+import { FIELD } from '../src/fair/games/ball';
+import type { Riesenball } from '../src/fair/games/ball';
+import { PAN } from '../src/fair/games/kartoffel';
+import type { Kartoffel } from '../src/fair/games/kartoffel';
 
 const DT = 1 / 60;
 const make = <T extends MiniGame>(id: MiniId, humans: number, bots: number, seed = 1): T =>
@@ -41,7 +48,7 @@ function finite(v: unknown): boolean {
 }
 
 describe('Jedes Minispiel läuft mit Bots bis zum Ende', () => {
-  const max: Record<MiniId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96 };
+  const max: Record<MiniId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96, torten: 125, dach: 153, ball: 160, kartoffel: 110 };
   for (const id of Object.keys(GAMES) as MiniId[]) {
     for (const n of [2, 3, 4, 8]) {
       it(`${id} mit ${n} Bots`, () => {
@@ -515,5 +522,182 @@ describe('Kellner-Chaos', () => {
     expect(Math.hypot(b.x + 1.4, b.z - 2.1)).toBeGreaterThan(0.7);
     expect(a.n).toBe(3);
     expect(b.n).toBeLessThan(7);
+  });
+});
+
+describe('Tortenschlacht', () => {
+  /** Links a, rechts b, freie Bahn; b hält still. */
+  const duel = (x: number, z: number) => {
+    const g = make<Torten>('torten', 2, 0);
+    while (g.state.phase !== 'spiel') g.step(DT, () => idle());
+    const a = g.state.p.find((p) => p.team === 0)!;
+    const b = g.state.p.find((p) => p.team === 1)!;
+    Object.assign(a, { x: -3, z });
+    Object.assign(b, { x, z });
+    return { g, a, b };
+  };
+  /** Einmal werfen (`hold` Sekunden aufgeladen), b reagiert mit `foe`. */
+  const once = (q: ReturnType<typeof duel>, hold: number, foe: (t: number) => FairInput = () => idle()) => {
+    let t = 0;
+    run(q.g, 1.8, (id) => {
+      if (id === q.b.id) return foe(t);
+      t += DT;
+      const i = idle();
+      i.a = t < hold;
+      if (t >= hold && t < hold + DT) i.ev.push({ e: 'a' });
+      return i;
+    }, 2);
+  };
+  it('kurz und lang geworfen trifft, nach drei Treffern gibt es einen Punkt', () => {
+    const q = duel(5, 1.2);
+    once(q, 0.02);
+    expect(q.b.cream).toBe(1);
+    once(q, 0.7);
+    expect(q.b.cream).toBe(2);
+    once(q, 0.4);
+    expect(q.g.state.score).toEqual([1, 0]);
+    expect(q.b.out).toBeGreaterThan(0);
+  });
+  it('hinter dem Tisch schützt die Deckung vor flachen Würfen, nicht vor dem Bogen', () => {
+    const flat = duel(5.6, 3.3);
+    once(flat, 0.75);
+    expect(flat.b.cream).toBe(0);
+    const lob = duel(5.6, 3.3);
+    once(lob, 0.02);
+    expect(lob.b.cream).toBe(1);
+  });
+  it('wer rechtzeitig fängt, bekommt eine goldene Torte, die doppelt zählt', () => {
+    const q = duel(5, 1.2);
+    let caught = false;
+    once(q, 0.1, () => {
+      const i = idle();
+      const pie = q.g.state.pies[0];
+      if (!caught && pie && Math.abs(pie.x - q.b.x) < 2.5) {
+        caught = true;
+        i.ev.push({ e: 'dash' });
+      }
+      return i;
+    });
+    expect(q.b.cream).toBe(0);
+    expect(q.b.next).toBe(1);
+  });
+});
+
+describe('Dach-Rennen', () => {
+  it('jede Strecke ist lang genug und überall aus derselben Zahl gleich', () => {
+    const a = JSON.stringify(course(5));
+    for (let i = 10; i < 20; i++) expect(course(i).finish).toBeLessThan(-330);
+    expect(JSON.stringify(course(5))).toBe(a);
+  });
+  it('Bots kommen auf vielen Strecken an und stürzen dabei selten', () => {
+    for (const seed of [3, 11, 24]) {
+      const g = make<Dach>('dach', 0, 4, seed);
+      const { t, fx } = run(g, 150);
+      expect(t).toBeLessThan(100);
+      expect(g.state.p.filter((p) => p.fin).length).toBeGreaterThanOrEqual(3);
+      expect(fx.heu ?? 0).toBeLessThan(24);
+    }
+  });
+  it('wer stürzt, steht gleich wieder auf dem letzten Dach', () => {
+    const g = make<Dach>('dach', 1, 1);
+    const me = g.state.p.find((p) => p.id === 'p0')!;
+    me.x = 30;
+    run(g, 3, () => idle(), 1);
+    expect(me.ground).toBe(true);
+    expect(Math.abs(me.x)).toBeLessThan(6);
+  });
+  it('ein Dash schubst den Vordermann um', () => {
+    const g = make<Dach>('dach', 2, 0);
+    const [a, b] = g.state.p;
+    Object.assign(a, { x: 0, z: 2 });
+    Object.assign(b, { x: 0, z: 0.2 });
+    const { fx } = run(g, 0.4, (id) => ({ ...idle(), my: id === a.id ? 1 : 0, b: id === a.id }), 2);
+    expect(fx.bumm).toBe(1);
+    expect(b.z).toBeLessThan(-0.8);
+  });
+});
+
+describe('Riesenball', () => {
+  const start = () => {
+    const g = make<Riesenball>('ball', 2, 0);
+    while (g.state.phase !== 'spiel') g.step(DT, () => idle());
+    const a = g.state.p.find((p) => p.team === 0)!;
+    const b = g.state.p.find((p) => p.team === 1)!;
+    return { g, a, b, ball: g.state.b[0] };
+  };
+  it('ein Dash haut den Ball ins Tor, blosses Laufen schiebt ihn nur', () => {
+    const { g, a, b, ball } = start();
+    Object.assign(ball, { x: 6, y: 1.35, z: 0, vx: 0, vy: 0, vz: 0 });
+    Object.assign(a, { x: 3, z: 0, a: Math.PI / 2 });
+    Object.assign(b, { x: 0, z: 6 });
+    let first = true;
+    run(g, 2, (id) => {
+      const i = idle();
+      if (id === a.id && first) {
+        i.mx = 1;
+        i.ev.push({ e: 'a' });
+        first = false;
+      }
+      return i;
+    }, 2);
+    expect(g.state.score).toEqual([1, 0]);
+    expect(a.goals).toBe(1);
+  });
+  it('ein schneller Ball walzt einen platt, ein langsamer nicht', () => {
+    for (const v of [12, 4]) {
+      const { g, b, ball } = start();
+      Object.assign(ball, { x: 0, y: 1.35, z: 0, vx: v, vy: 0, vz: 0 });
+      Object.assign(b, { x: 4, z: 0 });
+      const { fx } = run(g, 0.9, () => idle(), 2);
+      expect(fx.platt ?? 0).toBe(v > 8 ? 1 : 0);
+    }
+  });
+  it('der Ball bleibt immer im Feld oder im Tor', () => {
+    const g = make<Riesenball>('ball', 0, 4, 9);
+    while (!g.over) {
+      g.step(DT, (id) => g.bot(id, DT));
+      for (const b of g.state.b) {
+        expect(Math.abs(b.x)).toBeLessThanOrEqual(FIELD.x + FIELD.deep);
+        expect(Math.abs(b.z)).toBeLessThanOrEqual(FIELD.z);
+      }
+    }
+  });
+});
+
+describe('Heisse Kartoffel', () => {
+  const start = (n: number) => {
+    const g = make<Kartoffel>('kartoffel', n, 0);
+    while (g.state.phase !== 'lauf') g.step(DT, () => idle());
+    const it = g.state.p.find((p) => p.hot)!;
+    return { g, it, other: g.state.p.find((p) => !p.hot)! };
+  };
+  it('eine Berührung gibt sie weiter, und sie kommt nicht sofort zurück', () => {
+    const { g, it: a, other: b } = start(3);
+    Object.assign(a, { x: 0, z: 0 });
+    Object.assign(b, { x: 1, z: 0 });
+    g.step(DT, () => idle());
+    expect([a.hot > 0, b.hot > 0]).toEqual([false, true]);
+    run(g, 0.5, () => idle(), 3);
+    expect(b.hot).toBeGreaterThan(0);
+  });
+  it('wer in den heissen Rand tritt, bekommt die Kartoffel', () => {
+    const { g, it: a, other: b } = start(3);
+    Object.assign(a, { x: -6, z: 0 });
+    Object.assign(b, { x: PAN - 0.1, z: 0 });
+    g.state.r = 7;
+    g.step(DT, () => idle());
+    expect(b.hot).toBeGreaterThan(0);
+  });
+  it('wer platzt, steht am Rand und kann von dort Leute umkegeln', () => {
+    const { g, it: a, other: b } = start(3);
+    g.state.k[0].heat = 0.999;
+    g.step(DT, () => idle());
+    expect(a.out).toBe(true);
+    run(g, 2.5, () => idle(), 3);
+    const w = Math.atan2(a.x, a.z);
+    Object.assign(b, { x: Math.sin(w) * 5, z: Math.cos(w) * 5, y: 0, hit: 0 });
+    const { fx } = run(g, 0.6, (id) => ({ ...idle(), ev: id === a.id ? [{ e: 'a' as const }] : [] }), 3);
+    expect(fx.kegel).toBe(1);
+    expect(fx.knoedel).toBe(1);
   });
 });

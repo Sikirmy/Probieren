@@ -137,6 +137,39 @@ let diag = async () => {};
   await shot('kellner');
   await back();
 
+  // ── Vier Action-Spiele: Knöpfe kommen an ──
+  const until = (fn) => host.waitForFunction(`(() => { const s = window.fair.fair.state; const g = s.g; const p = g.p.find((q) => q.id === s.players.find((r) => r.name === 'Mia').id); return ${fn}; })()`, null, { timeout: 4000, polling: 16 }).then(() => true, () => false);
+  const press = async (sel, fn, ms = 60) => { const ok = until(fn); await touch(mia, ...(await center(mia, sel)), 0, 0, ms); return ok; };
+  await game('torten');
+  await host.waitForFunction(() => window.fair.fair.state.g.phase === 'spiel', null, { timeout: 8000 });
+  check('Torten: Halten lädt auf, Loslassen wirft', await press('.taste.a', 'p.ch > 0.3', 700) && await until('p.ammo < 3 || g.pies.some((q) => q.by === p.id)'));
+  await mia.waitForTimeout(300);
+  check('Torten: Fangen hebt die Hände', await press('.taste.b', 'p.grab > 0 || p.out > 0'));
+  await shot('torten');
+  await back();
+  await game('dach');
+  check('Dach: Sprung vom grossen Knopf', await press('.taste.a', '!p.ground && p.vy > 3'));
+  await mia.waitForTimeout(900);
+  const d0 = await me();
+  await touch(mia, 170, 230, 0, -60, 700);
+  check('Dach: Stick nach oben läuft los', (await me()).z < d0.z - 1.5, `${d0.z.toFixed(1)} → ${(await me()).z.toFixed(1)}`);
+  check('Dach: Dash', await press('.taste.b', 'p.cd > 0'));
+  await shot('dach');
+  await back();
+  await game('ball');
+  await host.waitForFunction(() => window.fair.fair.state.g.phase === 'spiel', null, { timeout: 8000 });
+  check('Riesenball: Dash und Sprung', await press('.taste.a', 'p.cd > 0') && await press('.taste.c', 'p.y > 0.2 || p.flat > 0 || p.hit > 0'));
+  await shot('ball');
+  await back();
+  await game('kartoffel');
+  await host.waitForFunction(() => window.fair.fair.state.g.phase === 'lauf', null, { timeout: 8000 });
+  check('Kartoffel: Dash', await press('.taste.a', 'p.cd > 0 || p.out'));
+  await host.evaluate(() => { const s = window.fair.fair.state; const m = s.g.p.find((p) => p.id === s.players.find((q) => q.name === 'Mia').id); if (!m.out) { for (const q of s.g.p) q.hot = 0; m.hot = s.g.k[0].n; s.g.k[0].heat = 0.99; } });
+  await mia.waitForSelector(".pad.kartoffel[data-mode='rand']", { timeout: 8000 });
+  check('Kartoffel: Wer platzt, rollt Knödel vom Rand', (await mia.textContent('.taste.a')) === 'Knödel!');
+  await shot('kartoffel');
+  await back();
+
   await game('tomaten');
   // Vorbereitung überspringen; niemand soll Mia dabei treffen.
   await host.evaluate(() => { const f = window.fair.fair; for (let i = 0; i < 400 && f.state.g.phase === 'bereit'; i++) f.update(1 / 30); for (const p of f.state.g.p) p.hp = p.max = 9999; });

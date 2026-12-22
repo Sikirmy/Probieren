@@ -58,8 +58,8 @@ export class Keys {
       const x = this.axis('KeyA', 'KeyD') + this.axis('ArrowLeft', 'ArrowRight');
       if (this.game === 'tennis') this.event('swing', Math.max(-1, Math.min(1, x)), 0.6);
       else if (this.game === 'duell') this.event('draw', undefined, this.signalAt ? (performance.now() - this.signalAt) / 1000 : undefined);
-      // Beim Sumo lädt Halten den Stoss auf.
-      else if (this.game !== 'sumo') this.event('a');
+      // Bei Sumo und Torten lädt Halten auf.
+      else if (this.game !== 'sumo' && this.game !== 'torten') this.event('a');
     } else if (code === 'KeyE') this.event('item');
     else if (code === 'KeyR') this.event('shake');
     else if (code === 'KeyC') this.event('c');

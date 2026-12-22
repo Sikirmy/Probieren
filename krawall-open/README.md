@@ -8,6 +8,8 @@ verschiedenen Orten aus. Bots füllen auf.
 |---|---|
 | ![Lobby: vier Figuren stehen auf einem Rummelplatz vor dem Schild „Wobble Fair“, links der QR-Code, rechts die Spielauswahl](docs/bild-fair-lobby.jpg) | ![Karacho-Karts im Splitscreen mit vier Kacheln, jede hinter einem eigenen Kart](docs/bild-fair-rennen.jpg) |
 | ![Tomaten-Kommando in einem Marktviertel, vier Kacheln in Ich-Sicht](docs/bild-fair-tomaten.jpg) | ![Bauch-Sumo: vier Figuren schubsen sich auf einer runden Scheibe über einem Suppentopf](docs/bild-fair-sumo.jpg) |
+| ![Tortenschlacht: zwei Teams bewerfen sich über ein langes Kuchenbuffet mit Torten](docs/bild-fair-torten.jpg) | ![Dach-Rennen im Splitscreen: Figuren springen über die Dächer einer Altstadt](docs/bild-fair-dach.jpg) |
+| ![Riesenball: vier Figuren und ein riesiger Wasserball in einem kleinen Stadion](docs/bild-fair-ball.jpg) | ![Heisse Kartoffel: vier Figuren in einer riesigen Pfanne mit glühendem Rand](docs/bild-fair-kartoffel.jpg) |
 
 | Spiel | Mit Bewegung | Nur mit Tippen |
 |---|---|---|
@@ -17,6 +19,10 @@ verschiedenen Orten aus. Bots füllen auf.
 | **Karacho-Karts** – drei Runden mit Drifts und Paketen | wie ein Lenkrad drehen | links lenken, „Driften“ halten |
 | **Duell um zwölf** – Reaktion | beim Signal hochreissen | grosser Knopf |
 | **Kellner-Chaos** – Teller balancieren | Handy ist das Tablett | sachte laufen, „Dash“ drängt andere weg |
+| **Tortenschlacht** – zwei Teams am Buffet, drei Treffer und man steckt in der Sahne | schwingen wirft flach | „Werfen“ halten wirft flach, kurz tippen im Bogen, „Fangen“ macht die Torte golden |
+| **Dach-Rennen** – zu Fuss über die Dächer, jedes Mal eine neue Strecke | nach vorn stossen schubst | „Sprung“ an der Kante, „Dash“ schubst |
+| **Riesenball** – ein Ball, grösser als die Spieler, am Ende sogar zwei | nach vorn stossen haut den Ball weg | „Dash“ haut den Ball weg, „Sprung“ rettet vor dem Plattwalzen |
+| **Heisse Kartoffel** – weitergeben, bevor sie platzt; der Pfannenrand wird heiss | nach vorn stossen macht einen Satz | „Dash“; wer geplatzt ist, rollt vom Rand Knödel hinein |
 | **Ein Loch Golf** – ein kurzes Loch aus Krawall-Golf | neigen zielt fein | ziehen und loslassen |
 
 **Loslegen:** `npm install`, `npm run dev`, dann **http://localhost:5173** öffnen und mit den Handys den QR-Code
@@ -763,7 +769,7 @@ Zehn End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten (das Display
 ohne Kurs-Vorschau, ausser im Intro-Test):
 
 - `npm run e2e:fair` – Wobble Fair: zwei Handys, ein Bildschirm zu Hause mit eigenem Handy, Turnier mit Abstimmung
-  und Joker, die Bedienung aller sechs Spiele, nachgestellte Bewegungssensoren, Neuladen, Wechsel zum Golf und zurück.
+  und Joker, die Bedienung aller zehn Minispiele, nachgestellte Bewegungssensoren, Neuladen, Wechsel zum Golf und zurück.
 - `npm run e2e:ausflug` – ein Loch Golf mitten im Turnier: Hauptbildschirm, Handys und der Bildschirm zu Hause wechseln
   hinüber und kommen mit den Punkten zurück
 - `npm run e2e:handy` – ein Display und ein Handy: Beitritt per QR-Code, Lobby, Zielen, Schlag, Laufen,

@@ -49,7 +49,7 @@ export const FAIR_PEOPLE: readonly { id: PersonId; name: string }[] = [
 
 export const FAIR_BOT_NAMES = ['Schorsch', 'Uschi', 'Ferdi', 'Traudl', 'Poldi', 'Resi', 'Xaver'];
 
-export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner' | 'golf';
+export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner' | 'torten' | 'dach' | 'ball' | 'kartoffel' | 'golf';
 /** Minispiele, die Wobble Fair selbst rechnet; Golf läuft auf seiner eigenen Seite. */
 export type MiniId = Exclude<GameId, 'golf'>;
 
@@ -113,6 +113,38 @@ export const FAIR_GAMES: readonly GameInfo[] = [
     how: 'Laufen mit dem Daumen. Das Handy ist dein Tablett: Neig es gegen das Kippen. „Dash“ drängt andere weg.',
     howTouch: 'Laufen mit dem Daumen, und zwar sachte: Wer reisst, verliert Teller. „Dash“ drängt andere weg.',
     tint: '#70407f',
+  },
+  {
+    id: 'torten',
+    name: 'Tortenschlacht',
+    goal: 'Zwei Teams, ein Buffet: Drei Treffer, und der andere steckt in der Sahne. Wer zuerst 8 schafft, gewinnt.',
+    how: 'Handy schwingen wirft flach. „Werfen“ kurz tippen wirft im Bogen über die Deckung. „Fangen“ im letzten Moment: goldene Torte!',
+    howTouch: '„Werfen“ halten wirft flach und schnell, kurz tippen im Bogen über die Deckung. „Fangen“ im letzten Moment: goldene Torte!',
+    tint: '#e0709a',
+  },
+  {
+    id: 'dach',
+    name: 'Dach-Rennen',
+    goal: 'Über die Dächer der Altstadt zum Ziel! Spring über die Gassen, weich den Würsten aus und schubs die anderen.',
+    how: 'Laufen mit dem Daumen, „Sprung“ an der Kante. „Dash“ oder Handy nach vorn stossen schubst andere vom Dach.',
+    howTouch: 'Laufen mit dem Daumen, „Sprung“ an der Kante. „Dash“ schubst andere vom Dach.',
+    tint: '#cf6240',
+  },
+  {
+    id: 'ball',
+    name: 'Riesenball',
+    goal: 'Schieb den riesigen Ball ins andere Tor! Zuerst 5 Tore gewinnt. Am Ende rollt noch ein zweiter Ball herein.',
+    how: 'Laufen mit dem Daumen. „Dash“ oder Handy nach vorn stossen haut den Ball weg. Vorsicht, ein schneller Ball walzt dich platt!',
+    howTouch: 'Laufen mit dem Daumen. „Dash“ haut den Ball weg. Vorsicht, ein schneller Ball walzt dich platt!',
+    tint: '#3d8fd1',
+  },
+  {
+    id: 'kartoffel',
+    name: 'Heisse Kartoffel',
+    goal: 'Hast du die Kartoffel, berühr schnell jemanden, bevor sie platzt! Der Pfannenrand wird immer heisser.',
+    how: 'Laufen mit dem Daumen, „Dash“ oder Handy nach vorn stossen für einen Satz. Geplatzt? Roll vom Rand aus Knödel hinein!',
+    howTouch: 'Laufen mit dem Daumen, „Dash“ für einen Satz. Geplatzt? Roll vom Rand aus Knödel hinein!',
+    tint: '#b8632e',
   },
   {
     id: 'golf',
@@ -256,6 +288,8 @@ export interface FairPad {
   weapon?: number;
   dash?: number;
   zoom?: boolean;
+  /** Was der Hauptknopf gerade bedeutet (je nach Spiel); steht als `data-mode` an der Bedienfläche. */
+  mode?: string;
   /** Ausser Gefecht. */
   off?: boolean;
 }

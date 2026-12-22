@@ -58,9 +58,9 @@ h1, h2, h3, p { margin: 0; }
 .f-adresse { opacity: .75; user-select: text; overflow-wrap: anywhere; }
 .f-karte.wahl { grid-column: 3; display: grid; gap: .8em; width: clamp(270px, 46vmin, 520px); max-height: 82vh; overflow: auto; }
 .f-spiele { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45em; }
-.f-spiele .f-knopf { font-size: .86em; padding: .45em .4em; line-height: 1.15; }
+.f-spiele .f-knopf { font-size: .84em; padding: .45em .25em; line-height: 1.15; }
 .f-knopf.spiel { background: var(--t); color: #fff; padding: .55em .6em; display: grid; place-items: center; text-shadow: 0 1px 2px rgb(51 35 46 / .5); }
-.f-knopf.golf { grid-column: 2 / -1; }
+
 .f-fern { font-size: .86em; opacity: .8; user-select: text; overflow-wrap: anywhere; }
 .f-leute { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; }
 .f-leer { background: var(--papier); border-radius: 2em; padding: .5em 1.3em; }
@@ -130,6 +130,7 @@ h1, h2, h3, p { margin: 0; }
 .f-uhr.eng { color: #fff; background: var(--rot); animation: f-puls 1s infinite; }
 @keyframes f-puls { 50% { transform: scale(1.1); } }
 .f-stand { position: absolute; top: calc(var(--rand) + 0em); left: 50%; translate: -50% 0; font-size: 2.6em; color: #fff; padding: .1em .55em; border-radius: .6em; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); box-shadow: 0 0 0 5px var(--papier); white-space: nowrap; }
+.f-stand ~ .f-uhr.neben { top: calc(var(--rand) + .25em); left: calc(50% + 6.4em); translate: 0 0; }
 .f-stand ~ .f-uhr { top: calc(var(--rand) + 5.6em); font-size: 1.3em; }
 .f-ruf { position: absolute; left: 0; right: 0; top: calc(var(--rand) + 1%); text-align: center; font-size: clamp(30px, 7.5vmin, 92px); color: #fff; -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; opacity: 0; transform: scale(.7); transition: opacity .15s, transform .25s cubic-bezier(.2, 1.7, .4, 1); }
 .f-ruf.an { opacity: 1; transform: none; }
@@ -165,6 +166,11 @@ h1, h2, h3, p { margin: 0; }
 .f-umlauf { position: absolute; left: calc(var(--u) * 4.4); bottom: calc(var(--u) * 23); font-size: calc(var(--u) * 5); font-weight: 900; color: var(--ink); background: var(--papier); border-radius: 1em; padding: .08em .7em; }
 .neben-plan .f-platz, .neben-plan .f-umlauf { left: calc(var(--u) * 30); }
 .neben-plan .f-drift { left: 66%; }
+.f-strecke { position: absolute; top: var(--rand); left: 50%; translate: -50% 0; width: 42%; height: .7em; border-radius: 1em; background: var(--papier); box-shadow: 0 4px 0 rgb(51 35 46 / .2); }
+.f-strecke::after { content: ''; position: absolute; right: -.5em; top: -.35em; width: 1.4em; height: 1.4em; border-radius: .3em; background: repeating-conic-gradient(var(--ink) 0 25%, #fff 0 50%) 0 0 / 50% 50%; }
+.f-strecke i { position: absolute; left: calc(var(--w, 0) * 100%); top: 50%; width: 1.3em; height: 1.3em; translate: -50% -50%; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #fff; }
+.f-strecke i.ich { z-index: 1; width: 1.7em; height: 1.7em; box-shadow: 0 0 0 4px var(--ink); }
+.f-strecke ~ .f-ruf, .f-ruf:has(~ .f-strecke) { top: 9%; }
 .f-tempo { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; background: repeating-conic-gradient(from 0deg at 50% 46%, rgb(255 255 255 / 0) 0deg 5deg, rgb(255 255 255 / .55) 5.6deg 6deg, rgb(255 255 255 / 0) 6.6deg 11deg); mask: radial-gradient(ellipse at 50% 46%, transparent 52%, #000 92%); }
 .f-plan { position: absolute; height: 25%; }
 .f-plan.k1 { right: 2.2%; bottom: 9%; height: 27%; }

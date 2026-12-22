@@ -134,6 +134,10 @@ body.spielt, body.spielt * { touch-action: none; }
 .rennen .lenkrad i { position: absolute; left: 0; right: 0; top: 42%; height: 16%; background: var(--papier); }
 .rennen .lenkrad i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
 
+.kartoffel[data-mode='heiss'] { background: var(--rot); animation: heiss .5s infinite alternate; }
+.kartoffel[data-mode='heiss'] .pad-kopf b { color: #fff; }
+@keyframes heiss { to { background: #ff8a2a; } }
+.kartoffel[data-mode='rand'] .taste.c { display: none; }
 .duell .taste.gross { inset: 14% 8% 8%; width: auto; height: auto; border-radius: 40px; font-size: clamp(2rem, 9vw, 4.2rem); }
 .duell .taste.gross::before { background: var(--papier); transform: none; }
 .duell.los .taste.gross { color: #fff; }

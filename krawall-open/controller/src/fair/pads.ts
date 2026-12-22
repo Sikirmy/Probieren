@@ -121,6 +121,26 @@ export class GamePad {
         this.button('a', 'Dash', () => this.event('a'));
         break;
       }
+      case 'torten':
+        this.addStick();
+        this.button('a', 'Werfen', () => (this.held |= FAIR_HELD.a), () => {
+          this.held &= ~FAIR_HELD.a;
+          this.event('a');
+        });
+        this.button('b', 'Fangen', () => this.event('dash'));
+        this.button('c', 'Sprung', () => this.event('c'));
+        break;
+      case 'ball':
+      case 'kartoffel':
+        this.addStick();
+        this.button('a', 'Dash', () => this.event('a'));
+        this.button('c', 'Sprung', () => this.event('c'));
+        break;
+      case 'dach':
+        this.addStick();
+        this.button('a', 'Sprung', () => this.event('a'));
+        this.button('b', 'Dash', () => this.event('dash'));
+        break;
       case 'tennis':
         this.art = el('div', 'schwung', this.field, motion.live ? 'Schwing das Handy!' : 'Hier wischen!');
         this.swipe(this.art);
@@ -242,6 +262,10 @@ export class GamePad {
     const up = toScreen(s.up, screenAngle());
     switch (this.game) {
       case 'sumo':
+      case 'torten':
+      case 'dach':
+      case 'ball':
+      case 'kartoffel':
         if (this.push.feed(s)) this.event('swing');
         break;
       case 'tennis': {
@@ -311,6 +335,8 @@ export class GamePad {
     text(this.big, p.big ?? '');
     text(this.small, p.small ?? '');
     this.root.classList.toggle('raus', p.off === true);
+    this.root.dataset.mode = p.mode ?? '';
+    if (this.game === 'kartoffel') text(this.buttons.get('a')!, p.mode === 'rand' ? 'Knödel!' : 'Dash');
     const max = p.pipsMax ?? 0;
     if (this.pips.childElementCount !== max) {
       this.pips.textContent = '';

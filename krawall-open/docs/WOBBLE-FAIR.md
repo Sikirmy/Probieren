@@ -1,6 +1,6 @@
 # Wobble Fair – Plan und Stand
 
-## Stand: Kern, sechs Spiele und Golf im Turnier sind spielbar
+## Stand: Kern, zehn Spiele und Golf im Turnier sind spielbar
 
 | Teil | Stand |
 |---|---|
@@ -8,9 +8,10 @@
 | Turnier: 3, 5 oder 8 Spiele, Abstimmung, Glücksrad, Letzter wählt, Joker, Sonderpreise, letzte Runde doppelt | fertig |
 | Einzelspiele direkt aus der Lobby | fertig |
 | Weitere Bildschirme bei Freunden zu Hause (`/?room=ABCD`) | fertig, ohne Vorausberechnung: Die eigene Figur reagiert online um die Laufzeit der Leitung plus etwa 0,1 s später |
-| Bauch-Sumo, Pfannen-Tennis, Tomaten-Kommando, Karacho-Karts, Duell um zwölf, Kellner-Chaos | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
+| Bauch-Sumo, Pfannen-Tennis, Tomaten-Kommando, Karacho-Karts, Duell um zwölf, Kellner-Chaos, Tortenschlacht, Dach-Rennen, Riesenball, Heisse Kartoffel | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
 | Krawall-Golf | im Turnier als „Ein Loch Golf“ (zufälliges Loch mit Par 3 oder 4), ganze Kurse über die Lobby (`/golf`); Grafik und Figuren noch die alten |
-| Kritzelkampf, Tresorknacker, Der Schwindler, Angelkönig, Tortenschlacht | offen |
+| Der Schwindler | offen |
+| Kritzelkampf, Tresorknacker, Angelkönig | gebaut und wieder entfernt: zu viel Blick aufs Handy, zu wenig Action |
 | Probelauf der Bewegung vor jedem Spiel, eigene Musik je Spiel, Rückblick am Ende | offen |
 
 ### So funktioniert es
