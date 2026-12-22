@@ -335,7 +335,7 @@ export class AngelnView extends View<FishState> {
       const o = fishBody(e.v ?? 0);
       this.group.add(o);
       this.fly.push({ o, from: new THREE.Vector3(at.x, LEVEL, at.z), to: new THREE.Vector3(p.x - 0.85, 0.6, p.z + 0.35), t: 0, id: p.id });
-      fx.word(e.k === 'stiefel' ? 'STIEFEL?!' : `+${FISH[e.v ?? 0].kg} kg`, { x: p.x, y: 3.5, z: p.z }, e.v === GOLD ? '#ffd23e' : '#ffffff', e.v === GOLD ? 0.09 : 0.06, 1.3);
+      fx.word(e.k === 'stiefel' ? 'STIEFEL?!' : `+${FISH[e.v ?? 0].kg} kg`, { x: p.x + 0.9, y: 2.2, z: p.z + 0.4 }, e.v === GOLD ? '#ffd23e' : '#ffffff', e.v === GOLD ? 0.09 : 0.06, 1.3);
     }
   }
 

@@ -284,6 +284,7 @@ export class KritzelView extends View<SketchState> {
     const k = p.hp / p.max;
     b.bar.set(k, this.cam, k > 0.5 ? '#6fdc4b' : k > 0.25 ? '#ffb928' : '#ff4d3a');
     b.bar.root.visible = s.phase === 'kampf';
+    b.tag.visible = s.phase !== 'schau';
   }
 
   private drops(s: SketchState, time: number): void {
@@ -329,7 +330,7 @@ export class KritzelView extends View<SketchState> {
       if (e.id) this.figures.get(e.id)?.play('treffer', 0.05);
       this.stage.rumble(0.45);
     } else if (e.k === 'nimm') fx.burst(at, ['#3a57d6', '#8fa4ff'], { n: 14, speed: 2.5, up: 3 });
-    else if (e.k === 'warnung') fx.word('RADIERGUMMI!', { x: 0, y: 3, z: 0 }, '#ff8fa8', 0.075, 1.3);
+    else if (e.k === 'warnung') fx.word('RADIERGUMMI!', { x: 0, y: 4.4, z: -PAGE.z - 2 }, '#ff8fa8', 0.055, 1.3);
   }
 
   tiles(): Tile[] {

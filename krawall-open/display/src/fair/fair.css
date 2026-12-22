@@ -57,9 +57,10 @@ h1, h2, h3, p { margin: 0; }
 .f-code { font-size: 2.6em; color: var(--rot); letter-spacing: .12em; padding-left: .12em; }
 .f-adresse { opacity: .75; user-select: text; overflow-wrap: anywhere; }
 .f-karte.wahl { grid-column: 3; display: grid; gap: .8em; width: clamp(270px, 46vmin, 520px); max-height: 82vh; overflow: auto; }
-.f-spiele { display: grid; grid-template-columns: 1fr 1fr; gap: .55em; }
+.f-spiele { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45em; }
+.f-spiele .f-knopf { font-size: .86em; padding: .45em .4em; line-height: 1.15; }
 .f-knopf.spiel { background: var(--t); color: #fff; padding: .55em .6em; display: grid; place-items: center; text-shadow: 0 1px 2px rgb(51 35 46 / .5); }
-.f-knopf.golf { grid-column: 1 / -1; }
+.f-knopf.golf { grid-column: 2 / -1; }
 .f-fern { font-size: .86em; opacity: .8; user-select: text; overflow-wrap: anywhere; }
 .f-leute { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; }
 .f-leer { background: var(--papier); border-radius: 2em; padding: .5em 1.3em; }
@@ -263,4 +264,4 @@ body.maus .f-ende, .f-ende:focus-visible { opacity: .85; pointer-events: auto; }
 /* ── Tresorknacker ── */
 .t-licht { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .16s; box-shadow: inset 0 0 14vmin 3vmin #ffb928; }
 .t-licht.stutzt { opacity: .55; animation: f-puls .4s infinite; }
-.t-licht.schaut { opacity: 1; box-shadow: inset 0 0 17vmin 5vmin #ff3a2a; }
+.t-licht.schaut { opacity: 1; box-shadow: inset 0 0 12vmin 1.5vmin #ff3a2a; }
