@@ -139,9 +139,12 @@ export class GamePad {
         this.hold('b', 'Bremse', FAIR_HELD.b);
         this.button('item', '', () => this.event('item'));
         break;
+      case 'golf':
+        el('p', 'golfweg', this.field, 'Ab auf den Golfplatz …');
+        break;
       case 'tomaten':
         this.addStick();
-        this.aim(el('div', 'zielen', this.field, 'Wischen zum Zielen'));
+        this.aim(el('div', 'zielen', this.field));
         this.aim(this.hold('a', 'Feuer', FAIR_HELD.a));
         // Zoom bleibt an, bis man noch einmal tippt: So bleibt der Daumen frei zum Zielen.
         this.aim(this.button('b', 'Zoom', () => (this.held ^= FAIR_HELD.b)));

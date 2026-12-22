@@ -29,6 +29,7 @@ import {
   lerp,
   mulberry32,
   rulesFor,
+  HOLES,
 } from '@krawall/shared';
 import type {
   ControllerMode,
@@ -80,6 +81,8 @@ import type { PlayerSim } from '../sim/PlayerSim';
 import { SimWorld } from '../sim/SimWorld';
 import { idleIntent } from '../sim/types';
 import type { PlayerIntent, SimEvent } from '../sim/types';
+import { golfProfile, groupRanks, packTrip } from '../fair/golf';
+import type { GolfTrip } from '../fair/golf';
 import { Match, holeOrderFor } from './Match';
 import type { MatchEvent } from './Match';
 import { formatTime, rankOrder } from './ranking';
@@ -305,6 +308,58 @@ export class Game {
     return this.match;
   }
 
+  // ───────────────────────── Ein Loch im Turnier von Wobble Fair ─────────────────────────
+
+  tour: GolfTrip | null = null;
+  private tourWait = 0;
+  private tourDone = false;
+
+  /** Alle aus dem Turnier bekommen sofort ihren Platz; die Handys melden sich in den nächsten Sekunden. */
+  private seatTour(trip: GolfTrip): void {
+    const now = performance.now();
+    this.roster.formerVip = trip.save.state.vip;
+    this.roster.settings = { ...this.roster.settings, mode: 'ffa' };
+    for (const p of trip.save.state.players) {
+      const keyboard = p.id === 'tasten';
+      this.roster.add(keyboard ? KEYBOARD_ID : p.id, keyboard ? 'keyboard' : p.bot ? 'bot' : 'phone', 'player', golfProfile(p), now);
+      if (p.bot || keyboard) continue;
+      this.roster.setConnected(p.id, false, now);
+      this.remotes.set(p.id, { input: new RemoteInput(BALANCING.shot.angles.length, BALANCING.shot.defaultAngle), rtt: 0, lastMode: null });
+    }
+    if (!this.firstHole) {
+      // Kurze Löcher, damit das Turnier in Schwung bleibt.
+      const holes = [...HOLES.values()].filter((h) => h.par <= 4).map((h) => h.id);
+      this.firstHole = holes[Math.floor(Math.random() * holes.length)];
+      const course = courseOfHole(this.firstHole);
+      if (course) this.roster.settings = { ...this.roster.settings, courseId: course.id };
+      this.showLobbyCourse();
+    }
+    this.broadcastLobby();
+    this.tourWait = 14;
+    this.hud.showBanner('Ein Loch Golf!', 'Die Handys kommen herüber …');
+    this.bannerLeft = 0;
+  }
+
+  /** Alle da (oder lange genug gewartet): abschlagen. */
+  private waitTour(dt: number): void {
+    if (this.tourWait <= 0) return;
+    this.tourWait -= dt;
+    if (this.tourWait > 0 && (this.tourWait > 11.5 || this.roster.players.some((s) => !s.connected))) return;
+    this.tourWait = 0;
+    this.startMatch();
+  }
+
+  /** Mit den Plätzen zurück zu Wobble Fair. */
+  private endTour(): void {
+    const { tour, match } = this;
+    if (!tour || !match || this.tourDone) return;
+    this.tourDone = true;
+    const ids = tour.save.state.players.map((p) => p.id);
+    const rows = match.standings().map((s) => ({ id: s.id === KEYBOARD_ID ? 'tasten' : s.id, total: s.total }));
+    packTrip({ save: tour.save, ranks: groupRanks(rows, ids) });
+    window.setTimeout(() => location.assign('/'), 6500);
+  }
+
   // ───────────────────────── Start ─────────────────────────
 
   /**
@@ -315,7 +370,8 @@ export class Game {
     this.firstHole = firstHole;
     this.botViews = botViews;
     this.enterLobby(false);
-    if (solo) {
+    if (this.tour) this.seatTour(this.tour);
+    else if (solo) {
       this.toggleKeyboardSeat();
       this.startMatch();
     }
@@ -597,7 +653,7 @@ export class Game {
     const rules = (this.matchRules = rulesFor(this.roster.settings, BALANCING));
     const teams = new Map<PlayerId, number>();
     if (rules.teams > 0) for (const seat of this.roster.players) teams.set(seat.id, seat.team);
-    this.match = new Match(BALANCING, holeOrderFor(this.courseHoles(), this.roster.settings.holes), {
+    this.match = new Match(BALANCING, this.tour ? this.courseHoles().slice(0, 1) : holeOrderFor(this.courseHoles(), this.roster.settings.holes), {
       finishCountdown: rules.finishCountdown,
       overtime: rules.overtime,
       teams,
@@ -643,6 +699,8 @@ export class Game {
     this.hud.overview.clear();
     this.refreshStageViews();
     this.timeLimit = this.rules.timeLimit(hole.par, hole.timeLimit);
+    // Zwischen zwei Minispielen darf ein Loch nicht ewig dauern.
+    if (this.tour) this.timeLimit = Math.min(this.timeLimit, 170);
     match.beginHole(
       hole.par,
       this.timeLimit,
@@ -856,12 +914,14 @@ export class Game {
           break;
         case 'holeEnd':
           this.showHoleResult(e.rows);
+          this.endTour();
           break;
         case 'nextHole':
           this.startHole();
           return; // die Welt ist neu: restliche Ereignisse gehören zum alten Loch
         case 'matchEnd':
-          this.showMatchResult();
+          // Im Turnier zeigt Wobble Fair das Ergebnis.
+          if (!this.tour) this.showMatchResult();
           break;
       }
     }
@@ -1008,6 +1068,7 @@ export class Game {
     }
     this.sendView();
 
+    if (this.tour && this.phase === 'lobby') this.waitTour(dt);
     if (this.phase === 'lobby') this.updateLobby(dt);
     else this.updateViews(dt, this.accumulator / TICK);
     this.course.update(dt, this.accumulator / TICK);
@@ -1912,7 +1973,8 @@ export class Game {
         }
         break;
       case 'lobby':
-        if (match) this.enterLobby(true);
+        if (this.tour) location.assign('/');
+        else if (match) this.enterLobby(true);
         break;
       case 'respawn':
         if (match?.active) this.sim.onHazard(KEYBOARD_ID, 'manual', 'ball');
@@ -2048,7 +2110,7 @@ export class Game {
         if (this.roster.isVip(from) && typeof message.id === 'string' && message.id !== from) this.kick(message.id);
         break;
       case 'vip':
-        if (!this.roster.isVip(from)) break;
+        if (!this.roster.isVip(from) || (this.tour && !this.flyover && message.action !== 'backToLobby')) break;
         switch (message.action) {
           case 'start':
             if (!match && this.roster.canStart) this.startMatch();
@@ -2060,7 +2122,9 @@ export class Game {
             else if (match?.phase === 'matchResult') this.startMatch();
             break;
           case 'backToLobby':
-            if (match) this.enterLobby(true);
+            // Aus dem Turnier heraus: ohne Wertung zurück.
+            if (this.tour) location.assign('/');
+            else if (match) this.enterLobby(true);
             break;
           case 'addBot':
             this.addBot();

@@ -8,7 +8,9 @@ import './sicht.css';
 import { GAME_TITLE, PROTOCOL_VERSION, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, WS_PATH } from '@krawall/shared';
 import type { IceServer, MsgView, PlayerId, RelaySignal, ServerToViewer, ViewTile } from '@krawall/shared';
 
-const SESSION_KEY = 'krawall.sicht';
+/** Aus einem Turnier von Wobble Fair gekommen: gleicher Platz im Raum, danach von selbst zurück. */
+const tour = new URLSearchParams(location.search).has('turnier');
+const SESSION_KEY = tour ? 'wobble.screen' : 'krawall.sicht';
 const FOLLOW_KEY = 'krawall.sicht.follow';
 /** So lange (ms) bleiben Leiste und Knöpfe nach einer Bewegung sichtbar. */
 const UI_MS = 3500;
@@ -172,6 +174,12 @@ function send(message: object): void {
 }
 
 function handle(msg: ServerToViewer): void {
+  if (tour && (msg.t as string) === 'f.snap') {
+    // Der letzte Stand vor dem Wechsel kann noch unterwegs sein.
+    const s = (msg as unknown as { s: { game: string | null; phase: string } }).s;
+    if (s.game !== 'golf' || s.phase !== 'play') location.replace(`/?room=${room}`);
+    return;
+  }
   switch (msg.t) {
     case 'relay.joined':
       retryMs = 1000;
@@ -344,7 +352,7 @@ start.addEventListener('submit', (e) => {
   // Dieser Klick erlaubt dem Browser, das Video mit Ton abzuspielen.
   video.muted = false;
   void video.play().catch(() => {});
-  history.replaceState(null, '', `?room=${code}${follow ? `&p=${encodeURIComponent(follow)}` : ''}`);
+  history.replaceState(null, '', `?room=${code}${tour ? '&turnier' : ''}${follow ? `&p=${encodeURIComponent(follow)}` : ''}`);
   setStatus('Verbinde …');
   connect();
 });
@@ -380,4 +388,5 @@ new ResizeObserver(layout).observe(stage);
 bar.hidden = true;
 setStatus('');
 paintSound();
-roomInput.focus();
+if (tour && isRoomCode(initialRoom)) start.requestSubmit();
+else roomInput.focus();

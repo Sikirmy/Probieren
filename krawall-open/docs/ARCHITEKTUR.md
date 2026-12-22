@@ -30,6 +30,13 @@ Verzögerung zwischen zwei Ständen über (`ScreenLink.ts`, `blend.ts`). Vorausb
 **Bewegung.** `controller/src/fair/motion.ts` macht aus den Sensoren Schwung, Stoss, Schütteln und Lenken.
 `gyro.ts` gleicht iOS und Android an (iOS meldet die Beschleunigung mit umgekehrtem Vorzeichen).
 
+**Golf im Turnier.** Golf hat keine Klasse in `games/`, sondern läuft auf `/golf?turnier`. Beginnt das Spiel, legt
+`Fair` seinen Stand über `golf.ts` in den Sitzungsspeicher und die Seite wechselt. `Game.ts` setzt alle auf ihre
+Plätze, wartet höchstens 14 s auf die Handys, spielt genau ein Loch (Par 3 oder 4, höchstens 170 s) und schreibt die
+Plätze dazu. `Fair.restore` rechnet sie wie bei jedem anderen Spiel ab. Bricht jemand ab, geht das Turnier ohne
+Punkte für dieses Spiel weiter. Bildschirme zu Hause wechseln so lange auf `/sicht?turnier` und kommen beim nächsten
+`f.snap` zurück. Geprüft in `e2e/ausflug.e2e.cjs`.
+
 **Figuren und Requisiten** entstehen in Blender aus den Skripten in `art/` und liegen als `.glb` in
 `display/public/models/`.
 

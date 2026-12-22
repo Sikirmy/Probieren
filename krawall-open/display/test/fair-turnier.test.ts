@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { FairPhase, FairToPhone, FairToPhoneState } from '@krawall/shared';
 import { Fair } from '../src/fair/Fair';
 import { blend } from '../src/fair/blend';
+import { groupRanks } from '../src/fair/golf';
+import type { FairSave } from '../src/fair/golf';
 
 let fair: Fair;
 let mail: Record<string, FairToPhone[]>;
@@ -186,5 +188,59 @@ describe('Handy weg', () => {
     fair.hello('a', prof('Ada'), 'host');
     input(1, 0.9);
     expect(phone().mx).toBe(0.9);
+  });
+});
+
+describe('Golf im Turnier', () => {
+  it('steht nur zur Wahl, wenn der Bildschirm wechseln kann', () => {
+    fair.hello('a', prof('Ada'), 'host');
+    fair.command('single', 'golf');
+    expect(fair.state.phase).toBe('lobby');
+  });
+
+  it('reicht den Stand weiter und macht danach mit Punkten, Joker und Chef weiter', () => {
+    let save: FairSave | null = null;
+    const host = new Fair({ toPhone: () => {}, golf: (s) => (save = s) }, 7);
+    host.hello('a', prof('Ada'), 'host');
+    host.hello('b', prof('Bo', 1), 'v1');
+    host.command('start');
+    // Als Zweites dran: Beim Glücksrad oder der Wahl gewinnt hier Golf.
+    host.message('b', { t: 'f.joker', on: true });
+    host.state.players[0].points = 12;
+    (host as unknown as { intro(g: string): void }).intro('golf');
+    host.command('next');
+    for (let i = 0; i < 200 && !save; i++) host.update(1 / 30);
+    expect(host.state.phase).toBe('play');
+    const trip = JSON.parse(JSON.stringify(save)) as FairSave;
+
+    const next = new Fair({ toPhone: () => {}, golf: () => {} }, 8);
+    const ids = trip.state.players.map((p) => p.id);
+    next.restore(trip, groupRanks([{ id: 'b', total: 9 }, { id: 'a', total: 4 }], ids));
+    expect(next.state.phase).toBe('result');
+    const by = (id: string) => next.state.players.find((p) => p.id === id)!;
+    expect(by('a').points).toBe(12 + 8);
+    expect(by('b').points).toBe(20);
+    expect(by('b').joker).toBe(false);
+    next.hello('b', prof('Bo', 1), 'v1');
+    expect(next.state.vip).toBe('b');
+    next.hello('a', prof('Ada'), 'host');
+    expect(next.state.vip).toBe('a');
+    expect(next.state.players.length).toBe(4);
+    expect(by('b').away).toBe(false);
+  });
+
+  it('abgebrochen: keine Punkte, das Turnier geht weiter', () => {
+    let save: FairSave | null = null;
+    const host = new Fair({ toPhone: () => {}, golf: (s) => (save = s) }, 7);
+    host.hello('a', prof('Ada'), 'host');
+    host.command('start');
+    (host as unknown as { intro(g: string): void }).intro('golf');
+    host.command('next');
+    for (let i = 0; i < 200 && !save; i++) host.update(1 / 30);
+    const next = new Fair({ toPhone: () => {} }, 8);
+    next.restore(save!);
+    expect(next.state.phase).toBe('wahl');
+    expect(next.state.round).toBe(2);
+    expect(next.state.players.every((p) => p.points === 0)).toBe(true);
   });
 });

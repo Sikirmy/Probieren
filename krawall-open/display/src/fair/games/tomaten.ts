@@ -253,7 +253,7 @@ export class Tomaten extends MiniGame<ArenaState> {
     p.pit = clamp(p.pit + inp.ay * k, -1.35, 1.35);
 
     for (const e of inp.ev) {
-      if (e.e === 'weapon' && !m.dash) this.swap(p, e.v === undefined ? (p.w + 1) % 3 : clamp(Math.round(e.v), 0, 2));
+      if (e.e === 'weapon' && m.dash <= 0) this.swap(p, e.v === undefined ? (p.w + 1) % 3 : clamp(Math.round(e.v), 0, 2));
       else if (e.e === 'c') m.jump = 0.14;
       else if (e.e === 'b' || e.e === 'shake') this.reload(p);
       else if (e.e === 'dash' && !frozen) this.dash(p, m, inp);

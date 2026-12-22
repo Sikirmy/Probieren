@@ -49,7 +49,9 @@ export const FAIR_PEOPLE: readonly { id: PersonId; name: string }[] = [
 
 export const FAIR_BOT_NAMES = ['Schorsch', 'Uschi', 'Ferdi', 'Traudl', 'Poldi', 'Resi', 'Xaver'];
 
-export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner';
+export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner' | 'golf';
+/** Minispiele, die Wobble Fair selbst rechnet; Golf läuft auf seiner eigenen Seite. */
+export type MiniId = Exclude<GameId, 'golf'>;
 
 export interface GameInfo {
   id: GameId;
@@ -111,6 +113,14 @@ export const FAIR_GAMES: readonly GameInfo[] = [
     how: 'Laufen mit dem Daumen. Das Handy ist dein Tablett: Neig es gegen das Kippen. „Dash“ drängt andere weg.',
     howTouch: 'Laufen mit dem Daumen, und zwar sachte: Wer reisst, verliert Teller. „Dash“ drängt andere weg.',
     tint: '#70407f',
+  },
+  {
+    id: 'golf',
+    name: 'Ein Loch Golf',
+    goal: 'Alle schlagen gleichzeitig ab, ein Loch, alle Items. Wer schnell und mit wenig Schlägen einlocht, gewinnt.',
+    how: 'Am Ball „Schlagen“ drücken, ziehen und loslassen. Neigen zielt fein. Unterwegs Pakete einsammeln!',
+    howTouch: 'Am Ball „Schlagen“ drücken, ziehen und loslassen. Unterwegs Pakete einsammeln und die anderen ärgern!',
+    tint: '#3f8f4a',
   },
 ];
 

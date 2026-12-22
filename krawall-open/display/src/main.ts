@@ -1,6 +1,7 @@
 import './hud/hud.css';
 import { GAME_TITLE, HOLES } from '@krawall/shared';
 import { installFullscreen } from './fullscreen';
+import { readTrip } from './fair/golf';
 import { Game } from './game/Game';
 import { initPhysics } from './sim/physics';
 
@@ -18,6 +19,7 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const requested = params.get('hole');
   game.introEnabled = !params.has('nointro');
+  if (params.has('turnier')) game.tour = readTrip();
   game.boot(requested && HOLES.has(requested) ? requested : null, params.has('solo'), params.has('botviews'));
 
   // Für die Konsole und den End-to-End-Test: in der Entwicklung immer, sonst mit ?debug.

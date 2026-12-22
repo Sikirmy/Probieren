@@ -1,7 +1,7 @@
 // Was man sieht: wählt die Ansicht zum Zustand, zeichnet sie und hält die Tafeln darüber aktuell.
 // Hauptbildschirm und Bildschirme zu Hause benutzen genau denselben Code.
 
-import type { FairFx, FairState } from '@krawall/shared';
+import type { FairFx, FairState, MiniId } from '@krawall/shared';
 import { Sound } from '../audio/Sound';
 import { Panels } from './Panels';
 import type { PanelActions } from './Panels';
@@ -63,7 +63,7 @@ export class Show {
       this.platz.show(!inGame);
       if (inGame) {
         const local = s.players.filter((p) => !p.bot && p.screen === screen).map((p) => p.id);
-        this.view = new VIEWS[s.game!]({ stage: this.stage, players: s.players, local, hud: this.hud });
+        this.view = new VIEWS[s.game as MiniId]({ stage: this.stage, players: s.players, local, hud: this.hud });
       }
     }
     this.hud.hidden = !(s.phase === 'play' || s.phase === 'count' || s.phase === 'ende');

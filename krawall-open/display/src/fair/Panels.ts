@@ -140,7 +140,7 @@ export class Panels {
         b.style.setProperty('--t', g.tint);
         b.disabled = s.players.length < 2;
       }
-      const golf = node('a', 'f-knopf spiel golf', games, 'Krawall-Golf');
+      const golf = node('a', 'f-knopf spiel golf', games, 'Krawall-Golf: ganze Kurse');
       golf.href = '/golf';
       golf.style.setProperty('--t', '#3f8f4a');
       const far = this.actions.screenUrl();

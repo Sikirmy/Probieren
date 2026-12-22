@@ -9,6 +9,7 @@ import type {
 } from '@krawall/shared';
 import { GAMES } from './games';
 import { idle } from './games/MiniGame';
+import type { FairSave } from './golf';
 import type { FairInput, MiniGame } from './games/MiniGame';
 
 const STEP = 1 / 60;
@@ -41,6 +42,8 @@ export interface FairHooks {
   toPhone(id: PlayerId, message: FairToPhone): void;
   /** Etwas Sichtbares hat sich geändert (Phase, Spieler, Stimmen …). */
   changed?(): void;
+  /** Wechsel zur Golf-Seite mitten im Turnier. Ohne diesen Haken steht Golf nicht zur Wahl. */
+  golf?(save: FairSave): void;
 }
 
 export class Fair {
@@ -54,6 +57,8 @@ export class Fair {
   private readonly full = new Set<PlayerId>();
   private readonly jokers = new Set<PlayerId>();
   private played: GameId[] = [];
+  /** Chef vor dem Ausflug zum Golf: Kommt dieses Handy zurück, ist es wieder der Chef. */
+  private chief: PlayerId | null = null;
   private readonly rnd: () => number;
   private acc = 0;
   private padIn = 0;
@@ -100,6 +105,7 @@ export class Fair {
     if (known) {
       known.away = false;
       known.screen = screen;
+      if (id === this.chief || !this.state.vip) this.state.vip = id;
       this.change();
       return;
     }
@@ -260,7 +266,7 @@ export class Fair {
         if ((s.phase === 'lobby' || s.phase === 'final') && s.players.length >= 2) this.startTournament();
         break;
       case 'single':
-        if (s.phase === 'lobby' && s.players.length >= 2 && typeof v === 'string' && v in GAMES) {
+        if (s.phase === 'lobby' && s.players.length >= 2 && typeof v === 'string' && (v in GAMES || (v === 'golf' && this.hooks.golf))) {
           s.single = true;
           s.round = 1;
           this.intro(v as GameId);
@@ -332,8 +338,9 @@ export class Fair {
     s.g = null;
     this.game = null;
     this.jokers.clear();
-    if (this.played.length >= FAIR_GAMES.length) this.played = this.played.slice(-1);
-    const free = FAIR_GAMES.map((g) => g.id).filter((id) => !this.played.includes(id));
+    const all = FAIR_GAMES.map((g) => g.id).filter((id) => id !== 'golf' || this.hooks.golf);
+    if (this.played.length >= all.length) this.played = this.played.slice(-1);
+    const free = all.filter((id) => !this.played.includes(id));
     for (let i = free.length - 1; i > 0; i--) {
       const j = Math.floor(this.rnd() * (i + 1));
       [free[i], free[j]] = [free[j], free[i]];
@@ -383,14 +390,34 @@ export class Fair {
     s.result = null;
     this.played.push(id);
     this.sync();
-    this.game = GAMES[id](s.players.map((p) => ({ id: p.id, bot: p.bot, person: p.person })), Math.floor(this.rnd() * 1e9));
-    s.g = this.game.state;
+    this.game = id === 'golf' ? null : GAMES[id](s.players.map((p) => ({ id: p.id, bot: p.bot, person: p.person })), Math.floor(this.rnd() * 1e9));
+    s.g = this.game?.state ?? null;
     this.enter('intro', 40);
   }
 
-  private finish(): void {
+  /** Stand für den Ausflug zum Golf. */
+  private pack(): FairSave {
+    return JSON.parse(JSON.stringify({ state: { ...this.state, g: null }, jokers: [...this.jokers], played: this.played })) as FairSave;
+  }
+
+  /** Zurück vom Golf. Ohne Plätze (abgebrochen) geht es ohne Punkte weiter. */
+  restore(save: FairSave, ranks?: PlayerId[][]): void {
     const s = this.state;
-    const { ranks, prizes } = this.game!.result();
+    const { room } = s;
+    Object.assign(s, save.state, { room, g: null, left: 0 });
+    this.chief = save.state.vip;
+    this.played = [...save.played];
+    this.jokers.clear();
+    for (const id of save.jokers) this.jokers.add(id);
+    // Die Handys melden sich gleich wieder; bis dahin sind sie weg.
+    for (const p of s.players) if (!p.bot) p.away = true;
+    const known = ranks?.map((g) => g.filter((id) => this.player(id))).filter((g) => g.length > 0);
+    if (known?.length) this.finish({ ranks: known, prizes: [] });
+    else this.afterResult();
+  }
+
+  private finish({ ranks, prizes } = this.game!.result()): void {
+    const s = this.state;
     const gained: Record<PlayerId, number> = {};
     const factor = s.round === s.rounds && !s.single ? 2 : 1;
     let place = 0;
@@ -441,6 +468,7 @@ export class Fair {
         if (s.left <= 0) {
           for (const p of this.phones.values()) p.ev = [];
           this.enter('play', 0);
+          if (s.game === 'golf') this.hooks.golf?.(this.pack());
         }
         break;
       case 'play':
@@ -459,7 +487,8 @@ export class Fair {
   }
 
   private play(dt: number): void {
-    const game = this.game!;
+    const { game } = this;
+    if (!game) return;
     this.acc = Math.min(this.acc + dt, 0.25);
     while (this.acc >= STEP && !game.over) {
       this.acc -= STEP;

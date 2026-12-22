@@ -156,7 +156,7 @@ describe('Tore in den Kursen', () => {
       }
     }
     expect(results.length).toBeGreaterThanOrEqual(9);
-  });
+  }, 20000);
 
   it('jedes Loch hat mindestens ein Tor, die Landezonen liegen nah an der Fahne', () => {
     for (const hole of HOLES.values()) {

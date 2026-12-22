@@ -6,24 +6,26 @@ verschiedenen Orten aus. Bots füllen auf.
 
 | | |
 |---|---|
-| ![Lobby: vier Figuren stehen auf einem Rummelplatz vor dem Schild „Wobble Fair“, links der QR-Code, rechts die Spielauswahl](docs/bild-fair-lobby.jpg) | ![Seifenkisten-Rennen im Splitscreen mit vier Kacheln, jede hinter einer eigenen Kiste](docs/bild-fair-rennen.jpg) |
-| ![Tomatenschlacht auf einem Marktplatz, vier Kacheln mit Kamera über der Schulter](docs/bild-fair-tomaten.jpg) | ![Bauch-Sumo: vier Figuren schubsen sich auf einer runden Scheibe über einem Suppentopf](docs/bild-fair-sumo.jpg) |
+| ![Lobby: vier Figuren stehen auf einem Rummelplatz vor dem Schild „Wobble Fair“, links der QR-Code, rechts die Spielauswahl](docs/bild-fair-lobby.jpg) | ![Karacho-Karts im Splitscreen mit vier Kacheln, jede hinter einem eigenen Kart](docs/bild-fair-rennen.jpg) |
+| ![Tomaten-Kommando in einem Marktviertel, vier Kacheln in Ich-Sicht](docs/bild-fair-tomaten.jpg) | ![Bauch-Sumo: vier Figuren schubsen sich auf einer runden Scheibe über einem Suppentopf](docs/bild-fair-sumo.jpg) |
 
 | Spiel | Mit Bewegung | Nur mit Tippen |
 |---|---|---|
-| **Bauch-Sumo** – die anderen von der Scheibe schubsen | Handy nach vorn stossen | Knopf „Bauchstoss“, „Stemmen“ hält dagegen |
+| **Bauch-Sumo** – die anderen von der Scheibe schubsen | Handy nach vorn stossen | „Bauchstoss“ halten lädt auf, „Stemmen“ im letzten Moment kontert |
 | **Pfannen-Tennis** – bis 5 Punkte, zwei Kacheln | Handy schwingen, die Richtung lenkt | Wischen |
-| **Tomatenschlacht** – Shooter auf dem Markt | neigen zielt fein, schütteln lädt nach | wischen zielt, Knöpfe für Wurf, Laden, Sprung |
-| **Seifenkisten-Rennen** – den Berg hinunter | wie ein Lenkrad drehen | Pfeile links und rechts |
+| **Tomaten-Kommando** – Taktik-Shooter, 2 gegen 2 in Runden, drei Waffen, vier Fähigkeiten | neigen zielt fein, schütteln lädt nach | wischen zielt, Knöpfe für Feuer, Zoom, Sprung, Rutschen, Dash |
+| **Karacho-Karts** – drei Runden mit Drifts und Paketen | wie ein Lenkrad drehen | links lenken, „Driften“ halten |
 | **Duell um zwölf** – Reaktion | beim Signal hochreissen | grosser Knopf |
-| **Kellner-Chaos** – Teller balancieren | Handy ist das Tablett | sachte laufen |
+| **Kellner-Chaos** – Teller balancieren | Handy ist das Tablett | sachte laufen, „Dash“ drängt andere weg |
+| **Ein Loch Golf** – ein kurzes Loch aus Krawall-Golf | neigen zielt fein | ziehen und loslassen |
 
 **Loslegen:** `npm install`, `npm run dev`, dann **http://localhost:5173** öffnen und mit den Handys den QR-Code
 scannen. Bewegungssteuerung gibt der Handy-Browser nur über HTTPS frei, also `npm run dev:https` oder ein
 [Online-Server](#online-server-mit-echtem-https). Ohne HTTPS geht alles mit Tippen.
 
 **Ohne Handy ausprobieren:** in der Lobby „Mit Tastatur mitspielen“. WASD läuft, die Pfeile zielen, Leertaste ist
-die Aktion, Umschalt die zweite, C springt, E benutzt das Paket, R lädt nach.
+die Aktion, Umschalt die zweite, E benutzt das Paket. Beim Tomaten-Kommando zielt die Maus (ins Bild klicken): linke
+Taste Feuer, rechte Zoom, Leertaste springt, Umschalt dasht, C rutscht, E Fähigkeit, R lädt nach, 1 bis 3 Waffe.
 
 **Freunde zu Hause:** Sie öffnen auf ihrem Computer oder Fernseher `https://<eure-adresse>/?room=ABCD` und scannen
 dann den QR-Code auf **ihrem** Bildschirm. Der zeigt dasselbe Turnier mit ihren eigenen Kacheln.
@@ -761,6 +763,8 @@ ohne Kurs-Vorschau, ausser im Intro-Test):
 
 - `npm run e2e:fair` – Wobble Fair: zwei Handys, ein Bildschirm zu Hause mit eigenem Handy, Turnier mit Abstimmung
   und Joker, die Bedienung aller sechs Spiele, nachgestellte Bewegungssensoren, Neuladen, Wechsel zum Golf und zurück.
+- `npm run e2e:ausflug` – ein Loch Golf mitten im Turnier: Hauptbildschirm, Handys und der Bildschirm zu Hause wechseln
+  hinüber und kommen mit den Punkten zurück
 - `npm run e2e:handy` – ein Display und ein Handy: Beitritt per QR-Code, Lobby, Zielen, Schlag, Laufen,
   Einlochen mit Punkten, weiter zum nächsten Loch, Reconnect, Verlassen, Tastatur-Hilfe.
 - `npm run e2e:lobby` – ein Display und zehn Handys: Farb- und Golferwahl, VIP, Entfernen und Nachrücken, acht

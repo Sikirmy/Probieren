@@ -1,6 +1,6 @@
 # Wobble Fair – Plan und Stand
 
-## Stand: Kern und sechs Spiele sind spielbar
+## Stand: Kern, sechs Spiele und Golf im Turnier sind spielbar
 
 | Teil | Stand |
 |---|---|
@@ -8,8 +8,8 @@
 | Turnier: 3, 5 oder 8 Spiele, Abstimmung, Glücksrad, Letzter wählt, Joker, Sonderpreise, letzte Runde doppelt | fertig |
 | Einzelspiele direkt aus der Lobby | fertig |
 | Weitere Bildschirme bei Freunden zu Hause (`/?room=ABCD`) | fertig, ohne Vorausberechnung: Die eigene Figur reagiert online um die Laufzeit der Leitung plus etwa 0,1 s später |
-| Bauch-Sumo, Pfannen-Tennis, Tomatenschlacht, Seifenkisten-Rennen, Duell um zwölf, Kellner-Chaos | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
-| Krawall-Golf | erreichbar über die Lobby (`/golf`), zählt noch nicht im Turnier, Grafik noch die alte |
+| Bauch-Sumo, Pfannen-Tennis, Tomaten-Kommando, Karacho-Karts, Duell um zwölf, Kellner-Chaos | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
+| Krawall-Golf | im Turnier als „Ein Loch Golf“ (zufälliges Loch mit Par 3 oder 4), ganze Kurse über die Lobby (`/golf`); Grafik und Figuren noch die alten |
 | Kritzelkampf, Tresorknacker, Der Schwindler, Angelkönig, Tortenschlacht | offen |
 | Probelauf der Bewegung vor jedem Spiel, eigene Musik je Spiel, Rückblick am Ende | offen |
 
@@ -18,6 +18,7 @@
 - `display/src/fair/Fair.ts` führt das Turnier, `display/src/fair/games/` rechnet die Spiele (ohne Grafik, mit Tests), `display/src/fair/views/` zeichnet sie. Der Zustand jedes Spiels ist reines JSON.
 - Der Hauptbildschirm rechnet alles und schickt den Stand 20-mal pro Sekunde an die anderen Bildschirme. Die zeichnen das Spiel selbst und zeigen nur die Kacheln der Leute, die davor sitzen.
 - Ein Handy gehört zu dem Bildschirm, dessen QR-Code es gescannt hat.
+- Golf läuft auf seiner eigenen Seite. `display/src/fair/golf.ts` packt den Turnierstand in den Sitzungsspeicher, `Game.ts` spielt ein Loch und kommt mit den Plätzen zurück. Bildschirme zu Hause sehen das Loch als Live-Bild (`/sicht`).
 - Ein neues Spiel braucht eine Klasse in `games/`, eine Ansicht in `views/`, einen Eintrag in `shared/src/fair.ts` und eine Bedienfläche in `controller/src/fair/pads.ts`.
 - `/?debug` legt `window.fair` offen, zum Beispiel für Tests.
 
@@ -62,7 +63,7 @@ Baue aus Krawall Open das grössere Partyspiel **Wobble Fair**: viele verschiede
 
 | Spiel | 1 gegen 1 | 2 gegen 2 |
 |---|---|---|
-| Tomatenschlacht (Shooter) | 2 Kacheln | 4 Kacheln, eine pro Spieler |
+| Tomaten-Kommando (Shooter) | 2 Kacheln | 4 Kacheln, eine pro Spieler |
 | Pfannen-Tennis | 2 Kacheln, eine pro Seite | 2 Kacheln, eine pro Seite. Das Team teilt sich die Sicht. |
 | Golf und Rennen | 2 Kacheln | 4 Kacheln, eine pro Spieler |
 
@@ -78,9 +79,9 @@ Jedes Spiel hat eine eigene Handy-Steuerung. Jede Bewegungssteuerung hat zusätz
 | # | Spiel | Worum es geht | Steuerung am Handy | Kamera |
 |---|---|---|---|---|
 | 1 | **Krawall-Golf** | Das bestehende Spiel, als Turnierfassung mit [1 bis 3 Löchern] | Wie bisher, dazu [Handy wie einen Schläger schwingen] | Splitscreen |
-| 2 | **Seifenkisten-Rennen** | Selbstgebaute Kisten rasen den Berg hinunter, mit Rempeln, Abkürzungen und eigenen Items | Handy quer halten und wie ein Lenkrad kippen, Daumen für Bremsen und Items | Splitscreen |
+| 2 | **Karacho-Karts** | Karts auf einem Rundkurs, mit Drift-Schub, Rempeln und eigenen Items | Handy quer halten und wie ein Lenkrad kippen, Daumen für Bremsen und Items | Splitscreen |
 | 3 | **Pfannen-Tennis** | Tennis 1 gegen 1 oder 2 gegen 2 mit Bratpfannen, und der Ball wird immer verrückter | Im richtigen Moment schwingen. Die Richtung des Schwungs bestimmt den Schlag. Laufen geht von selbst. | Splitscreen: 2 Kacheln, je eine Kamera hinter jeder Seite |
-| 4 | **Tomatenschlacht** | Der Shooter in 3D, 1 gegen 1 oder 2 gegen 2: Wochenmarkt-Arena, Gemüsekanonen, Deckung aus Kisten, umstürzende Marktstände | Linker Daumen läuft, rechter Daumen zielt grob, das Handy neigen zielt fein. Ein Knopf schiesst, schütteln lädt nach. | Splitscreen: Kamera hinter der Figur, eine Kachel pro Spieler |
+| 4 | **Tomaten-Kommando** | Taktik-Shooter in 3D, 2 gegen 2 in Runden: Marktviertel mit zwei Plätzen, Nahkampf, Automatik und Zoomrohr, Dash, Rutschen, eine Fähigkeit pro Figur | Linker Daumen läuft, rechter Daumen zielt grob, das Handy neigen zielt fein. Ein Knopf schiesst, schütteln lädt nach. | Splitscreen: Ich-Sicht, eine Kachel pro Spieler |
 | 5 | **Bauch-Sumo** | Dicke Anzüge, eine schrumpfende Plattform, wer runterfällt ist raus | Handy kippen zum Laufen, nach vorn stossen zum Rempeln | Gemeinsam |
 | 6 | **Kellner-Chaos** | Ein volles Tablett durch ein überfülltes Restaurant tragen | Handy flach wie ein Tablett halten. Was man wackelt, wackelt auch auf dem Bildschirm. | Gemeinsam |
 | 7 | **Kritzelkampf** | Jeder malt ein Wesen, danach kämpfen die Zeichnungen gegeneinander. Lange Beine laufen schneller, Stacheln tun weh. | Auf dem Handy malen, im Kampf nur ein Knopf | Gemeinsam |
@@ -133,13 +134,13 @@ Nach jedem Schritt bekomme ich eine spielbare Version und gebe Rückmeldung, bev
 2. **Kern:** Lobby, Figur, Turnier und Punkte, dazu Bauch-Sumo als erstes Spiel. Von Anfang an lokal **und** online.
 3. **Pfannen-Tennis**, um die Bewegungssteuerung richtig gut zu machen.
 4. **Golf** in den Kern einbauen und die Grafik überarbeiten.
-5. **Seifenkisten-Rennen.**
-6. **Tomatenschlacht.**
+5. **Karacho-Karts.**
+6. **Tomaten-Kommando.**
 7. Danach die kleinen Spiele, [Kritzelkampf zuerst].
 
 ## Modelle bauen
 
-Die Blender-Skripte liegen in `art/`: `form.py` (Formen, Palette), `figuren.py` (Lotte, Bruno, Kofi, Oma Gerda), `seifenkiste.py`, `baeume.py`, `szene.py`, `requisiten.py`. Sie schreiben nach `display/public/models/`.
+Die Blender-Skripte liegen in `art/`: `form.py` (Formen, Palette), `figuren.py` (Lotte, Bruno, Kofi, Oma Gerda), `kart.py`, `baeume.py`, `szene.py`, `requisiten.py`. Sie schreiben nach `display/public/models/`.
 
 ```bash
 pip install -r art/requirements.txt

@@ -105,6 +105,8 @@ body.spielt, body.spielt * { touch-action: none; }
 .pad.raus .taste, .pad.raus .stick, .pad.raus .schwung { opacity: .4; }
 
 .tomaten .zielen { position: absolute; left: 42%; right: 0; top: 0; bottom: 0; display: grid; place-items: center; padding-bottom: 46%; opacity: .8; }
+.golfweg { position: absolute; inset: 0; display: grid; place-items: center; font: 400 1.6rem/1.2 Chango, sans-serif; }
+.tomaten .pad-kopf { left: 21%; }
 .tomaten .stick { width: 42%; }
 .tomaten .taste { font-size: .82rem; }
 .tomaten .taste.a { width: 124px; height: 124px; right: 4%; bottom: 25%; font-size: 1.1rem; }

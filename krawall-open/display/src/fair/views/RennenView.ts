@@ -178,9 +178,11 @@ export class RennenView extends View<RaceState> {
       const t = nodes[i];
       t.style.setProperty('--c', this.hex(id));
       if (ids.length > 1) node('div', 'f-wer', t, this.name(id));
+      // Rechts oben liegt die Streckenkarte über der Ecke.
+      t.classList.toggle('neben-plan', ids.length > 1 && i === 1);
       const speed = node('div', 'f-tempo', t);
       const place = node('div', 'f-platz', t);
-      const lap = node('div', 'f-runde', t);
+      const lap = node('div', 'f-umlauf', t);
       const item = node('div', 'f-item gross', t);
       const bar = node('i', '', node('div', 'f-drift', t));
       const note = node('div', 'f-ruf klein', t);

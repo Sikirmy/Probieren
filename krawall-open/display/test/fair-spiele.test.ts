@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameId, PersonId } from '@krawall/shared';
+import type { MiniId, PersonId } from '@krawall/shared';
 import { GAMES } from '../src/fair/games';
 import { idle } from '../src/fair/games/MiniGame';
 import type { FairInput, MiniGame } from '../src/fair/games/MiniGame';
@@ -13,7 +13,7 @@ import type { Duell } from '../src/fair/games/duell';
 import type { Kellner } from '../src/fair/games/kellner';
 
 const DT = 1 / 60;
-const make = <T extends MiniGame>(id: GameId, humans: number, bots: number, seed = 1): T =>
+const make = <T extends MiniGame>(id: MiniId, humans: number, bots: number, seed = 1): T =>
   GAMES[id]([...Array(humans + bots)].map((_, i) => ({ id: `p${i}`, bot: i >= humans })), seed) as unknown as T;
 
 function run(game: MiniGame, limit: number, human: (id: string) => FairInput = () => idle(), humans = 0): { t: number; fx: Record<string, number> } {
@@ -41,8 +41,8 @@ function finite(v: unknown): boolean {
 }
 
 describe('Jedes Minispiel läuft mit Bots bis zum Ende', () => {
-  const max: Record<GameId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96 };
-  for (const id of Object.keys(GAMES) as GameId[]) {
+  const max: Record<MiniId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96 };
+  for (const id of Object.keys(GAMES) as MiniId[]) {
     for (const n of [2, 3, 4, 8]) {
       it(`${id} mit ${n} Bots`, () => {
         const game = make(id, 0, n, n * 7);
@@ -205,6 +205,9 @@ describe('Tomaten-Kommando', () => {
     expect(a.dash).toBeLessThan(0.3);
     a.x = -20;
     expect(go(12, { ev: [{ e: 'dash' }] })).toBeLessThan(12);
+    // Nach dem Dash lässt sich die Waffe wieder wechseln.
+    go(12, { ev: [{ e: 'weapon', v: 2 }] });
+    expect(a.w).toBe(2);
   });
   it('springt auf Kisten, aber nicht durch Mauern', () => {
     const { g, a } = duel();

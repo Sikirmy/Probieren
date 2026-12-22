@@ -138,24 +138,42 @@ let diag = async () => {};
   await back();
 
   await game('tomaten');
+  // Vorbereitung überspringen; niemand soll Mia dabei treffen.
+  await host.evaluate(() => { const f = window.fair.fair; for (let i = 0; i < 400 && f.state.g.phase === 'bereit'; i++) f.update(1 / 30); for (const p of f.state.g.p) p.hp = p.max = 9999; });
   const t0 = await me();
-  await touch(mia, 520, 120, 110, 0, 60);
+  await touch(mia, 430, 180, 110, 0, 60);
   await mia.waitForTimeout(250);
   const t1 = await me();
-  check('Tomaten: Wischen nach rechts dreht nach rechts', t1.dead > 0 || Math.sin(t0.a - t1.a) > 0.1 || t0.a - t1.a > 3, `${t0.a.toFixed(2)} → ${t1.a.toFixed(2)}`);
+  check('Tomaten: Wischen nach rechts dreht nach rechts', Math.sin(t0.a - t1.a) > 0.1 || t0.a - t1.a > 3, `${t0.a.toFixed(2)} → ${t1.a.toFixed(2)}`);
   await touch(mia, ...(await center(mia, '.taste.a')), 0, 0, 500);
   await mia.waitForTimeout(200);
   const t2 = await me();
-  check('Tomaten: „Wurf“ gehalten verbraucht Munition', t2.dead > 0 || t2.ammo < t1.ammo, `${t1.ammo} → ${t2.ammo}`);
+  check('Tomaten: „Feuer“ gehalten verbraucht Munition', t2.ammo < t1.ammo, `${t1.ammo} → ${t2.ammo}`);
+  await touch(mia, ...(await center(mia, '.taste.dash')), 0, 0, 30);
+  await mia.waitForTimeout(150);
+  const t3 = await me();
+  check('Tomaten: Dash verbraucht eine Ladung und bewegt', t3.dash < 1.5 && Math.hypot(t3.x - t2.x, t3.z - t2.z) > 0.5, `${t3.dash.toFixed(2)}, ${Math.hypot(t3.x - t2.x, t3.z - t2.z).toFixed(1)} m`);
+  await touch(mia, ...(await center(mia, '.taste.waffe2')), 0, 0, 30);
+  await mia.waitForTimeout(500);
+  await touch(mia, ...(await center(mia, '.taste.b')), 0, 0, 30);
+  await mia.waitForTimeout(300);
+  const t4 = await me();
+  check('Tomaten: Gurkenrohr gewählt, Zoom bleibt nach dem Antippen an', t4.w === 2 && t4.zoom === true, `Waffe ${t4.w}, Zoom ${t4.zoom}`);
+  await touch(mia, ...(await center(mia, '.taste.item')), 0, 0, 30);
+  await mia.waitForTimeout(250);
+  check('Tomaten: Fähigkeit ausgelöst', (await me()).ab > 5);
   await shot('tomaten');
   check('Vier Kacheln höchstens: zwei Leute hier, eine zu Hause', (await host.locator('.f-tile').count()) === 2 && (await home.locator('.f-tile').count()) === 1);
   await back();
 
   await game('rennen');
   await host.waitForTimeout(600);
-  await touch(mia, ...(await center(mia, '.taste.rechts')), 0, 0, 500);
+  await Promise.all([
+    host.waitForFunction(() => { const f = window.fair.fair; return f.phones.get(f.state.players.find((p) => p.name === 'Mia').id).mx > 0.6; }, null, { timeout: 4000, polling: 30 }).then(() => check('Rennen: Stick lenkt nach rechts', true), () => check('Rennen: Stick lenkt nach rechts', false)),
+    touch(mia, 170, 230, 60, 0, 600),
+  ]);
   const r1 = await me();
-  check('Rennen: Pfeil rechts lenkt nach rechts', r1.d > (await me('Tom')).d - 20 && r1.v > 1, `v ${r1.v.toFixed(1)}`);
+  check('Rennen: Das Kart fährt', r1.v > 1, `v ${r1.v.toFixed(1)}`);
   await shot('rennen');
   // Lenkrad per Neigung: Das Handy ist im Uhrzeigersinn gedreht.
   const tilt = (up, acc = { x: 0, y: 0, z: 0 }, rot = { alpha: 0, beta: 0, gamma: 0 }, n = 25) => mia.evaluate(async ([up, acc, rot, n]) => {
@@ -177,7 +195,7 @@ let diag = async () => {};
   check('Tennis erklärt die Bewegung, sobald Sensoren da sind', /Schwing/.test(await mia.textContent('.schwung')));
   const got = await host.evaluate(() => { const f = window.fair.fair; window.ev = []; const old = f.message.bind(f); f.message = (id, m) => { if (m.t === 'f.ev') window.ev.push({ ...m, name: f.state.players.find((p) => p.id === id)?.name }); old(id, m); }; return true; });
   await tilt({ x: 0, y: 9.8, z: 0 }, { x: 22, y: 0, z: 0 }, { alpha: 0, beta: -500, gamma: 0 }, 8);
-  await touch(tom, 420, 250, -120, 0, 20);
+  await touch(tom, 640, 220, -120, 0, 20);
   await host.waitForTimeout(300);
   const ev = await host.evaluate(() => window.ev);
   check('Tennis: Schwung mit dem Handy kommt an', got && ev.some((e) => e.name === 'Mia' && e.e === 'swing'), JSON.stringify(ev));

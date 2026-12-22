@@ -12,6 +12,7 @@ import { installFullscreen } from '../fullscreen';
 import { publicOrigin } from '../net/address';
 import { RelayClient } from '../net/RelayClient';
 import { Fair } from './Fair';
+import { GOLF_URL, endTrip, packTrip, readTrip } from './golf';
 import { KEY_PLAYER, Keys } from './keys';
 import { ScreenLink, compact } from './ScreenLink';
 import { Show } from './Show';
@@ -66,7 +67,14 @@ function loop(step: (dt: number) => void): void {
 
 function host(): void {
   const relay = new RelayClient();
-  const fair = new Fair({ toPhone: (id, m) => (id === KEY_PLAYER ? void (m.t === 'f.fx' && m.k === 'zieht' && keys?.signal(true)) : relay.send(id, m)) });
+  const fair = new Fair({
+    golf: (save) => {
+      packTrip({ save });
+      // Kurz warten, damit die Bildschirme zu Hause den Wechsel noch mitbekommen.
+      setTimeout(() => location.assign(GOLF_URL), 350);
+    },
+    toPhone: (id, m) => (id === KEY_PLAYER ? void (m.t === 'f.fx' && m.k === 'zieht' && keys?.signal(true)) : relay.send(id, m)),
+  });
   let keys: Keys | null = null;
   const base = () => publicOrigin(relay.lanAddresses);
   const show = new Show(() => 'host', {
@@ -95,6 +103,16 @@ function host(): void {
     // Ein Handy auf der Golf-Seite: Jede Nachricht von uns bringt es herüber.
     else if (m.t === 'hello') relay.send(from, { t: 'f.fx', k: 'fair' });
   };
+  // Vom Golf zurück: Turnier dort fortsetzen, wo es stand.
+  const trip = readTrip();
+  endTrip();
+  if (trip) {
+    fair.restore(trip.save, trip.ranks);
+    if (fair.humans.some((p) => p.id === KEY_PLAYER)) {
+      keys = new Keys((m) => keys && fair.message(KEY_PLAYER, m));
+      fair.hello(KEY_PLAYER, { name: 'Tastatur', person: 'bruno', color: 1 }, 'host');
+    }
+  }
   relay.connect();
 
   let clock = 0;
@@ -144,7 +162,14 @@ function guest(code: string): void {
     const now = link.sample();
     status.textContent = link.status;
     status.hidden = link.status === '';
-    if (now) show.frame(now.state, now.fx, dt);
+    if (!now) return;
+    // Golf kommt als Live-Bild vom Hauptbildschirm; die Fernsicht bringt uns danach wieder zurück.
+    if (now.state.game === 'golf' && now.state.phase === 'play') {
+      const mine = now.state.players.find((p) => p.screen === link.id);
+      location.replace(`/sicht?room=${code}&turnier${mine ? `&p=${mine.id}` : ''}`);
+      return;
+    }
+    show.frame(now.state, now.fx, dt);
   }));
 }
 
