@@ -6,6 +6,7 @@ import { Sound } from '../audio/Sound';
 import { Panels } from './Panels';
 import type { PanelActions } from './Panels';
 import { playFx, playState } from './sounds';
+import { cheer } from './stage/crowd';
 import { Stage } from './stage/Stage';
 import { VIEWS } from './views';
 import { PlatzView } from './views/PlatzView';
@@ -51,6 +52,7 @@ export class Show {
   frame(s: FairState, fx: FairFx[], dt: number): void {
     if (!this.platz) return;
     this.time += dt;
+    cheer.value = Math.max(0, cheer.value - dt * 0.45);
     const screen = this.me();
     const inGame = s.game !== null && s.g !== null && s.phase !== 'lobby' && s.phase !== 'wahl' && s.phase !== 'final';
     const key = inGame ? `${s.round}|${s.game}` : '';

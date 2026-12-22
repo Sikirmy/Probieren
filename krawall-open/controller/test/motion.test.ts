@@ -33,6 +33,21 @@ describe('Bewegungssteuerung', () => {
     expect(swings[0]!.v).toBeGreaterThan(0.35);
   });
 
+  it('Schwung: Nach dem Ausholen wird der stärkere Schwung in die andere Richtung auch gemeldet', () => {
+    const d = new SwingDetector();
+    const hits = [];
+    const turn = (y: number, n: number) => {
+      for (let i = 0; i < n; i++) hits.push(d.feed({ ...still, rot: { x: 0, y: y * Math.sin(((i + 0.5) / n) * Math.PI), z: 0 } }));
+    };
+    turn(420, 14);
+    turn(-900, 16);
+    turn(350, 14);
+    const swings = hits.filter((h) => h !== null);
+    expect(swings).toHaveLength(2);
+    expect(swings[0]!.x).toBeLessThan(0);
+    expect(swings[1]!.x).toBeGreaterThan(0.5);
+  });
+
   it('Stoss: einmal pro Bewegung', () => {
     const d = new JerkDetector(12, 1e9, 0.7);
     let n = 0;

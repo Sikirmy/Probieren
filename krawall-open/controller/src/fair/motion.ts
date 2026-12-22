@@ -46,30 +46,41 @@ export function steerOf(up: Vec3): number {
   return clamp(dead, -1, 1);
 }
 
-/** Schwung mit dem Handy: Beginn erkennen, kurz den stärksten Moment abwarten, dann einmal melden. */
+/**
+ * Schwung mit dem Handy: Der stärkste Moment zählt. Ausholen ist oft selbst schon ein kleiner Schwung – darum darf
+ * kurz danach ein stärkerer folgen; der Hauptbildschirm nimmt dann den neueren.
+ */
 export class SwingDetector {
   private rest = 0;
   private open = -1;
   private peak = 0;
   private yaw = 0;
+  private last = 0;
+  private since = 9;
 
   feed(s: Sample): Swing | null {
     this.rest -= s.dt;
+    this.since += s.dt;
     const power = Math.max(len(s.acc) / 15, len(s.rot) / 330);
+    const turn = yawRate({ alpha: s.rot.x, beta: s.rot.y, gamma: s.rot.z }, s.up) * s.dt;
     if (this.open < 0) {
-      if (power < 1 || this.rest > 0) return null;
-      this.open = 0.07;
+      // Nachschwingen ist schwächer als der Schlag, der Schlag stärker als das Ausholen.
+      const need = this.since < 0.55 ? Math.max(1, this.last * 1.05) : 1;
+      if (power < need || this.rest > 0) return null;
+      this.open = 0;
       this.peak = 0;
       this.yaw = 0;
     }
     this.peak = Math.max(this.peak, power);
-    this.yaw += yawRate({ alpha: s.rot.x, beta: s.rot.y, gamma: s.rot.z }, s.up) * s.dt;
-    this.open -= s.dt;
-    if (this.open > 0) return null;
+    this.yaw += turn;
+    this.open += s.dt;
+    if (this.open < 0.05 || (this.open < 0.15 && power > this.peak * 0.65)) return null;
     this.open = -1;
-    this.rest = 0.42;
+    this.rest = 0.1;
+    this.last = this.peak;
+    this.since = 0;
     // yawRate zählt nach links positiv.
-    return { x: clamp(-this.yaw / 0.45, -1, 1), v: clamp(0.35 + (this.peak - 1) * 0.5, 0, 1) };
+    return { x: clamp(-this.yaw / 0.5, -1, 1), v: clamp(0.35 + (this.peak - 1) * 0.4, 0, 1) };
   }
 }
 

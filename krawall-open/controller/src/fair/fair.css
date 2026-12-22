@@ -120,8 +120,10 @@ body.spielt, body.spielt * { touch-action: none; }
 .duell.los .taste.gross { color: #fff; }
 .duell.los .taste.gross::before { background: var(--rot); }
 
-.tennis .schwung { position: absolute; inset: 0; display: grid; place-items: center; font: 400 1.6rem/1.2 Chango, sans-serif; text-align: center; padding: 60px 24px 20px; }
+.tennis .schwung { position: absolute; inset: 0 0 0 40%; touch-action: none; border-left: 3px dashed rgb(255 255 255 / .35); display: grid; place-items: center; font: 400 1.6rem/1.2 Chango, sans-serif; text-align: center; padding: 60px 24px 20px; }
 .tennis .schwung::after { content: ''; position: absolute; left: 50%; bottom: 12%; width: 90px; height: 90px; margin-left: -45px; border-radius: 50%; background: var(--papier); opacity: 0; }
+.tennis.dran .schwung { background: rgb(255 255 255 / .14); }
+.tennis.jetzt .schwung { background: #6fdc4b; color: var(--ink); }
 .tennis .schwung.los::after { animation: schwung .38s ease-out; }
 @keyframes schwung { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(calc(var(--x) * 40vw), -60vh) scale(.6); } }
 .tennis.dran { box-shadow: inset 0 0 0 14px var(--senf); }

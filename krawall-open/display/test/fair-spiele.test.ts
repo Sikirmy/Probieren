@@ -97,6 +97,34 @@ describe('Pfannen-Tennis', () => {
     expect(side('p0')).not.toBe(side('p1'));
     expect(side('p2')).not.toBe(side('p3'));
   });
+  it('wer wie ein Anfänger schwingt (Ausholen zählt mit, Takt ungenau), trifft fast alles', () => {
+    for (const seed of [1, 2, 3]) {
+      const g = make<Tennis>('tennis', 1, 1, seed);
+      let key = '';
+      let at = 0;
+      let calls = 0;
+      let hits = 0;
+      const human = (): FairInput => {
+        const s = g.state;
+        const out = idle();
+        if (s.phase === 'aufschlag' && s.server === 'p0' && s.pt > 1 && s.pt < 1.02) out.ev.push({ e: 'swing', x: 0, v: 0.5 });
+        const k = s.next === 'p0' ? `${s.rally}|${s.score}` : '';
+        if (k !== key) {
+          if (key !== '' && s.phase === 'spiel') hits++;
+          if (k !== '') calls++;
+          key = k;
+          // Ausholen, dann der eigentliche Schwung, bis zu 0,3 s daneben
+          at = Math.sin(calls * 7.3) * 0.3;
+        }
+        if (k && Math.abs(s.due - at - 0.4) < 0.009) out.ev.push({ e: 'swing', x: 1, v: 0.4 });
+        if (k && Math.abs(s.due - at) < 0.009) out.ev.push({ e: 'swing', x: -0.6, v: 0.7 });
+        return out;
+      };
+      run(g, 240, human, 1);
+      if (process.env.ZEIG) console.log('Anfänger', calls, hits, g.state.score);
+      expect(hits / calls).toBeGreaterThan(0.75);
+    }
+  });
   it('wer gar nicht schwingt, verliert', () => {
     const g = make<Tennis>('tennis', 1, 1);
     run(g, 240, () => idle(), 1);

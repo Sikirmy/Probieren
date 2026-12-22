@@ -26,6 +26,8 @@ const PLAY: Record<string, (s: Sound, v: number) => void> = {
     s.pickup();
   },
   feuer: (s) => s.boom(0.7),
+  schmetter: (s) => s.boom(0.6),
+  zutat: (s) => s.boxPop(),
   tock: (s) => s.bounce(4),
   luft: (s) => s.swing(),
   punkt: (s) => s.fanfare(),

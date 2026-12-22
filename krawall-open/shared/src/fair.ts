@@ -75,9 +75,9 @@ export const FAIR_GAMES: readonly GameInfo[] = [
   {
     id: 'tennis',
     name: 'Pfannen-Tennis',
-    goal: 'Tennis mit Bratpfannen. Laufen geht von selbst, du schlägst. Wer zuerst 5 Punkte hat, gewinnt.',
-    how: 'Handy schwingen, wenn der Ball kommt. Nach links oder rechts schwingen lenkt ihn.',
-    howTouch: 'Wischen, wenn der Ball kommt. Die Richtung des Wischers lenkt ihn.',
+    goal: 'Tennis mit Bratpfannen. Spiel den Ball durch die Zutat über dem Netz! Wer zuerst 5 Punkte hat, gewinnt.',
+    how: 'Handy schwingen, wenn der Ball kommt; nach links oder rechts lenkt ihn. Laufen geht von selbst.',
+    howTouch: 'Links laufen, rechts wischen: Die Richtung lenkt den Ball, nach unten wischen gibt einen Stoppball.',
     tint: '#168f93',
   },
   {
@@ -206,6 +206,8 @@ export interface FairEventMsg {
   /** Schwung: Richtung -1..1 (rechts positiv) und Kraft 0..1. Duell: `v` = Reaktionszeit in s. */
   x?: number;
   v?: number;
+  /** Wischen: hoch 1, runter -1. */
+  y?: number;
 }
 
 export interface FairProfile {

@@ -29,7 +29,7 @@ export class KellnerView extends View<WaiterState> {
 
   constructor(init: ViewInit) {
     super(init);
-    this.stage.mood({ top: '#5b3a4a', mid: '#7d4c4a', low: '#5a3540', sun: '#ffdca8', sunPower: 2.9, sunFrom: [5, 15, 8], ground: '#e0905a', fog: ['#5a3540', 60, 160] });
+    this.stage.mood({ top: '#5b3a4a', mid: '#7d4c4a', low: '#5a3540', clouds: 0, sun: '#ffdca8', sunPower: 2.9, sunFrom: [5, 15, 8], ground: '#e0905a', fog: ['#5a3540', 60, 160] });
     this.stage.shadowArea(13);
     // Boden: Schachbrett
     const W = ROOM.w + 0.9;

@@ -58,8 +58,8 @@ export class GamePad {
     this.root.remove();
   }
 
-  private event(e: FairEventKind, x?: number, v?: number): void {
-    this.send({ t: 'f.ev', e, x, v });
+  private event(e: FairEventKind, x?: number, v?: number, y?: number): void {
+    this.send({ t: 'f.ev', e, x, v, y });
   }
 
   private addStick(): void {
@@ -116,8 +116,9 @@ export class GamePad {
         break;
       }
       case 'tennis':
-        this.art = el('div', 'schwung', this.field, motion.live ? 'Schwing das Handy!' : 'Wisch über den Bildschirm!');
-        this.swipe();
+        this.art = el('div', 'schwung', this.field, motion.live ? 'Schwing das Handy!' : 'Hier wischen!');
+        this.swipe(this.art);
+        this.addStick();
         break;
       case 'duell': {
         const b = this.button('a gross', 'Warte …', () => this.draw());
@@ -174,36 +175,37 @@ export class GamePad {
     zone.addEventListener('pointercancel', end);
   }
 
-  private swipe(): void {
+  private swipe(zone: HTMLElement): void {
     let id = -1;
     let x = 0;
     let y = 0;
     let at = 0;
-    this.field.addEventListener('pointerdown', (e) => {
+    zone.addEventListener('pointerdown', (e) => {
       id = e.pointerId;
+      zone.setPointerCapture(id);
       x = e.clientX;
       y = e.clientY;
       at = performance.now();
     });
-    this.field.addEventListener('pointermove', (e) => {
+    zone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
       const dx = e.clientX - x;
       const dy = e.clientY - y;
       const way = Math.hypot(dx, dy);
-      if (way < 46) return;
+      if (way < 34) return;
       id = -1;
       const speed = way / Math.max(16, performance.now() - at);
-      this.swing(clamp((dx / way) * 1.15, -1, 1), clamp(speed / 2.2, 0.2, 1));
+      this.swing(clamp((dx / way) * 1.15, -1, 1), clamp(speed / 2.2, 0.2, 1), clamp((-dy / way) * 1.15, -1, 1));
     });
-    this.field.addEventListener('pointerup', (e) => {
+    zone.addEventListener('pointerup', (e) => {
       // Nur getippt: gerader Schlag.
       if (e.pointerId === id) this.swing(0, 0.4);
       id = -1;
     });
   }
 
-  private swing(x: number, v: number): void {
-    this.event('swing', x, v);
+  private swing(x: number, v: number, y = 0): void {
+    this.event('swing', x, v, y);
     buzz('tap');
     if (!this.art) return;
     this.art.style.setProperty('--x', String(x));
@@ -307,7 +309,10 @@ export class GamePad {
     [...this.pips.children].forEach((n, i) => n.classList.toggle('voll', i < (p.pips ?? 0)));
     this.buttons.get('a')?.style.setProperty('--voll', String(p.a ?? 1));
     this.buttons.get('b')?.style.setProperty('--voll', String(p.b ?? 1));
-    if (this.game === 'tennis') this.root.classList.toggle('dran', p.a === 1);
+    if (this.game === 'tennis') {
+      this.root.classList.toggle('dran', p.a === 1);
+      this.root.classList.toggle('jetzt', p.small === 'JETZT!');
+    }
     if (this.game === 'duell' && this.art) {
       // Direkt nach dem Signal kann noch eine ältere Anzeige eintreffen.
       if (p.big !== 'ZIEHT!' && performance.now() - this.signalAt > 300) {
