@@ -1,0 +1,280 @@
+// Wobble Fair: Spieler, Minispiele und Nachrichten zwischen Handy, Hauptbildschirm und weiteren Bildschirmen.
+//
+// Ein Bildschirm (Host) berechnet alles. Weitere Bildschirme – zum Beispiel bei Freunden zu Hause – bekommen
+// 20-mal pro Sekunde den Zustand (`f.snap`) und zeichnen das Spiel selbst. Handys gehören zu einem Bildschirm.
+
+import type { PlayerId } from './models';
+
+export const FAIR_TITLE = 'Wobble Fair';
+/** So viele Leute teilen sich höchstens einen Bildschirm (und damit höchstens vier Kacheln). */
+export const FAIR_PER_SCREEN = 4;
+export const FAIR_ROUNDS = [3, 5, 8] as const;
+/** Punkte nach Platz. */
+export const FAIR_POINTS = [10, 8, 6, 5, 4, 3, 2, 1] as const;
+export const FAIR_SNAP_RATE = 20;
+
+export type FairSymbol = 'stern' | 'tropfen' | 'blitz' | 'herz' | 'mond' | 'krone' | 'klee' | 'fisch';
+
+/** Jede Farbe hat ein eigenes Symbol, damit man sich auch ohne Farbsehen erkennt. */
+export const FAIR_COLORS: readonly { name: string; hex: string; symbol: FairSymbol }[] = [
+  { name: 'Stern', hex: '#e5402f', symbol: 'stern' },
+  { name: 'Tropfen', hex: '#2b78d8', symbol: 'tropfen' },
+  { name: 'Blitz', hex: '#f7a90f', symbol: 'blitz' },
+  { name: 'Herz', hex: '#8d49c4', symbol: 'herz' },
+  { name: 'Mond', hex: '#0fa3a3', symbol: 'mond' },
+  { name: 'Krone', hex: '#f2649b', symbol: 'krone' },
+  { name: 'Klee', hex: '#3f9b3c', symbol: 'klee' },
+  { name: 'Fisch', hex: '#4a4f77', symbol: 'fisch' },
+];
+
+/** Symbole als SVG-Pfade (24 × 24). */
+export const FAIR_SVG: Record<FairSymbol, string> = {
+  stern: 'M12 1l3.2 7 7.6.8-5.7 5.1 1.6 7.5L12 17.6l-6.7 3.8 1.6-7.5L1.2 8.8l7.6-.8z',
+  tropfen: 'M12 1c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z',
+  blitz: 'M14 1L4 14h6l-2 9 11-14h-6z',
+  herz: 'M12 22C4 15 1 11 1 7a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 4-3 8-11 15z',
+  mond: 'M17.500 2.500A11 11 0 1 0 17.500 21.500 9.500 9.500 0 0 1 17.500 2.500z',
+  krone: 'M1 5l6 6 5-9 5 9 6-6-2 16H3z',
+  klee: 'M12 12C5 9 8 1 12 6c4-5 7 3 0 6 3-7 11-4 6 0 5 4-3 7-6 0 3 7-5 10-6 6-1 4-9 1-6-6-7 3-10-5-6-6-4-1-1-9 6-6z',
+  fisch: 'M1 12c3-6 11-7 15-2l6-5v14l-6-5C12 19 4 18 1 12z',
+};
+
+export type PersonId = 'lotte' | 'bruno' | 'kofi' | 'gerda';
+export const FAIR_PEOPLE: readonly { id: PersonId; name: string }[] = [
+  { id: 'lotte', name: 'Lotte' },
+  { id: 'bruno', name: 'Bruno' },
+  { id: 'kofi', name: 'Kofi' },
+  { id: 'gerda', name: 'Oma Gerda' },
+];
+
+export const FAIR_BOT_NAMES = ['Schorsch', 'Uschi', 'Ferdi', 'Traudl', 'Poldi', 'Resi', 'Xaver'];
+
+export type GameId = 'sumo' | 'tennis' | 'tomaten' | 'rennen' | 'duell' | 'kellner';
+
+export interface GameInfo {
+  id: GameId;
+  name: string;
+  /** Worum es geht, in einem Satz. */
+  goal: string;
+  /** Bedienung am Handy: mit Bewegung und zum Tippen. */
+  how: string;
+  howTouch: string;
+  /** Hintergrundfarbe für Karten und Tafeln. */
+  tint: string;
+}
+
+export const FAIR_GAMES: readonly GameInfo[] = [
+  {
+    id: 'sumo',
+    name: 'Bauch-Sumo',
+    goal: 'Schubs die anderen mit dem Bauch von der Scheibe. Sie wird immer kleiner!',
+    how: 'Laufen mit dem Daumen. Handy nach vorn stossen: Bauchstoss.',
+    howTouch: 'Laufen mit dem linken Daumen. „Bauchstoss“ rempelt, „Stemmen“ macht dich schwer.',
+    tint: '#e5402f',
+  },
+  {
+    id: 'tennis',
+    name: 'Pfannen-Tennis',
+    goal: 'Tennis mit Bratpfannen. Laufen geht von selbst, du schlägst. Wer zuerst 5 Punkte hat, gewinnt.',
+    how: 'Handy schwingen, wenn der Ball kommt. Nach links oder rechts schwingen lenkt ihn.',
+    howTouch: 'Wischen, wenn der Ball kommt. Die Richtung des Wischers lenkt ihn.',
+    tint: '#168f93',
+  },
+  {
+    id: 'tomaten',
+    name: 'Tomatenschlacht',
+    goal: 'Drei Treffer, und der Gegner ist Salat. Das Team mit den meisten Volltreffern gewinnt.',
+    how: 'Links laufen, rechts zielen, Handy neigen zielt fein. Schütteln lädt nach.',
+    howTouch: 'Links laufen, rechts wischen zum Zielen, „Wurf“ schiesst.',
+    tint: '#4fa347',
+  },
+  {
+    id: 'rennen',
+    name: 'Seifenkisten-Rennen',
+    goal: 'Den Berg hinunter, so schnell es geht. Rempeln ist erlaubt.',
+    how: 'Handy quer halten und wie ein Lenkrad drehen. „Driften“ in Kurven gibt danach Schub.',
+    howTouch: 'Links und rechts tippen lenkt. „Driften“ in Kurven gibt danach Schub.',
+    tint: '#f7a90f',
+  },
+  {
+    id: 'duell',
+    name: 'Duell um zwölf',
+    goal: 'Warte auf „ZIEHT!“. Wer am schnellsten zieht, spritzt die anderen nass. Zu früh ist raus.',
+    how: 'Handy nach unten halten und beim Signal hochreissen.',
+    howTouch: 'Beim Signal auf den grossen Knopf tippen.',
+    tint: '#b9704a',
+  },
+  {
+    id: 'kellner',
+    name: 'Kellner-Chaos',
+    goal: 'Hol Teller an der Theke und bring sie zu den Tischen mit Klingel. Je höher der Stapel, desto wackeliger.',
+    how: 'Laufen mit dem Daumen. Das Handy ist dein Tablett: Neig es gegen das Kippen.',
+    howTouch: 'Laufen mit dem Daumen, und zwar sachte: Wer reisst, verliert Teller.',
+    tint: '#70407f',
+  },
+];
+
+export function gameInfo(id: GameId): GameInfo {
+  return FAIR_GAMES.find((g) => g.id === id)!;
+}
+
+// ── Zustand der Runde ──
+
+export type FairPhase = 'lobby' | 'wahl' | 'intro' | 'count' | 'play' | 'ende' | 'result' | 'final';
+
+export interface FairPlayer {
+  id: PlayerId;
+  name: string;
+  color: number;
+  person: PersonId;
+  bot: boolean;
+  /** Getrenntes Handy: Ein Bot spielt weiter, bis es zurück ist. */
+  away: boolean;
+  /** Zu welchem Bildschirm das Handy gehört: 'host' oder die Id eines weiteren Bildschirms. */
+  screen: string;
+  points: number;
+  wins: number;
+  /** Joker noch da (einmal pro Turnier: verdoppelt die Punkte eines Spiels). */
+  joker: boolean;
+}
+
+/** Wer das nächste Spiel bestimmt. */
+export type ChoiceMode = 'stimmen' | 'rad' | 'letzter';
+
+export interface FairPrize {
+  id: PlayerId;
+  text: string;
+}
+
+export interface FairResult {
+  /** Plätze: gleichauf = dieselbe Gruppe. */
+  ranks: PlayerId[][];
+  gained: Record<PlayerId, number>;
+  jokers: PlayerId[];
+  prizes: FairPrize[];
+}
+
+export interface FairState {
+  room: string;
+  phase: FairPhase;
+  /** Sekunden bis zum Ende der Phase (0 = unbegrenzt). */
+  left: number;
+  round: number;
+  rounds: number;
+  bots: boolean;
+  /** Einzelspiel statt Turnier. */
+  single: boolean;
+  vip: PlayerId | null;
+  players: FairPlayer[];
+  choice: ChoiceMode;
+  /** Zur Wahl stehende Spiele; beim Glücksrad steht der Gewinner schon in `game`. */
+  options: GameId[];
+  votes: Record<PlayerId, GameId>;
+  chooser: PlayerId | null;
+  game: GameId | null;
+  ready: PlayerId[];
+  result: FairResult | null;
+  /** Zustand des laufenden Minispiels (Form je nach Spiel). */
+  g: unknown;
+}
+
+// ── Eingaben ──
+
+/** Gehaltene Knöpfe in `f.in`. */
+export const FAIR_HELD = { a: 1, b: 2, left: 4, right: 8, sensor: 16 } as const;
+
+export type FairEventKind = 'a' | 'b' | 'c' | 'swing' | 'shake' | 'draw' | 'item';
+
+export interface FairInputMsg {
+  t: 'f.in';
+  s: number;
+  /** Daumen-Stick oder Lenkung -1..1 (x rechts, y nach vorn). */
+  mx: number;
+  my: number;
+  /** Aufsummiertes Zielen in rad (Wischen plus Bewegung). */
+  ax: number;
+  ay: number;
+  /** Neigung des Handys -1..1 (Tablett). */
+  tx: number;
+  ty: number;
+  h: number;
+}
+
+export interface FairEventMsg {
+  t: 'f.ev';
+  e: FairEventKind;
+  /** Schwung: Richtung -1..1 (rechts positiv) und Kraft 0..1. Duell: `v` = Reaktionszeit in s. */
+  x?: number;
+  v?: number;
+}
+
+export interface FairProfile {
+  name: string;
+  person: PersonId;
+  color: number;
+}
+
+export type FairCommand = 'start' | 'single' | 'rounds' | 'bots' | 'next' | 'lobby';
+
+export type FairFromPhone =
+  | { t: 'f.hello'; profile: FairProfile; screen: string }
+  | { t: 'f.prof'; profile: FairProfile }
+  | FairInputMsg
+  | FairEventMsg
+  | { t: 'f.cmd'; c: FairCommand; v?: number | string | boolean }
+  | { t: 'f.vote'; g: GameId }
+  | { t: 'f.ready' }
+  | { t: 'f.joker'; on: boolean };
+
+/** Persönliche Anzeige am Handy während des Spiels. */
+export interface FairPad {
+  t: 'f.pad';
+  /** Grosse Zeile, z. B. "3 : 2". */
+  big?: string;
+  /** Kleine Zeile darunter. */
+  small?: string;
+  /** Beschriftung bzw. Füllstand der Knöpfe (0..1). */
+  a?: number;
+  b?: number;
+  item?: string | null;
+  /** Leben, Munition, Teller … als Punkte. */
+  pips?: number;
+  pipsMax?: number;
+  /** Ausser Gefecht. */
+  off?: boolean;
+}
+
+export interface FairToPhoneState {
+  t: 'f.state';
+  you: PlayerId;
+  s: Omit<FairState, 'g'>;
+  joker: boolean;
+  /** Der Bildschirm ist schon mit vier Leuten besetzt. */
+  full?: boolean;
+}
+
+export type FairToPhone =
+  | FairToPhoneState
+  | FairPad
+  | { t: 'f.fx'; k: string; v?: number };
+
+/** Ereignis eines Spiels für Ton und Effekte. */
+export interface FairFx {
+  k: string;
+  x?: number;
+  y?: number;
+  z?: number;
+  id?: PlayerId;
+  v?: number;
+}
+
+export interface FairSnap {
+  t: 'f.snap';
+  /** Zeit des Hosts in s. */
+  at: number;
+  s: FairState;
+  fx: FairFx[];
+}
+
+export type FairToScreen = FairSnap;
+export type FairFromScreen = { t: 'f.screen' };

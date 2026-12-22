@@ -9,3 +9,4 @@ export * from './terrain';
 export * from './scoring';
 export * from './rules';
 export * from './cosmetics';
+export * from './fair';

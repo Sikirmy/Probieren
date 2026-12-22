@@ -9,6 +9,7 @@
 //
 // Format: JSON-Text pro WebSocket-Frame. Feldnamen der 30-Hz-Nachricht `in` sind bewusst kurz.
 
+import type { FairFromPhone, FairFromScreen, FairToPhone, FairToScreen } from './fair';
 import type { Vec2 } from './math';
 import type {
   HoleResultRow,
@@ -208,7 +209,7 @@ export interface MsgWatch {
   t: 'watch';
 }
 
-export type ViewerToDisplay = MsgWatch;
+export type ViewerToDisplay = MsgWatch | FairFromScreen;
 
 /** Kachel im Bild des Displays (Anteile 0..1, Ursprung oben links). */
 export interface ViewTile {
@@ -230,7 +231,7 @@ export interface MsgView {
   tiles: ViewTile[];
 }
 
-export type DisplayToViewer = MsgView;
+export type DisplayToViewer = MsgView | FairToScreen;
 
 // ═════════════════════════ Spiel-Ebene: Handy -> Display ═════════════════════════
 
@@ -361,7 +362,8 @@ export type ControllerToDisplay =
   | MsgItem
   | MsgEmote
   | MsgTeam
-  | MsgPong;
+  | MsgPong
+  | FairFromPhone;
 
 // ═════════════════════════ Spiel-Ebene: Display -> Handy ═════════════════════════
 
@@ -552,7 +554,8 @@ export type DisplayToController =
   | MsgMatchResult
   | MsgNotice
   | MsgEmoteShown
-  | MsgPing;
+  | MsgPing
+  | FairToPhone;
 
 export function isRelayMessage(t: string): boolean {
   return t.startsWith('relay.');
@@ -572,9 +575,9 @@ export const RTC_CHANNEL_OPTIONS = { ordered: false, maxRetransmits: 0 } as cons
 /** So lange darf der Aufbau dauern, sonst bleibt es beim WebSocket. */
 export const RTC_TIMEOUT_MS = 8000;
 /** Handy -> Display über den Kanal. */
-export const RTC_UP: ReadonlySet<string> = new Set(['in', 'pong']);
+export const RTC_UP: ReadonlySet<string> = new Set(['in', 'pong', 'f.in']);
 /** Display -> Handy über den Kanal. */
-export const RTC_DOWN: ReadonlySet<string> = new Set(['you', 'ping']);
+export const RTC_DOWN: ReadonlySet<string> = new Set(['you', 'ping', 'f.pad']);
 
 /** Herzschlag über den Kanal (beide Richtungen, nur intern): so oft senden … */
 export const RTC_HEARTBEAT_MS = 500;

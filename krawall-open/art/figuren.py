@@ -9,6 +9,7 @@ import random
 
 import bpy
 from mathutils import Vector, noise
+from mathutils.kdtree import KDTree
 
 from form import SYMBOLE, TAU, aufmalen, auflegen, kugel, mix, objekt, oval, ring, rohr, schlauch, verschmelzen
 
@@ -291,7 +292,33 @@ class Figur:
             innen = a - Vector((.045 * s, 0, .03))
             t.append(rohr([innen, a, a.lerp(ende, .5), ende], lambda k: dick * (1.08 - .2 * k if aermel > .6 else 1.0 + .06 * k), color, 14, 4))
             enden.append((s, n, ende, d, dick * (.88 if aermel > .6 else 1.06)))
-        hemd = verschmelzen(t, .0135, 7, .7, color, mat, self.gewicht('huefte', 'bauch', 'brust', 'armL', 'armR', *(['unterarmL', 'unterarmR'] if aermel > .55 else []), kraft=5))
+        # Gewichte getrennt für Rumpf und Ärmel, sonst zieht ein gehobener Arm die ganze Flanke mit.
+        rumpf_w = self.gewicht('huefte', 'bauch', 'brust', kraft=5)
+        naehe = []
+        for i, n in ((1, 'L'), (2, 'R')):
+            kd = KDTree(len(t[i].v))
+            for j, p in enumerate(t[i].v):
+                kd.insert(p, j)
+            kd.balance()
+            naehe.append((n, kd, G(f'arm{n}'), (G(f'hand{n}') - G(f'arm{n}')).normalized(), self.gewicht(f'arm{n}', f'unterarm{n}', kraft=7) if aermel > .55 else (lambda p, n=n: {f'arm{n}': 1})))
+        kr = KDTree(len(t[0].v))
+        for j, p in enumerate(t[0].v):
+            kr.insert(p, j)
+        kr.balance()
+
+        def gew(p):
+            dr = kr.find(p)[2]
+            w = rumpf_w(p)
+            for n, kd, a, d, arm_w in naehe:
+                da = kd.find(p)[2]
+                stufe = lambda x: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, x)))
+                k = stufe((dr / (dr + da + 1e-6) - .42) / .3) * stufe(((p - a).dot(d) + .03) / .09)
+                if k > .01:
+                    w = {b: x * (1 - k) for b, x in w.items()}
+                    for b, x in arm_w(p).items():
+                        w[b] = w.get(b, 0) + x * k
+            return w
+        hemd = verschmelzen(t, .0135, 7, .7, color, mat, gew)
         if farbe:
             hemd.paint(farbe)
         self.dazu(hemd)

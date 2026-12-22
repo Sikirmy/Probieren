@@ -38,6 +38,9 @@ export class Connection {
   /** Beitritt gescheitert oder Raum geschlossen: zurück zum Beitritts-Bildschirm. */
   onEnded: (text: string, code: string) => void = () => {};
 
+  /** Wobble Fair stellt sich mit einer eigenen Nachricht vor. */
+  introduce: (() => ControllerToDisplay) | null = null;
+
   private ws: WebSocket | null = null;
   private profile: PlayerProfile | null = null;
   private retryTimer: number | null = null;
@@ -53,9 +56,9 @@ export class Connection {
     });
   }
 
-  join(room: string, profile: PlayerProfile): void {
+  join(room: string, profile?: PlayerProfile): void {
     this.room = room.toUpperCase();
-    this.profile = profile;
+    this.profile = profile ?? null;
     this.setState('connecting');
     this.open();
   }
@@ -174,6 +177,10 @@ export class Connection {
   }
 
   private hello(): void {
+    if (this.introduce) {
+      this.sendRaw(this.introduce());
+      return;
+    }
     if (!this.profile) return;
     this.sendRaw({
       t: 'hello',

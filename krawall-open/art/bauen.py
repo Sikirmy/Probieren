@@ -23,8 +23,14 @@ def packen(path):
     subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'quantize', path, path, '--quantize-color', '8', '--quantize-normal', '8'], check=True, capture_output=True)
 
 
+def leicht(path, ziel, anteil=0.22):
+    """Sparfassung mit etwa einem Viertel der Dreiecke, für Spiele mit vielen Figuren und Kacheln."""
+    if shutil.which('npx'):
+        subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'simplify', path, ziel, '--ratio', str(anteil), '--error', '0.004'], check=True, capture_output=True)
+
+
 def main():
-    wahl = [a for a in sys.argv[1:] if a[0] != '-'] or [*LEUTE, 'seifenkiste', 'baeume', 'szene']
+    wahl = [a for a in sys.argv[1:] if a[0] != '-'] or [*LEUTE, 'seifenkiste', 'baeume', 'szene', 'requisiten']
     for name in wahl:
         t = time.time()
         form.neu()
@@ -36,6 +42,10 @@ def main():
         path = os.path.abspath(os.path.join(ZIEL, f'{name}.glb'))
         form.speichern(path, anim=mensch)
         packen(path)
+        if mensch or name == 'seifenkiste':
+            leicht(path, os.path.join(ZIEL, f'{name}_leicht.glb'))
+        if name == 'requisiten':
+            leicht(path, path, 0.3)
         print(f'✓ {name}.glb  {os.path.getsize(path) / 1024:.0f} KB  {time.time() - t:.0f} s')
 
 

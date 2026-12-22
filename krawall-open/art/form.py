@@ -404,7 +404,26 @@ def tropfen(s=0.55, n=28):
     return pts
 
 
-SYMBOLE = {'stern': stern(), 'herz': herz(), 'blitz': blitz(), 'tropfen': tropfen()}
+def mond(s=0.55, n=20):
+    aussen = [(s * math.cos(a), s * math.sin(a)) for a in [math.radians(50 + 260 * i / n) for i in range(n + 1)]]
+    innen = [(s * (.36 + .72 * math.cos(a)), s * .78 * math.sin(a)) for a in [math.radians(285 - 210 * i / n) for i in range(1, n)]]
+    return aussen + innen
+
+
+def krone(s=0.55):
+    return [(x * s, y * s) for x, y in ((-.95, .62), (-.48, .1), (0, .85), (.48, .1), (.95, .62), (.78, -.7), (-.78, -.7))]
+
+
+def klee(s=0.55, n=60):
+    return [(s * (.45 + .55 * abs(math.sin(2 * a))) * math.cos(a), s * (.45 + .55 * abs(math.sin(2 * a))) * math.sin(a)) for a in [TAU * i / n for i in range(n)]]
+
+
+def fisch(s=0.55, n=22):
+    pts = [(s * (.62 * math.cos(a) - .25), s * .52 * math.sin(a)) for a in [math.radians(24 + 312 * i / n) for i in range(n + 1)]]
+    return pts + [(s * .95, -s * .55), (s * .72, 0), (s * .95, s * .55)]
+
+
+SYMBOLE = {'stern': stern(), 'herz': herz(), 'blitz': blitz(), 'tropfen': tropfen(), 'mond': mond(), 'krone': krone(), 'klee': klee(), 'fisch': fisch()}
 
 
 def aufmalen(ziel, shape, x, z, size=1.0, color='creme', lift=0.006, rings=4, dreh_=0, back=False, **kw):

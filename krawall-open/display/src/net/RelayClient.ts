@@ -16,7 +16,6 @@ interface Peer {
 
 export type RelayStatus = 'connecting' | 'online' | 'offline';
 
-const STORAGE_KEY = 'krawall.host';
 
 export class RelayClient {
   status: RelayStatus = 'connecting';
@@ -31,6 +30,8 @@ export class RelayClient {
   onViewerJoined: (id: PlayerId) => void = () => {};
   onViewerLeft: (id: PlayerId) => void = () => {};
   onViewerWatch: (id: PlayerId) => void = () => {};
+  /** Weiterer Bildschirm (Wobble Fair) meldet sich. */
+  onScreen: (id: PlayerId) => void = () => {};
   onViewerSignal: (id: PlayerId, data: RelaySignal['data']) => void = () => {};
 
   onStatus: () => void = () => {};
@@ -42,7 +43,8 @@ export class RelayClient {
   private retryMs = 1000;
   private readonly peers = new Map<PlayerId, Peer>();
 
-  constructor() {
+  /** `storageKey`: Golf und Wobble Fair merken sich ihren Raum getrennt. */
+  constructor(private readonly storageKey = 'krawall.host') {
     // Herzschlag an alle Handys mit offenem Kanal: So merken beide Seiten, ob der Kanal noch trägt.
     setInterval(() => {
       for (const peer of this.peers.values()) {
@@ -77,7 +79,7 @@ export class RelayClient {
       // Mit Code + Token aus dieser Browser-Sitzung holt sich ein neu geladenes Display seinen Raum zurück.
       let saved: { room?: string; hostToken?: string } = {};
       try {
-        saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}');
+        saved = JSON.parse(sessionStorage.getItem(this.storageKey) ?? '{}');
       } catch {
         // kein gespeicherter Raum
       }
@@ -112,7 +114,7 @@ export class RelayClient {
         this.error = null;
         this.retryMs = 1000;
         try {
-          sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ room: msg.room, hostToken: msg.hostToken }));
+          sessionStorage.setItem(this.storageKey, JSON.stringify({ room: msg.room, hostToken: msg.hostToken }));
         } catch {
           // Speicher gesperrt: Raum geht beim Neuladen verloren, sonst nichts.
         }
@@ -144,6 +146,7 @@ export class RelayClient {
         if (!msg.m || typeof msg.m !== 'object' || typeof msg.m.t !== 'string') break;
         if (this.viewers.has(msg.from)) {
           if (msg.m.t === 'watch') this.onViewerWatch(msg.from);
+          else if (msg.m.t === 'f.screen') this.onScreen(msg.from);
         } else {
           this.onMessage(msg.from, msg.m as ControllerToDisplay);
         }
