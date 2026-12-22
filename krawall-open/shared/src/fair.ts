@@ -85,17 +85,17 @@ export const FAIR_GAMES: readonly GameInfo[] = [
   {
     id: 'tomaten',
     name: 'Tomaten-Kommando',
-    goal: 'Angreifer stellen den Schnellkochtopf bei A oder B auf, Verteidiger drehen ihn wieder ab. Wer zuerst 4 Runden hat, gewinnt.',
-    how: 'Links laufen, rechts wischen zielt, Handy neigen zielt fein. Rutschen, springen, dashen! Schütteln lädt nach.',
-    howTouch: 'Links laufen, rechts wischen zum Zielen. „Feuer“ kannst du beim Halten ziehen. Rutschen, springen, dashen!',
+    goal: 'Zwei Teams im Marktviertel: Schaltet die anderen aus! Wer zuerst 4 Runden hat, gewinnt.',
+    how: 'Links laufen, rechts wischen zielt, Handy neigen zielt fein. Geschossen wird von selbst! „Zoom“ halten für die Ferne.',
+    howTouch: 'Links laufen, rechts wischen zum Zielen. Geschossen wird von selbst! „Zoom“ halten und ziehen für die Ferne.',
     tint: '#4fa347',
   },
   {
     id: 'rennen',
     name: 'Karacho-Karts',
     goal: 'Drei Runden um die Insel. Lange Drifts geben Schub: erst blau, dann orange, dann pink.',
-    how: 'Handy quer wie ein Lenkrad drehen. „Driften“ halten und einlenken, gegenlenken macht den Bogen weiter.',
-    howTouch: 'Links lenken. „Driften“ halten und einlenken, gegenlenken macht den Bogen weiter. In der Luft: Kunststück!',
+    how: 'Handy quer wie ein Lenkrad drehen. „Driften“ in der Kurve halten, das Kart rutscht von selbst mit.',
+    howTouch: 'Links lenken. „Driften“ in der Kurve halten, das Kart rutscht von selbst mit. In der Luft: Kunststück!',
     tint: '#f7a90f',
   },
   {

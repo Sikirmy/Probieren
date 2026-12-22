@@ -115,9 +115,7 @@ body.spielt, body.spielt * { touch-action: none; }
 .tomaten .taste.dash { width: 82px; height: 82px; right: 4%; bottom: 3%; }
 .tomaten .taste.dash::before { background: #7fdcff; }
 .tomaten .taste.rutsch::before { background: var(--creme); }
-.tomaten .taste.b { width: 78px; height: 78px; right: 5%; bottom: calc(25% + 134px); }
-.tomaten .taste.b.an { box-shadow: 0 0 0 4px var(--rot); }
-.tomaten .taste.item { width: 118px; height: 58px; right: calc(5% + 90px); bottom: calc(25% + 138px); }
+.tomaten .taste.item { width: 132px; height: 62px; right: 5%; bottom: calc(25% + 136px); }
 .tomaten .taste.laden { width: 66px; height: 66px; right: calc(4% + 186px); bottom: 5%; font-size: .74rem; }
 .tomaten .taste.waffe { top: 2%; width: 74px; height: 46px; border-radius: 16px; }
 .tomaten .taste.waffe::before { background: var(--creme); }

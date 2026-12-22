@@ -1,12 +1,12 @@
-// Tomaten-Kommando: Runden 2 gegen 2 aus der Ich-Sicht. Die Angreifer müssen den Schnellkochtopf bei A oder B
-// aufstellen, die Verteidiger das verhindern oder ihn wieder abdrehen. Drei Waffen, dazu Rutschen, Springen, Dash und
-// eine Fähigkeit je Figur. Schüsse treffen sofort; die fliegenden Tomaten zeichnet nur die Ansicht.
+// Tomaten-Kommando: Runden 2 gegen 2 aus der Ich-Sicht. Wer das andere Team ausschaltet, holt die Runde. Geschossen wird
+// von selbst, sobald das Fadenkreuz auf einem Gegner liegt – die Kunst ist Zielen und Bewegen. Drei Waffen, dazu Rutschen,
+// Springen, Dash und eine Fähigkeit je Figur. Schüsse treffen sofort; die fliegenden Tomaten zeichnet nur die Ansicht.
 
 import { angleDiff, clamp, wrapAngle } from '@krawall/shared';
 import type { PersonId, PlayerId } from '@krawall/shared';
 import { MiniGame, idle, most } from './MiniGame';
 import type { FairInput, PadInfo, Slot } from './MiniGame';
-import { BLOCKS, HALF, SITES, SPAWNS, collide, floorAt, ray, way } from './arena';
+import { BLOCKS, HALF, SPAWNS, SPOTS, collide, floorAt, ray, way } from './arena';
 import type { Block } from './arena';
 
 export interface Weapon {
@@ -25,7 +25,7 @@ export interface Weapon {
 /** 0 = Nahkampf, 1 = Automatik, 2 = Sniper. */
 export const WEAPONS: readonly Weapon[] = [
   { name: 'Bratpfanne', mag: 0, rate: 0.5, reload: 0, dmg: 55, head: 1, range: 2.5, move: 1.14 },
-  { name: 'Tomaten-Rattler', mag: 26, rate: 0.105, reload: 1.5, dmg: 13, head: 1.6, range: 15, move: 1 },
+  { name: 'Tomaten-Rattler', mag: 26, rate: 0.105, reload: 1.5, dmg: 11, head: 1.6, range: 15, move: 1 },
   { name: 'Gurkenrohr', mag: 4, rate: 1.15, reload: 2.2, dmg: 82, head: 1.8, range: 99, move: 0.94 },
 ];
 
@@ -42,13 +42,15 @@ export const ABILITIES: Record<PersonId, Ability> = {
 
 export const WINS = 4;
 export const PREP = 3.5;
-export const ROUND = 65;
-export const COOK = 24;
-export const PLANT = 2.8;
-export const DEFUSE = 3.4;
+export const ROUND = 75;
+/** So lange vor Schluss sieht jeder jeden durch alle Wände. */
+export const ALARM = 25;
+const MAX_ROUNDS = 10;
+/** Ohne Zoom schiesst das Gurkenrohr nur aus der Nähe. */
+const HIP = 9;
 export const DASHES = 2;
 
-export type ArenaPhase = 'bereit' | 'lauf' | 'kocht' | 'aus';
+export type ArenaPhase = 'bereit' | 'lauf' | 'aus';
 
 export interface Fighter {
   id: PlayerId;
@@ -93,19 +95,15 @@ export interface ArenaState {
   left: number;
   round: number;
   score: [number, number];
-  /** Welches Team greift an? */
-  att: number;
+  /** Welches Team startet im Westen? */
+  west: number;
   p: Fighter[];
-  /** Fortschritt beim Aufstellen oder Abdrehen (0..1), dazu wer. */
-  act: number;
-  who: PlayerId | null;
-  topf: { x: number; z: number; site: number } | null;
   smoke: { n: number; x: number; z: number; r: number; left: number }[];
   walls: { n: number; x: number; z: number; w: number; d: number; hp: number }[];
   tea: { n: number; x: number; z: number; team: number; left: number }[];
   /** Wer die letzte Runde wodurch gewann. */
   won: number;
-  why: '' | 'ko' | 'zeit' | 'topf' | 'aus';
+  why: '' | 'ko' | 'zeit' | 'gleich';
 }
 
 interface Mind {
@@ -124,12 +122,15 @@ interface Mind {
   ammo: number[];
   /** Zuletzt getroffen von … (für Bots). */
   from: PlayerId | null;
-  plants: number;
+  /** Wie lange liegt das Fadenkreuz schon auf jemandem, und wie lange hält der Finger noch nach? */
+  lock: number;
+  hold: number;
   heads: number;
   // Bot
   see: number;
   foe: PlayerId | null;
   spot: [number, number] | null;
+  goal: [number, number] | null;
   think: number;
   strafe: number;
   err: number;
@@ -153,15 +154,15 @@ export class Tomaten extends MiniGame<ArenaState> {
   private readonly m = new Map<PlayerId, Mind>();
   private readonly person = new Map<PlayerId, PersonId>();
   private count = 0;
-  /** Worauf es die Angreifer-Bots diese Runde abgesehen haben. */
-  private plan = 0;
+  private readonly bots: Set<PlayerId>;
 
   constructor(slots: Slot[], seed: number) {
     super(slots, seed);
+    this.bots = new Set(slots.filter((q) => q.bot).map((q) => q.id));
     const teams = this.teams();
     const big = Math.max(teams[0].length, teams[1].length);
     this.state = {
-      t: 0, phase: 'bereit', left: PREP, round: 0, score: [0, 0], att: this.rnd() < 0.5 ? 0 : 1, act: 0, who: null, topf: null, smoke: [], walls: [], tea: [], won: -1, why: '',
+      t: 0, phase: 'bereit', left: PREP, round: 0, score: [0, 0], west: this.rnd() < 0.5 ? 0 : 1, smoke: [], walls: [], tea: [], won: -1, why: '',
       p: teams.flatMap((list, team) => list.map((id): Fighter => {
         // Wer allein gegen zwei steht, hält mehr aus.
         const max = Math.round(100 * (big / list.length) ** 0.65);
@@ -170,7 +171,7 @@ export class Tomaten extends MiniGame<ArenaState> {
     };
     for (const s of slots) {
       this.person.set(s.id, s.person ?? 'lotte');
-      this.m.set(s.id, { vx: 0, vz: 0, cool: 0, dash: 0, dx: 0, dz: 0, slide: 0, slideWait: 0, jump: 0, coyote: 0, heat: 0, ammo: [], from: null, plants: 0, heads: 0, see: 0, foe: null, spot: null, think: 0, strafe: 1, err: 0, skill: this.range(0.75, 1.1), burst: 0, post: 0, off: 0, glide: 0 });
+      this.m.set(s.id, { vx: 0, vz: 0, cool: 0, dash: 0, dx: 0, dz: 0, slide: 0, slideWait: 0, jump: 0, coyote: 0, heat: 0, ammo: [], from: null, lock: 0, hold: 0, heads: 0, see: 0, foe: null, spot: null, goal: null, think: 0, strafe: 1, err: 0, skill: this.range(0.75, 1.1), burst: 0, post: 0, off: 0, glide: 0 });
     }
     this.fresh();
   }
@@ -178,15 +179,14 @@ export class Tomaten extends MiniGame<ArenaState> {
   private fresh(): void {
     const s = this.state;
     s.round++;
-    if (s.round > 1) s.att = 1 - s.att;
-    Object.assign(s, { phase: 'bereit', left: PREP, act: 0, who: null, topf: null, smoke: [], walls: [], tea: [], why: '' });
-    this.plan = this.rnd() < 0.5 ? 0 : 1;
+    if (s.round > 1) s.west = 1 - s.west;
+    Object.assign(s, { phase: 'bereit', left: PREP, smoke: [], walls: [], tea: [], why: '' });
     const n = [0, 0];
     for (const p of s.p) {
-      const [x, z, dir] = SPAWNS[p.team === s.att ? 0 : 1][n[p.team]++ % 4];
+      const [x, z, dir] = SPAWNS[p.team === s.west ? 0 : 1][n[p.team]++ % 4];
       const m = this.m.get(p.id)!;
       Object.assign(p, { x, y: 0, z, a: (dir * Math.PI) / 2, pit: 0, hp: p.max, w: p.w, rl: 0, dead: false, v: 0, vs: 0, vy: 0, duck: 0, sl: false, da: false, dash: DASHES, ab: 0, hot: 0, zoom: false, hit: 0 });
-      Object.assign(m, { vx: 0, vz: 0, cool: 0, dash: 0, slide: 0, slideWait: 0, jump: 0, heat: 0, ammo: WEAPONS.map((w) => w.mag), from: null, foe: null, see: 0, spot: null, think: 0 });
+      Object.assign(m, { vx: 0, vz: 0, cool: 0, dash: 0, slide: 0, slideWait: 0, jump: 0, heat: 0, lock: 0, hold: 0, ammo: WEAPONS.map((w) => w.mag), from: null, foe: null, see: 0, spot: null, goal: null, think: 0 });
       p.ammo = m.ammo[p.w];
     }
   }
@@ -201,7 +201,7 @@ export class Tomaten extends MiniGame<ArenaState> {
     s.left = Math.max(0, s.left - dt);
     if (s.phase === 'aus') {
       if (s.left <= 0) {
-        if (Math.max(...s.score) >= WINS) {
+        if (Math.max(...s.score) >= WINS || s.round >= MAX_ROUNDS) {
           this.over = true;
           return;
         }
@@ -226,7 +226,7 @@ export class Tomaten extends MiniGame<ArenaState> {
       if (q.hp <= 0) this.emit('krach', { x: q.x, y: 1, z: q.z });
       return q.hp > 0;
     });
-    if (s.phase === 'lauf' || s.phase === 'kocht') this.objective(dt);
+    if (s.phase === 'lauf') this.judge();
   }
 
   // ── Bewegung ──
@@ -348,7 +348,12 @@ export class Tomaten extends MiniGame<ArenaState> {
       }
     }
     p.sp = this.spread(p, m);
-    if (inp.a && !frozen && s.phase !== 'aus' && m.cool <= 0 && p.rl <= 0 && !p.da) {
+    // Geschossen wird von selbst, sobald ein Gegner im Fadenkreuz ist. Bots dürfen sich mit `a` noch zurückhalten.
+    const ready = !frozen && s.phase !== 'aus' && !p.da;
+    m.lock = ready && this.aimed(p, walls) ? m.lock + dt : 0;
+    if (m.lock > (p.w === 2 ? 0.13 : 0.04)) m.hold = p.w === 1 ? 0.14 : 0.02;
+    else m.hold = Math.max(0, m.hold - dt);
+    if (m.hold > 0 && ready && m.cool <= 0 && p.rl <= 0 && (inp.a || !this.bots.has(p.id))) {
       if (p.w === 0) this.smack(p, m);
       else if (m.ammo[p.w] > 0) this.fire(p, m, walls);
       else this.reload(p);
@@ -461,12 +466,30 @@ export class Tomaten extends MiniGame<ArenaState> {
     const [dx, dy, dz] = [q.x - ex, q.y + eyeOf(q) - 0.1 - ey, q.z - ez];
     const l = Math.hypot(dx, dy, dz) || 1;
     if (ray(ex, ey, ez, dx / l, dy / l, dz / l, l, walls).t < l - 0.05) return false;
-    // Mehlwolken versperren die Sicht.
-    for (const c of this.state.smoke) {
-      const t = clamp(((c.x - ex) * dx + (1.2 - ey) * dy + (c.z - ez) * dz) / (l * l), 0, 1);
-      if (Math.hypot(ex + dx * t - c.x, ey + dy * t - 1.2, ez + dz * t - c.z) < c.r * 0.85) return false;
-    }
-    return true;
+    return !this.foggy(ex, ey, ez, dx, dy, dz);
+  }
+
+  /** Mehlwolken versperren die Sicht. */
+  private foggy(ex: number, ey: number, ez: number, dx: number, dy: number, dz: number): boolean {
+    const l = dx * dx + dy * dy + dz * dz || 1;
+    return this.state.smoke.some((c) => {
+      const t = clamp(((c.x - ex) * dx + (1.2 - ey) * dy + (c.z - ez) * dz) / l, 0, 1);
+      return Math.hypot(ex + dx * t - c.x, ey + dy * t - 1.2, ez + dz * t - c.z) < c.r * 0.85;
+    });
+  }
+
+  /** Liegt das Fadenkreuz auf einem Gegner? Mit etwas Rand, damit der Daumen nicht auf den Pixel genau treffen muss. */
+  private aimed(p: Fighter, walls: Block[]): boolean {
+    if (p.w === 0) return this.under(p, 0.75, WEAPONS[0].range - 0.15) !== null;
+    const cp = Math.cos(p.pit);
+    const [dx, dy, dz] = [Math.sin(p.a) * cp, Math.sin(p.pit), Math.cos(p.a) * cp];
+    const [ox, oy, oz] = [p.x, p.y + eyeOf(p), p.z];
+    const wall = ray(ox, oy, oz, dx, dy, dz, p.w === 2 && !p.zoom ? HIP : 70, walls).t;
+    return this.state.p.some((q) => {
+      if (q.dead || q.team === p.team) return false;
+      const h = this.body(q, ox, oy, oz, dx, dy, dz, wall, p.w === 1 ? 0.16 : 0.05);
+      return h !== null && !this.foggy(ox, oy, oz, dx * h.t, dy * h.t, dz * h.t);
+    });
   }
 
   /** Strahl gegen Kopf (Kugel) und Körper (Zylinder). */
@@ -570,65 +593,25 @@ export class Tomaten extends MiniGame<ArenaState> {
 
   // ── Runde ──
 
-  private objective(dt: number): void {
+  private judge(): void {
     const s = this.state;
     const alive = (t: number) => s.p.filter((p) => p.team === t && !p.dead);
-    const def = 1 - s.att;
-    let who: Fighter | undefined;
-    if (s.phase === 'lauf') {
-      who = alive(s.att).find((p) => p.y < 0.3 && SITES.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r));
-      s.act = who ? s.act + dt / PLANT : Math.max(0, s.act - dt);
-      if (who && s.act >= 1) {
-        const site = SITES.findIndex((q) => Math.hypot(who!.x - q.x, who!.z - q.z) < q.r);
-        s.topf = { x: who.x + Math.sin(who.a) * 0.7, z: who.z + Math.cos(who.a) * 0.7, site };
-        const at = { x: s.topf.x, y: 0, z: s.topf.z };
-        collide(at, 0.8);
-        Object.assign(s.topf, { x: at.x, z: at.z });
-        this.m.get(who.id)!.plants++;
-        s.phase = 'kocht';
-        s.left = COOK;
-        s.act = 0;
-        this.emit('topf', at, who.id, site);
-      }
-    } else {
-      const c = s.topf!;
-      who = alive(def).find((p) => Math.hypot(p.x - c.x, p.z - c.z) < 1.7);
-      s.act = who ? s.act + dt / DEFUSE : Math.max(0, s.act - dt * 0.5);
-      if (who && s.act >= 1) {
-        this.m.get(who.id)!.plants++;
-        this.emit('abgedreht', { x: c.x, y: 0.6, z: c.z }, who.id);
-        return this.end(def, 'aus');
-      }
-    }
-    s.who = who?.id ?? null;
-    if (alive(def).length === 0) return this.end(s.att, 'ko');
-    if (alive(s.att).length === 0 && s.phase === 'lauf') return this.end(def, 'ko');
-    if (s.left <= 0) {
-      if (s.phase === 'lauf') {
-        // Wer beim Pfiff gerade aufstellt, darf fertig werden.
-        if (!who) this.end(def, 'zeit');
-      } else {
-        const c = s.topf!;
-        this.emit('platzt', { x: c.x, y: 0.5, z: c.z });
-        for (const p of s.p) if (!p.dead && Math.hypot(p.x - c.x, p.z - c.z) < 6) {
-          p.dead = true;
-          p.hp = 0;
-          this.buzz.push({ id: p.id, k: 'stun' });
-        }
-        this.end(s.att, 'topf');
-      }
-    }
+    const [a, b] = [alive(0).length, alive(1).length];
+    if (a === 0 || b === 0) return this.end(a > 0 ? 0 : b > 0 ? 1 : -1, a + b > 0 ? 'ko' : 'gleich');
+    if (s.left > 0) return;
+    // Zeit um: Es zählt, wer noch steht, dann wer gesünder ist.
+    const fit = (t: number) => alive(t).length * 10 + alive(t).reduce((n, p) => n + p.hp / p.max, 0);
+    const d = fit(0) - fit(1);
+    this.end(Math.abs(d) < 0.02 ? -1 : d > 0 ? 0 : 1, Math.abs(d) < 0.02 ? 'gleich' : 'zeit');
   }
 
   private end(team: number, why: ArenaState['why']): void {
     const s = this.state;
-    s.score[team]++;
+    if (team >= 0) s.score[team]++;
     s.won = team;
     s.why = why;
     s.phase = 'aus';
     s.left = 4;
-    s.act = 0;
-    s.who = null;
     this.emit('sieg', undefined, undefined, team);
   }
 
@@ -643,9 +626,7 @@ export class Tomaten extends MiniGame<ArenaState> {
     m.think -= dt;
     const foes = s.p.filter((q) => !q.dead && q.team !== p.team);
     const walls = this.blocks();
-    const attack = p.team === s.att;
-    const mates = s.p.filter((q) => q.team === p.team);
-    const rank = mates.indexOf(p);
+    const rank = s.p.filter((q) => q.team === p.team).indexOf(p);
 
     // Sehen: nur im Blickfeld, sehr nah auch dahinter.
     let foe = foes
@@ -663,34 +644,20 @@ export class Tomaten extends MiniGame<ArenaState> {
       m.spot = [foe.x, foe.z];
     }
 
-    let gx = 0;
-    let gz = 0;
-    if (s.phase === 'kocht') {
-      const c = s.topf!;
-      if (attack) {
-        const w = rank * 2.4 + 0.6 + s.round;
-        [gx, gz] = [c.x + Math.sin(w) * 4.4, c.z + Math.cos(w) * 3.4];
-      } else [gx, gz] = [c.x, c.z];
-    } else if (attack) {
-      const q = SITES[mates.length > 2 ? (this.plan + rank) % 2 : this.plan];
-      [gx, gz] = [q.x - 0.4, q.z + (q.z > 0 ? -0.6 : 0.6) * rank];
-    } else {
-      if (m.think <= 0) {
-        m.think = this.range(5, 9);
-        m.strafe = this.rnd() < 0.5 ? -1 : 1;
-        m.post = mates.length > 1 ? (rank + (this.rnd() < 0.2 ? 1 : 0)) % 2 : this.rnd() < 0.5 ? 0 : 1;
-        m.off = this.range(-1, 1);
-      }
-      const q = SITES[m.post];
-      [gx, gz] = [q.x + 2.6 + m.off * 1.6, q.z + (q.z > 0 ? -2.4 : 2.4)];
+    // Ziel: erst ein Treffpunkt, nach einer Weile dorthin, wo jemand steckt. Beim Alarm ohne Umwege.
+    if (m.think <= 0 || !m.goal) {
+      const near = [...foes].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      const late = s.phase === 'lauf' && s.left < ROUND - 13 - rank * 5;
+      const blur = s.left < ALARM ? 0.5 : 5;
+      m.think = late ? 2.6 : this.range(5, 8);
+      m.goal = late && near ? [near.x + this.range(-blur, blur), near.z + this.range(-blur, blur)] : [...SPOTS[Math.floor(this.rnd() * 6)]];
     }
-
+    const [gx, gz] = m.goal;
     let look = p.a;
     let pit = 0;
-    const busy = s.who === id;
     if (foe) {
       const d = Math.hypot(foe.x - p.x, foe.z - p.z);
-      const react = 0.32 / m.skill;
+      const react = 0.42 / m.skill;
       // Ruhig werden dauert einen Moment; danach bleibt ein kleiner Fehler.
       m.err += (this.range(-1, 1) - m.err) * dt * 5;
       const wob = (0.1 * Math.exp(-m.see * 1.6) + 0.02) / m.skill;
@@ -708,20 +675,18 @@ export class Tomaten extends MiniGame<ArenaState> {
       // Seitwärts ausweichen, mit Druck auf das Ziel
       if (this.rnd() < dt * 1.4) m.strafe *= -1;
       out.mx = m.strafe * (p.w === 2 ? 0.25 : 0.9);
-      out.my = d > 12 && !busy ? 0.6 : d < 2.6 ? 1 : 0;
-      if (busy) out.mx = out.my = 0;
+      out.my = d > 12 ? 0.6 : d < 2.6 ? 1 : 0;
       if (this.rnd() < dt * 0.35 && p.dash >= 1) out.ev.push({ e: 'dash' });
       if (this.rnd() < dt * 0.4) out.ev.push({ e: 'c' });
       if (p.ab <= 0 && this.rnd() < dt * 0.6) out.ev.push({ e: 'item' });
       if (p.w === 0) out.a = d < 2.7;
     } else {
       const w = way(p.x, p.z, gx, gz);
-      if (w.left > 0.9 && !busy) {
+      if (w.left > 0.9) {
         look = Math.atan2(w.dx, w.dz);
         const [sa, ca] = [Math.sin(p.a), Math.cos(p.a)];
-        const go = attack || w.left > 1.4 ? 1 : 0.6;
-        out.my = (w.dx * sa + w.dz * ca) * go;
-        out.mx = (-w.dx * ca + w.dz * sa) * go;
+        out.my = w.dx * sa + w.dz * ca;
+        out.mx = -w.dx * ca + w.dz * sa;
         const straight = Math.abs(angleDiff(p.a, look)) < 0.3 && w.left > 8;
         if (straight && this.rnd() < dt * 0.5) m.glide = 0.8;
         m.glide -= dt;
@@ -729,8 +694,7 @@ export class Tomaten extends MiniGame<ArenaState> {
         if (straight && this.rnd() < dt * 0.22 && p.dash >= 1.9) out.ev.push({ e: 'dash' });
       } else {
         // Angekommen: wachsam umschauen, am liebsten dorthin, wo zuletzt jemand war.
-        const face = m.spot && m.see > 0 ? Math.atan2(m.spot[0] - p.x, m.spot[1] - p.z) : attack && s.topf ? Math.atan2(s.topf.x - p.x, s.topf.z - p.z) + Math.sin(s.t * 0.9 + rank * 2) * 0.8 : attack ? Math.PI / 2 + Math.sin(s.t * 0.9 + rank * 2) * 1.6 : -Math.PI / 2 + Math.sin(s.t * 0.7 + rank * 2) * 0.9;
-        look = face;
+look = m.spot && m.see > 0 ? Math.atan2(m.spot[0] - p.x, m.spot[1] - p.z) : p.a + Math.sin(s.t * 0.9 + rank * 2) * 0.8;
       }
       if (p.hit > 0.4 && m.from) {
         const q = s.p.find((o) => o.id === m.from);
@@ -738,7 +702,7 @@ export class Tomaten extends MiniGame<ArenaState> {
       }
       if (p.w === 0 && m.cool <= 0) out.ev.push({ e: 'weapon', v: 1 });
       else if (p.w > 0 && p.ammo < WEAPONS[p.w].mag * 0.4 && p.rl <= 0) out.ev.push({ e: 'b' });
-      if (p.ab <= 0 && w.left < 7 && attack && s.phase === 'lauf' && this.person.get(id) !== 'gerda' && this.rnd() < dt * 0.5) out.ev.push({ e: 'item' });
+      if (p.ab <= 0 && s.phase === 'lauf' && m.see > 0 && this.person.get(id) !== 'gerda' && this.rnd() < dt * 0.5) out.ev.push({ e: 'item' });
       if (p.ab <= 0 && this.person.get(id) === 'gerda' && p.hp < p.max * 0.6 && this.rnd() < dt) out.ev.push({ e: 'item' });
     }
     const zoom = p.zoom ? (p.w === 2 ? 0.34 : 0.7) : 1;
@@ -754,8 +718,7 @@ export class Tomaten extends MiniGame<ArenaState> {
     const s = this.state;
     const p = s.p.find((q) => q.id === id);
     if (!p) return {};
-    const attack = p.team === s.att;
-    const job = p.dead ? 'Ausgeschieden – nächste Runde!' : s.phase === 'bereit' ? (attack ? 'Angriff: Topf zu A oder B' : 'Verteidigen: A und B halten') : s.who === id ? (attack ? 'Topf wird aufgestellt …' : 'Topf wird abgedreht …') : p.rl > 0 ? 'Lädt nach …' : s.phase === 'kocht' ? (attack ? 'Topf beschützen!' : 'Topf abdrehen!') : attack ? 'Angriff' : 'Verteidigung';
+    const job = p.dead ? 'Ausgeschieden – nächste Runde!' : s.phase === 'bereit' ? 'Gleich geht’s los' : p.rl > 0 ? 'Lädt nach …' : p.w === 2 && !p.zoom ? 'Zoom halten zum Schiessen' : 'Zielen genügt, es schiesst von selbst';
     return {
       big: `${s.score[p.team]} : ${s.score[1 - p.team]}`, small: job, item: ABILITIES[this.person.get(id)!].name, a: WEAPONS[p.w].mag ? p.ammo / WEAPONS[p.w].mag : 1, b: 1 - p.ab / ABILITIES[this.person.get(id)!].wait,
       pips: Math.ceil((p.hp / p.max) * 5), pipsMax: 5, off: p.dead, weapon: p.w, dash: p.dash / DASHES, zoom: p.w > 0,
@@ -776,4 +739,4 @@ export class Tomaten extends MiniGame<ArenaState> {
   }
 }
 
-export { BLOCKS, HALF, SITES };
+export { BLOCKS, HALF };

@@ -1,6 +1,6 @@
 // Mitspielen ohne Handy: ein "Handy" aus Tasten. Praktisch zum Ausprobieren.
 // WASD laufen, Leertaste = Aktion, Umschalt = zweite Aktion, E = Item. Beim Tomaten-Kommando wie am PC üblich: Maus zielt
-// (Klick ins Bild) oder Pfeile, Maustasten bzw. Enter und Q = Feuer und Zoom, Leertaste springt, Umschalt dasht, C rutscht.
+// (Klick ins Bild) oder Pfeile, Maustaste oder Q hält den Zoom, geschossen wird von selbst, Leertaste springt, Umschalt dasht, C rutscht.
 
 import { FAIR_HELD } from '@krawall/shared';
 import type { FairEventKind, FairFromPhone, GameId } from '@krawall/shared';
@@ -86,7 +86,7 @@ export class Keys {
     const l = Math.max(1, Math.hypot(mx, my));
     const on = (...codes: string[]) => codes.some((c) => this.down.has(c));
     const h = game === 'tomaten'
-      ? (on('Maus0', 'Enter') ? FAIR_HELD.a : 0) | (on('Maus2', 'KeyQ') ? FAIR_HELD.b : 0) | (on('KeyC') ? FAIR_HELD.c : 0)
+      ? (on('Maus0', 'Maus2', 'KeyQ') ? FAIR_HELD.b : 0) | (on('KeyC') ? FAIR_HELD.c : 0)
       : (this.down.has('Space') ? FAIR_HELD.a : 0) | (this.down.has('ShiftLeft') || this.down.has('ShiftRight') ? FAIR_HELD.b : 0);
     this.send({ t: 'f.in', s: ++this.seq, mx: mx / l, my: my / l, ax: this.ax, ay: this.ay, tx: 0, ty: 0, h });
   }

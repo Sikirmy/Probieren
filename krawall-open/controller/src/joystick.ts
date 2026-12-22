@@ -13,7 +13,16 @@ export class Joystick {
   private readonly base: HTMLDivElement;
   private readonly knob: HTMLDivElement;
 
-  constructor(private readonly zone: HTMLElement) {
+  /** Liegt der Daumen drauf? */
+  get touched(): boolean {
+    return this.pointer !== null;
+  }
+
+  /** `flat`: nur links/rechts, und die Mitte wandert mit. So lenkt man sofort um, egal wie weit der Daumen draussen war. */
+  constructor(
+    private readonly zone: HTMLElement,
+    private readonly flat = false,
+  ) {
     this.base = document.createElement('div');
     this.base.className = 'stick-base';
     this.knob = document.createElement('div');
@@ -55,6 +64,14 @@ export class Joystick {
     const rect = this.zone.getBoundingClientRect();
     let dx = e.clientX - rect.left - this.originX;
     let dy = e.clientY - rect.top - this.originY;
+    if (this.flat) {
+      dy = 0;
+      if (Math.abs(dx) > RADIUS) {
+        this.originX += dx - Math.sign(dx) * RADIUS;
+        dx = Math.sign(dx) * RADIUS;
+        this.base.style.left = `${this.originX}px`;
+      }
+    }
     const len = Math.hypot(dx, dy);
     if (len > RADIUS) {
       dx *= RADIUS / len;

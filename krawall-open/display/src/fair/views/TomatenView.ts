@@ -2,10 +2,10 @@
 
 import * as THREE from 'three';
 import type { FairFx, PersonId, PlayerId } from '@krawall/shared';
-import { ABILITIES, DASHES, SITES, WEAPONS, eyeOf } from '../games/tomaten';
+import { ABILITIES, ALARM, DASHES, ROUND, WEAPONS, eyeOf } from '../games/tomaten';
 import type { ArenaState, Fighter } from '../games/tomaten';
 import { bake, box, painted } from '../stage/build';
-import { cooker, gun, market } from '../stage/market';
+import { gun, market } from '../stage/market';
 import type { Gun } from '../stage/market';
 import type { Tile } from '../stage/Stage';
 import { View, chip, damp, node, setText } from './View';
@@ -35,7 +35,7 @@ interface Seat {
   dip: number;
   hurt: number;
   mark: number;
-  el: Record<'cross' | 'mark' | 'mess' | 'scope' | 'hp' | 'hpText' | 'dash' | 'ab' | 'abText' | 'gun' | 'ammo' | 'act' | 'actText' | 'note' | 'fog' | 'speed', HTMLElement>;
+  el: Record<'cross' | 'mark' | 'mess' | 'scope' | 'hp' | 'hpText' | 'dash' | 'ab' | 'abText' | 'gun' | 'ammo' | 'note' | 'fog' | 'speed', HTMLElement>;
 }
 
 interface Shot {
@@ -55,7 +55,6 @@ export class TomatenView extends View<ArenaState> {
   private readonly marks = new Map<PlayerId, THREE.Mesh>();
   private readonly shots: Shot[] = [];
   private readonly beams: { m: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>; left: number }[] = [];
-  private readonly pot = cooker();
   private readonly smoke = new Map<number, THREE.Group>();
   private readonly walls = new Map<number, THREE.Object3D>();
   private readonly tea = new Map<number, THREE.Object3D>();
@@ -69,36 +68,8 @@ export class TomatenView extends View<ArenaState> {
   constructor(init: ViewInit) {
     super(init);
     this.stage.mood({ sunFrom: [-9, 15, 8], sunPower: 4, low: '#ffe3b8', fog: ['#f3dcb6', 60, 220] });
-    this.stage.shadowArea(29);
-    this.group.add(market(this.stage), this.pot.root);
-    this.pot.root.visible = false;
-    for (const q of SITES) this.group.add(this.letter(q.name, q.x, q.z));
-  }
-
-  /** Grosser Buchstabe über der Kochstelle, durch Wände sichtbar. */
-  private letter(text: string, x: number, z: number): THREE.Sprite {
-    const c = document.createElement('canvas');
-    c.width = c.height = 96;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#ffb928';
-    g.strokeStyle = '#33232e';
-    g.lineWidth = 7;
-    g.beginPath();
-    g.roundRect(8, 8, 80, 80, 22);
-    g.fill();
-    g.stroke();
-    g.font = '58px Chango, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#33232e';
-    g.fillText(text, 48, 52);
-    const map = new THREE.CanvasTexture(c);
-    map.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85, fog: false, toneMapped: false }));
-    s.scale.setScalar(0.055);
-    s.position.set(x, 3.6, z);
-    s.renderOrder = 15;
-    return s;
+    this.stage.shadowArea(36);
+    this.group.add(market(this.stage));
   }
 
   private build(s: ArenaState): void {
@@ -150,10 +121,8 @@ export class TomatenView extends View<ArenaState> {
       const g = node('div', 'ks-waffen', right);
       g.innerHTML = WEAPON_SVG.map((d) => `<svg viewBox="0 0 24 24">${d}</svg>`).join('');
       const ammo = node('b', '', right);
-      const act = node('div', 'ks-tat', t);
-      const actText = node('span', '', act);
       const note = node('div', 'f-ruf klein', t);
-      return { id, cam: new THREE.PerspectiveCamera(70, 1, 0.03, 500), hand: this.makeHand(id, TEAMS[me.team]), y: 1.42, roll: 0, dip: 0, hurt: 0, mark: 0, el: { cross, mark, mess, scope, hp, hpText, dash, ab, abText, gun: g, ammo, act, actText, note, fog, speed } };
+      return { id, cam: new THREE.PerspectiveCamera(70, 1, 0.03, 500), hand: this.makeHand(id, TEAMS[me.team]), y: 1.42, roll: 0, dip: 0, hurt: 0, mark: 0, el: { cross, mark, mess, scope, hp, hpText, dash, ab, abText, gun: g, ammo, note, fog, speed } };
     });
   }
 
@@ -212,9 +181,12 @@ export class TomatenView extends View<ArenaState> {
     setText(this.score2, `${s.score[0]} : ${s.score[1]}`);
     this.score2.style.setProperty('--a', TEAMS[0]);
     this.score2.style.setProperty('--b', TEAMS[1]);
-    const left = Math.ceil(s.phase === 'bereit' ? 65 : s.left);
-    setText(this.clock, s.phase === 'kocht' ? `Topf ${left}` : s.phase === 'aus' ? '' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-    this.clock.classList.toggle('eng', s.phase === 'kocht' || (s.phase === 'lauf' && s.left < 11));
+    const left = Math.ceil(s.phase === 'bereit' ? ROUND : s.left);
+    const alarm = s.phase === 'lauf' && s.left < ALARM;
+    setText(this.clock, s.phase === 'aus' ? '' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+    this.clock.classList.toggle('eng', alarm);
+    // Beim Alarm leuchten die Pfeile durch alle Wände.
+    for (const m of this.marks.values()) (m.material as THREE.MeshBasicMaterial).depthTest = !alarm;
     if (s.phase !== this.lastPhase) {
       if (s.phase === 'bereit') this.feed.textContent = '';
       this.lastPhase = s.phase;
@@ -269,20 +241,16 @@ export class TomatenView extends View<ArenaState> {
     setText(el.ammo, p.rl > 0 ? 'lädt …' : WEAPONS[p.w].mag ? String(p.ammo) : '∞');
     const inside = s.smoke.some((q) => Math.hypot(cam.position.x - q.x, cam.position.z - q.z) < q.r * 0.9 && q.left < 7.7);
     el.fog.style.opacity = inside && !p.dead ? '1' : '0';
-    const attack = p.team === s.att;
-    const mine = s.who === t.id;
-    el.act.hidden = s.act <= 0.02 || s.phase === 'aus';
-    el.act.style.setProperty('--v', String(s.act));
-    setText(el.actText, s.phase === 'kocht' ? (mine ? 'Du drehst den Topf ab' : 'Topf wird abgedreht') : mine ? 'Du stellst den Topf auf' : 'Topf wird aufgestellt');
     let note = '';
-    if (s.phase === 'bereit') note = attack ? 'Angriff! Topf nach A oder B' : 'Verteidigen! Haltet A und B';
-    else if (s.phase === 'aus') note = `${s.won === p.team ? 'Runde gewonnen!' : 'Runde verloren'}`;
+    if (s.phase === 'bereit') note = s.round === 1 ? 'Zielen genügt!' : `Runde ${s.round}`;
+    else if (s.phase === 'aus') note = s.won < 0 ? 'Unentschieden' : s.won === p.team ? 'Runde gewonnen!' : 'Runde verloren';
+    else if (!p.dead && s.left < ALARM && s.left > ALARM - 2.5) note = 'Alarm! Alle sind sichtbar';
     else if (p.dead) note = 'Matsch!';
     setText(el.note, note);
     el.note.classList.toggle('an', note !== '');
   }
 
-  /** Ausgeschieden: über die Schulter des Mitspielers schauen, sonst auf den Topf oder die eigene Pfütze. */
+  /** Ausgeschieden: über die Schulter des Mitspielers schauen, sonst auf die eigene Pfütze. */
   private watch(t: Seat, p: Fighter, s: ArenaState, dt: number, time: number): void {
     t.hand.root.visible = false;
     const mate = s.p.find((q) => !q.dead && q.team === p.team);
@@ -292,7 +260,7 @@ export class TomatenView extends View<ArenaState> {
       t.cam.position.lerp(V, 1 - Math.exp(-6 * dt));
       t.cam.lookAt(mate.x + Math.sin(mate.a) * 3, mate.y + 1.2, mate.z + Math.cos(mate.a) * 3);
     } else {
-      const c = s.topf ?? p;
+      const c = p;
       V.set(c.x + Math.sin(time * 0.3) * 4, 5.6, c.z + Math.cos(time * 0.3) * 4);
       t.cam.position.lerp(V, 1 - Math.exp(-3 * dt));
       t.cam.lookAt(c.x, 0.4, c.z);
@@ -376,20 +344,9 @@ export class TomatenView extends View<ArenaState> {
     g.root.scale.setScalar(1.12);
   }
 
-  // ── Topf, Wolken, Wände ──
+  // ── Wolken, Wände, Kaffee ──
 
   private things(s: ArenaState, dt: number, time: number): void {
-    const { root, lid, lamp } = this.pot;
-    root.visible = s.topf !== null && !(s.phase === 'aus' && s.why === 'topf');
-    if (s.topf) {
-      const hot = s.phase === 'kocht' ? 1 - s.left / 24 : 0;
-      root.position.set(s.topf.x, 0, s.topf.z);
-      root.rotation.y = 0.6 + Math.sin(time * 40) * 0.03 * hot;
-      root.scale.setScalar(1.15 + Math.sin(time * (6 + hot * 22)) * 0.035 * (0.3 + hot));
-      lid.position.y = 0.58 + Math.abs(Math.sin(time * (9 + hot * 26))) * 0.05 * (0.2 + hot);
-      lamp.material.color.set(Math.sin(time * (5 + hot * 24)) > 0 && s.phase === 'kocht' ? '#ff5a2f' : '#5a1f1a');
-      if (s.phase === 'kocht' && Math.random() < dt * (6 + hot * 30)) this.stage.fx.burst({ x: s.topf.x + 0.25, y: 1.05, z: s.topf.z }, ['#ffffff', '#fff0dc'], { n: 1, speed: 0.4, up: 1.8 + hot, g: -0.8, size: 0.14, life: 0.9 });
-    }
     this.sync(this.smoke, s.smoke, (q) => {
       const g = new THREE.Group();
       for (let i = 0; i < 15; i++) {
@@ -594,18 +551,6 @@ export class TomatenView extends View<ArenaState> {
       case 'krach':
         fx.burst(at, ['#ffcf4a', '#f2a92c'], { n: 30, speed: 3.5, up: 3, size: 0.16, life: 1 });
         break;
-      case 'topf':
-        fx.word('TOPF STEHT!', { ...at, y: 2.6 }, '#ffb928', 0.07, 1.6);
-        break;
-      case 'abgedreht':
-        fx.word('ABGEDREHT!', { ...at, y: 2.2 }, '#8fe07a', 0.075, 1.6);
-        break;
-      case 'platzt':
-        fx.word('SUPPE!', { ...at, y: 3 }, '#ff6a4a', 0.11, 1.8);
-        fx.burst(at, ['#e5402f', '#ff8a4a', '#ffd27a', '#7bbf4a'], { n: 130, speed: 9, up: 9, size: 0.24, life: 1.9 });
-        for (let i = 0; i < 26; i++) fx.blob({ x: at.x + (Math.random() - 0.5) * 9, y: 0.03, z: at.z + (Math.random() - 0.5) * 9 }, '#e5402f', 0.7, 6);
-        this.stage.rumble(1);
-        break;
     }
   }
 
@@ -641,7 +586,7 @@ export class TomatenView extends View<ArenaState> {
     }));
     // Zu dritt zeigt die vierte Kachel den Markt von oben.
     if (out.length === 3) {
-      this.over.position.set(0, 33, 17);
+      this.over.position.set(0, 42, 21);
       this.over.lookAt(0, 0, 0);
       out.push({ cam: this.over });
     }

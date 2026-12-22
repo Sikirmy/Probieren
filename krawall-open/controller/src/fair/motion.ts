@@ -38,10 +38,10 @@ export function toScreen(v: Vec3, angle: number): Vec3 {
   return { x: c * v.x - s * v.y, y: s * v.x + c * v.y, z: v.z };
 }
 
-/** Lenkrad: wie weit ist das Handy im Uhrzeigersinn gedreht? -1..1 bei etwa 35°. */
+/** Lenkrad: wie weit ist das Handy im Uhrzeigersinn gedreht? -1..1 bei etwa 42°. */
 export function steerOf(up: Vec3): number {
   const g = len(up) || 1;
-  const raw = Math.asin(clamp(-up.x / g, -1, 1)) / 0.6;
+  const raw = Math.asin(clamp(-up.x / g, -1, 1)) / 0.7;
   const dead = Math.sign(raw) * Math.max(0, Math.abs(raw) - 0.06);
   return clamp(dead, -1, 1);
 }

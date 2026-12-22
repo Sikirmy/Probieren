@@ -1,9 +1,9 @@
-// Das Marktviertel der Tomatenschlacht: enge Gassen, verputzte Häuser, Markisen, Blumen – gebaut um die Quader, mit
+// Das Marktviertel des Tomaten-Kommandos: enge Gassen, verputzte Häuser, Markisen, Blumen – gebaut um die Quader, mit
 // denen das Spiel rechnet (games/arena.ts).
 
 import * as THREE from 'three';
 import { mulberry32 } from '@krawall/shared';
-import { BLOCKS, HALF, SITES } from '../games/arena';
+import { BLOCKS, HALF, WIDE } from '../games/arena';
 import type { Block } from '../games/arena';
 import { bake, box, horizon, house, island, painted } from './build';
 import { bunting } from './crowd';
@@ -15,7 +15,7 @@ const PLASTER = ['#f4c79a', '#f1b3a0', '#f7dca6', '#cfe0cf', '#bcd8e2', '#f3cfc6
 const ROOF = '#cf6240';
 const WOOD = '#8a5a3c';
 
-/** Pflaster mit hellen Bahnen, Rinne in der Mitte und aufgemalten Kochstellen. */
+/** Pflaster mit hellen Bahnen, Rinne in der Mitte und zwei Sternen auf den Plätzen. */
 const pave = () => worldMat(`
   vec2 p=vW.xz; float korn=noise3(vec3(p.x*7.,1.,p.y*7.));
   vec2 q=p*1.55; q.x+=step(.5,fract(q.y*.5))*.5; vec2 f=fract(q)-.5; vec2 id=floor(q);
@@ -24,9 +24,9 @@ const pave = () => worldMat(`
   st=mix(st,vec3(.62,.36,.26),step(.86,hash3(vec3(id,7.)))*.6);
   vec3 c=mix(vec3(.33,.22,.16),st*(.84+.3*korn),stein);
   c*=.82+.3*noise3(vec3(p.x*.22,4.,p.y*.22));
-  ${SITES.map((s) => `{ vec2 o=p-vec2(${s.x.toFixed(2)},${s.z.toFixed(2)}); float r=length(o); float aa=fwidth(r)+.02;
-    float ringe=(1.-smoothstep(.12,.12+aa,abs(r-${s.r.toFixed(2)})))*step(.22,fract(atan(o.y,o.x)*2.546));
-    c=mix(c,vec3(.95,.72,.13),ringe*.9); c=mix(c,c*vec3(1.16,1.02,.72),(1.-smoothstep(${(s.r - 0.1).toFixed(2)},${s.r.toFixed(2)},r))*.75); }`).join('\n')}
+  ${[[10.6, -11.4], [10.4, 10.2]].map(([x, z]) => `{ vec2 o=p-vec2(${(x * WIDE).toFixed(2)},${(z * WIDE).toFixed(2)}); float r=length(o); float w=atan(o.y,o.x);
+    float stern=2.1+.9*cos(w*8.); float aa=fwidth(r)+.03; c=mix(c,vec3(.93,.86,.72)*(.86+.24*korn),(1.-smoothstep(stern,stern+aa,r))*.6);
+    c=mix(c,vec3(.72,.33,.22),(1.-smoothstep(.13,.13+aa,abs(r-3.25)))*.7); }`).join('\n')}
   diffuseColor.rgb=c;`, 'pflaster', 0.86);
 
 export const awning = (w: number, a: string, b: string): THREE.Group => {
@@ -100,7 +100,7 @@ function block(b: Block, i: number): THREE.Group {
 export function market(stage: Stage): THREE.Group {
   const out = new THREE.Group();
   const rnd = mulberry32(5);
-  out.add(island(41, 34, '#8fc25a', '#b9825a', 14, 12), horizon(stage, 95, -6));
+  out.add(island(49, 40, '#8fc25a', '#b9825a', 14, 12), horizon(stage, 105, -6));
   const ground = new THREE.PlaneGeometry(HALF.x * 2 + 1, HALF.z * 2 + 1).rotateX(-Math.PI / 2);
   ground.setAttribute('bahn', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
   const floor = new THREE.Mesh(ground, pave());
@@ -234,15 +234,15 @@ export function market(stage: Stage): THREE.Group {
   }
   // Wimpel über den Gassen
   for (const [x0, z0, x1, z1] of [[-9, -8.4, -11, -16.4], [1, -8.4, 3.6, -16.4], [-9, 8.4, -11, 16.4], [1, 8.4, 3.4, 16.4], [1, -3.6, 5.3, -1], [1, 3.6, 5.3, 1], [-9, -3.6, -9, 3.6], [13.1, -3, 7.5, -0.6], [13.1, 3, 7.5, 0.6], [16.8, -3.6, 16.8, -9.6], [16.8, 3.6, 16.8, 9.6]]) {
-    g.add(bunting(new THREE.Vector3(x0, 4.4, z0), new THREE.Vector3(x1, x1 > 16 || Math.abs(z1) > 16 ? 3.1 : 4.6, z1), 0.7));
+    g.add(bunting(new THREE.Vector3(x0 * WIDE, 4.4, z0 * WIDE), new THREE.Vector3(x1 * WIDE, x1 > 16 || Math.abs(z1) > 16 ? 3.1 : 4.6, z1 * WIDE), 0.9));
   }
-  // Schilder zu den Kochstellen und Blumentöpfe an den Wänden
+  // Blumentöpfe an den Wänden
   const pots: Spot[] = [];
   for (const [x, z] of [[-9.3, -8.7], [1.3, -8.7], [-9.3, 8.7], [1.3, 8.7], [-9.3, -3.3], [1.3, 3.3], [13, -3.9], [13, 3.9], [22.5, -8], [22.5, 8], [-22.5, 7], [-22.5, -7], [21, -16], [21, 16], [-20, 16], [-20, -16]]) pots.push({ x, z, r: x, s: 0.62 });
   out.add(stage.many('pflanze', pots));
   for (let i = 0; i < 26; i++) {
     const s = i % 2 ? 1 : -1;
-    const x = -21 + (i / 26) * 42;
+    const x = -X + 2 + (i / 26) * (X * 2 - 4);
     const h = 0.5 + rnd() * 0.5;
     const pot = painted(new THREE.CylinderGeometry(0.17, 0.13, 0.3, 10), '#c9674a');
     pot.position.set(x, 0.15, s * (Z - 0.25));
@@ -251,12 +251,12 @@ export function market(stage: Stage): THREE.Group {
     g.add(pot, bush);
   }
   out.add(bake(g));
-  out.add(flowers([...Array(60)].map(() => ({ x: -21 + rnd() * 42, y: 0.42 + rnd() * 0.35, z: (rnd() < 0.5 ? -1 : 1) * (Z - 0.25 + rnd() * 0.1) }))));
-  out.add(meadow(900, -38, -31, 38, 31, (x, z) => (Math.abs(x) > X + 6 || Math.abs(z) > Z + 6) && (x / 39) ** 2 + (z / 32) ** 2 < 0.93));
+  out.add(flowers([...Array(60)].map(() => ({ x: -X + 2 + rnd() * (X * 2 - 4), y: 0.42 + rnd() * 0.35, z: (rnd() < 0.5 ? -1 : 1) * (Z - 0.25 + rnd() * 0.1) }))));
+  out.add(meadow(1000, -46, -37, 46, 37, (x, z) => (Math.abs(x) > X + 6 || Math.abs(z) > Z + 6) && (x / 47) ** 2 + (z / 38) ** 2 < 0.93));
   const trees: Spot[] = [];
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * 6.283;
-    trees.push({ x: Math.cos(a) * 34.5, z: Math.sin(a) * 27.5, r: i, s: 1.9 + rnd() * 0.8 });
+    trees.push({ x: Math.cos(a) * 42, z: Math.sin(a) * 33.5, r: i, s: 1.9 + rnd() * 0.8 });
   }
   out.add(stage.many('baum', trees.filter((_, i) => i % 3 === 0), undefined, true), stage.many('tanne', trees.filter((_, i) => i % 3 === 1), undefined, true), stage.many('baum_rosa', trees.filter((_, i) => i % 3 === 2), undefined, true));
   return out;
@@ -328,35 +328,4 @@ export function gun(stage: Stage, kind: number, color: string): Gun {
   }
   root.add(bake(g));
   return { root, load };
-}
-
-/** Schnellkochtopf: dampft, klappert und geht hoch. */
-export function cooker(): { root: THREE.Group; lid: THREE.Object3D; lamp: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> } {
-  const root = new THREE.Group();
-  const g = new THREE.Group();
-  const turn = (pts: number[][], color: string, mat = 'metall') => painted(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 26), color, { finish: mat });
-  g.add(turn([[0, 0], [0.4, 0], [0.47, 0.06], [0.48, 0.5], [0.52, 0.54], [0.5, 0.58]], '#d5402f'));
-  for (const s of [-1, 1]) g.add(box(0.2, 0.09, 0.22, '#33232e', s * 0.58, 0.42, 0));
-  g.add(painted(new THREE.TorusGeometry(0.485, 0.025, 8, 28).rotateX(Math.PI / 2), '#ffb928', { finish: 'metall' }).translateY(0.25));
-  // Drohender Blick
-  for (const s of [-1, 1]) {
-    const eye = painted(new THREE.SphereGeometry(0.085, 12, 9), '#fffaf0');
-    eye.position.set(s * 0.13, 0.32, 0.44);
-    const dot = painted(new THREE.SphereGeometry(0.04, 9, 7), '#33232e');
-    dot.position.set(s * 0.12, 0.31, 0.52);
-    const brow = box(0.17, 0.04, 0.05, '#33232e', s * 0.13, 0.43, 0.5);
-    brow.rotation.z = s * 0.4;
-    g.add(eye, dot, brow);
-  }
-  const lid = new THREE.Group();
-  const l = new THREE.Group();
-  l.add(turn([[0.5, 0], [0.47, 0.07], [0.3, 0.15], [0, 0.18]], '#aab7bd'), box(0.34, 0.07, 0.1, '#33232e', 0, 0.24, 0), turn([[0, 0.3], [0.05, 0.3], [0.06, 0.4], [0.03, 0.44], [0, 0.45]], '#ffb928').translateX(0.24).translateY(-0.18));
-  lid.add(bake(l));
-  lid.position.y = 0.58;
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 9), new THREE.MeshBasicMaterial({ color: '#ff3b1f' }));
-  lamp.position.set(-0.24, 0.2, 0);
-  lamp.userData.own = true;
-  lid.add(lamp);
-  root.add(bake(g), lid);
-  return { root, lid, lamp };
 }

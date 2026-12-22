@@ -50,6 +50,25 @@ const TIME_LIMIT = 200;
 export const TURBO: readonly [number, number][] = [[0.75, 0.75], [1.6, 1.4], [2.7, 2.2]];
 export const turboStage = (charge: number): number => TURBO.filter(([c]) => charge >= c).length;
 
+/** So lange dauert der Hüpfer vor dem Drift. */
+const HOP = 0.24;
+/** Kleine Ausschläge lenken fein, grosse voll. */
+const soft = (st: number): number => Math.sign(st) * Math.abs(st) ** 1.35;
+const unsoft = (v: number): number => Math.sign(v) * Math.min(1, Math.abs(v)) ** (1 / 1.35);
+const AIM = 0.56;
+const outward = (bend: number): number => clamp(bend * 5.5, -0.27, 0.27);
+
+/**
+ * Angepeilter Winkel zur Strasse. Im Drift hält das Kart die Kurve fast von selbst: Hineinlenken macht den Bogen eng,
+ * Gegenlenken weit. `grip` (0 … 1) blendet den Drift weich ein, damit er nicht losreisst.
+ */
+export function heading(st: number, bend: number, drift: number, grip: number): number {
+  const free = soft(st) * AIM - outward(bend);
+  if (drift === 0) return free;
+  const slide = soft(st) * 0.44 + drift * 0.05 - outward(bend) * 0.3;
+  return free + (slide - free) * grip;
+}
+
 /** In welcher Runde ist man (1 … LAPS)? */
 export const lapOf = (s: number): number => clamp(Math.floor((s - START) / LAP) + 1, 1, LAPS);
 
@@ -57,7 +76,7 @@ export class Rennen extends MiniGame<RaceState> {
   readonly id = 'rennen';
   state: RaceState;
   private count = 0;
-  private readonly m = new Map<PlayerId, { vd: number; vy: number; hurt: number; hits: number; skill: number; line: number; think: number; drift: number; use: number; held: boolean }>();
+  private readonly m = new Map<PlayerId, { vd: number; vy: number; hurt: number; hits: number; skill: number; line: number; think: number; drift: number; use: number; held: boolean; pick: number; grip: number; flip: number; wall: number }>();
   private readonly geese: { n: number; s: number; d: number; by: PlayerId; to: PlayerId | null; life: number }[] = [];
 
   constructor(slots: Slot[], seed: number) {
@@ -67,7 +86,7 @@ export class Rennen extends MiniGame<RaceState> {
       t: 0, soaps: [], geese: [], gone: {}, closing: 0,
       p: order.map((s, i) => ({ id: s.id, s: START - 3 - Math.floor(i / 2) * 3.4, d: (i % 2) * 4.4 - 2.2 + (Math.floor(i / 2) % 2) * 1.1 - 0.5, a: 0, v: 0, y: 0, st: 0, drift: 0, charge: 0, trick: 0, boost: 0, spin: 0, shield: 0, item: null, fin: 0, rank: i + 1 })),
     };
-    for (const s of slots) this.m.set(s.id, { vd: 0, vy: 0, hurt: 0, hits: 0, skill: this.range(0.93, 1.0), line: this.range(-2, 2), think: 0, drift: 0, use: 0, held: false });
+    for (const s of slots) this.m.set(s.id, { vd: 0, vy: 0, hurt: 0, hits: 0, skill: this.range(0.93, 1.0), line: this.range(-2, 2), think: 0, drift: 0, use: 0, held: false, pick: 0, grip: 0, flip: 0, wall: 0 });
   }
 
   step(dt: number, input: (id: PlayerId) => FairInput): void {
@@ -105,11 +124,12 @@ export class Rennen extends MiniGame<RaceState> {
     const m = this.m.get(k.id)!;
     const here = trackAt(k.s);
     m.hurt = Math.max(0, m.hurt - dt);
+    m.wall = Math.max(0, m.wall - dt);
     k.boost = Math.max(0, k.boost - dt);
     k.shield = Math.max(0, k.shield - dt);
     const done = k.fin > 0;
     const steer = done ? clamp(-k.d * 0.3 - k.a * 2, -1, 1) : clamp(inp.mx, -1, 1);
-    k.st += (steer - k.st) * Math.min(1, dt * 13);
+    k.st += (steer - k.st) * Math.min(1, dt * 11);
     k.trick = Math.max(0, k.trick - dt);
     const press = inp.a && !m.held;
     m.held = inp.a;
@@ -132,15 +152,35 @@ export class Rennen extends MiniGame<RaceState> {
         this.emit('trick', this.at(k), k.id);
         this.buzz.push({ id: k.id, k: 'pickup' });
       } else if (!air && k.v > 8) {
-        // Der kleine Hüpfer, mit dem der Drift beginnt
-        m.vy = 2.6;
+        // Der kleine Hüpfer, mit dem der Drift beginnt. Die Richtung entscheidet sich erst bei der Landung.
+        m.vy = 2.2;
+        m.pick = HOP;
         k.y = 0.02;
       }
     }
-    if (hold && k.drift === 0 && Math.abs(steer) > 0.2) {
-      k.drift = Math.sign(steer);
-      k.charge = 0;
-      this.emit('quietsch', this.at(k), k.id);
+    m.pick = Math.max(0, m.pick - dt);
+    const bend = trackAt(k.s + k.v * 0.45).k;
+    if (hold && k.drift === 0 && m.pick <= 0 && !air) {
+      // Die Kurve redet mit: Nur ein deutlicher Ausschlag am Stick setzt sich gegen sie durch.
+      const lean = steer + clamp(bend * 16, -0.6, 0.6);
+      if (Math.abs(lean) > 0.24) {
+        k.drift = Math.sign(lean);
+        k.charge = 0;
+        m.grip = 0;
+        m.flip = 0;
+        this.emit('quietsch', this.at(k), k.id);
+      }
+    }
+    if (k.drift !== 0 && hold) {
+      m.grip = Math.min(1, m.grip + dt * 2.4);
+      // Kurve geht andersherum weiter und man lenkt schon dorthin: Der Drift wechselt die Seite, die Ladung bleibt.
+      m.flip = steer * k.drift < -0.4 && bend * k.drift < -0.012 ? m.flip + dt : 0;
+      if (m.flip > 0.16) {
+        k.drift = -k.drift;
+        m.flip = 0;
+        m.grip = 0.2;
+        this.emit('quietsch', this.at(k), k.id);
+      }
     }
     if (k.drift !== 0 && !hold) {
       const stage = turboStage(k.charge);
@@ -154,31 +194,25 @@ export class Rennen extends MiniGame<RaceState> {
     }
     if (k.drift !== 0 && k.y < 0.3) {
       const before = turboStage(k.charge);
-      k.charge = Math.min(3, k.charge + dt * (0.72 + 0.4 * Math.max(0, steer * k.drift)));
+      k.charge = Math.min(3, k.charge + dt * (0.8 + 0.4 * Math.max(0, steer * k.drift)));
       if (turboStage(k.charge) > before) this.buzz.push({ id: k.id, k: 'tap' });
     }
 
     // Tempo: Gefälle hilft, Wiese bremst, wer hinten liegt, bekommt Rückenwind.
-    let want = BASE + clamp(here.slope * 20, -1.5, 2.5) + clamp((lead - k.s) / 45, 0, 2.2) - (k.drift !== 0 ? 0.6 : 0);
+    let want = BASE + clamp(here.slope * 20, -1.5, 2.5) + clamp((lead - k.s) / 45, 0, 2.2) - (k.drift !== 0 ? 0.4 : 0);
     const bot = this.slots.find((q) => q.id === k.id)!.bot;
     if (bot) want *= m.skill;
-    if (off && k.boost <= 0) want = 10.5;
+    if (off && k.boost <= 0) want = 12;
     if (k.boost > 0) want += 8.5;
     if (inp.b && !done) want = 4;
     if (done) want = 9;
     if (k.spin <= 0) k.v += (want - k.v) * Math.min(1, dt * (k.boost > 0 ? 3.4 : k.v > want ? 1.4 : 1.05));
 
-    const grip = Math.min(1, k.v / 6);
-    let yaw = k.st * 1.55 * grip;
-    // Im Drift zieht das Kart in die Kurve. Hineinlenken macht sie eng, Gegenlenken macht sie weit – voll dagegen
-    // fährt das Kart sogar nach aussen, ohne dass der Drift abreisst.
-    if (k.drift !== 0) yaw = (k.drift * 0.8 + k.st * 1.25) * grip;
-    if (air && k.y > 0.4) yaw *= 0.35;
-    // Eine leichte Hilfe: Das Kart nimmt einen Teil der Kurve von selbst mit und richtet sich beim Loslassen aus.
+    // Der Stick gibt an, wie schräg das Kart zur Strasse fährt – nicht, wie schnell es sich dreht. Losgelassen folgt es
+    // also der Strasse; in Kurven trägt es dabei sanft nach aussen, dagegen lenkt man an.
     const ds = (Math.cos(k.a) * k.v) / clamp(1 - here.k * k.d, 0.6, 1.6);
-    k.a += (yaw - here.k * ds * (k.drift !== 0 ? 0.85 : 0.68)) * dt;
-    k.a -= k.a * dt * (k.drift !== 0 ? 0.25 : 1.5 - Math.abs(k.st) * 0.9);
-    k.a = clamp(k.a, -1.1, 1.1);
+    const goal = heading(k.st, here.k, k.drift, m.grip) * Math.min(1, k.v / 6);
+    k.a += (goal - k.a) * Math.min(1, dt * (air && k.y > 0.4 ? 2 : k.drift !== 0 ? 5 : 6.5));
     m.vd *= Math.exp(-4 * dt);
     k.d += (Math.sin(k.a) * k.v + m.vd) * dt;
     const s0 = k.s;
@@ -188,14 +222,15 @@ export class Rennen extends MiniGame<RaceState> {
     if (Math.abs(k.d) > EDGE) {
       k.d = Math.sign(k.d) * EDGE;
       if (Math.sign(k.a) === Math.sign(k.d)) {
-        if (Math.abs(k.a) > 0.2) {
+        // An der Bande schrammt man entlang; nur steiles Hineinfahren kostet spürbar Tempo.
+        if (Math.abs(k.a) > 0.2 && m.wall <= 0) {
           this.emit('zaun', this.at(k), k.id);
           this.buzz.push({ id: k.id, k: 'hit' });
-          k.v *= 0.72;
+          k.v *= 1 - Math.min(0.3, Math.abs(k.a) * 0.45);
+          m.vd = -Math.sign(k.d) * 4;
+          m.wall = 0.5;
         }
-        k.a *= -0.35;
-        k.drift = 0;
-        k.charge = 0;
+        k.a = 0;
       }
     }
 
@@ -347,12 +382,12 @@ export class Rennen extends MiniGame<RaceState> {
         const b = list[j];
         const ds = b.s - a.s;
         const dd = b.d - a.d;
-        if (Math.abs(ds) > 1.9 || Math.abs(dd) > 1.3 || Math.abs(a.y - b.y) > 0.8) continue;
+        if (Math.abs(ds) > 1.45 || Math.abs(dd) > 1 || Math.abs(a.y - b.y) > 0.8) continue;
         const ma = this.m.get(a.id)!;
         const mb = this.m.get(b.id)!;
-        if (Math.abs(ds) < 1.5) {
+        if (Math.abs(ds) < 1.15) {
           const side = Math.sign(dd || 0.1);
-          const push = 3 + Math.abs(Math.sin(a.a) * a.v - Math.sin(b.a) * b.v);
+          const push = 2.4 + Math.abs(Math.sin(a.a) * a.v - Math.sin(b.a) * b.v);
           ma.vd -= side * push * (a.boost > 0 ? 0.4 : 1);
           mb.vd += side * push * (b.boost > 0 ? 0.4 : 1);
           a.d -= side * 0.04;
@@ -394,12 +429,12 @@ export class Rennen extends MiniGame<RaceState> {
     goal = clamp(goal, -ROAD + 0.7, ROAD - 0.7);
     const wantA = clamp((goal - k.d) * 0.13, -0.4, 0.4);
     const here = trackAt(k.s + k.v * 0.12);
-    out.mx = clamp((wantA - k.a) * 3 + here.k * k.v * 0.24, -1, 1);
+    out.mx = unsoft((wantA + outward(here.k)) / AIM);
     // Driften, solange die Kurve reicht; loslassen, sobald sie aufgeht.
     const corner = Math.abs(here.k) > 0.024 && Math.abs(ahead.k) > 0.014 && Math.sign(here.k) === Math.sign(ahead.k);
     if (k.drift !== 0) {
       out.a = corner && k.charge < 2.8 && Math.sign(here.k) === k.drift;
-      out.mx = clamp(((wantA - k.a) * 3.2 + here.k * k.v * 0.85 - k.drift * 0.8) / 1.25, -1, 1);
+      out.mx = unsoft((wantA - k.drift * 0.05 + outward(here.k) * 0.3) / 0.44);
     } else out.a = (corner && k.v > 12 && m.skill > 0.95 && Math.sign(out.mx) === Math.sign(here.k)) || (k.y > 0.9 && k.trick <= 0);
     if (k.item && m.use <= 0) {
       m.use = this.range(1, 3);

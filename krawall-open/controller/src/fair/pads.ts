@@ -64,9 +64,9 @@ export class GamePad {
     this.send({ t: 'f.ev', e, x, v, y });
   }
 
-  private addStick(): void {
+  private addStick(flat = false): void {
     const zone = el('div', 'stick', this.field);
-    this.stick = new Joystick(zone);
+    this.stick = new Joystick(zone, flat);
   }
 
   /** Knopf: drücken = sofort, nicht erst beim Loslassen. */
@@ -134,7 +134,7 @@ export class GamePad {
       case 'rennen':
         this.art = el('div', 'lenkrad', this.field);
         el('i', '', this.art);
-        this.addStick();
+        this.addStick(true);
         this.hold('a', 'Driften', FAIR_HELD.a);
         this.hold('b', 'Bremse', FAIR_HELD.b);
         this.button('item', '', () => this.event('item'));
@@ -145,9 +145,8 @@ export class GamePad {
       case 'tomaten':
         this.addStick();
         this.aim(el('div', 'zielen', this.field));
-        this.aim(this.hold('a', 'Feuer', FAIR_HELD.a));
-        // Zoom bleibt an, bis man noch einmal tippt: So bleibt der Daumen frei zum Zielen.
-        this.aim(this.button('b', 'Zoom', () => (this.held ^= FAIR_HELD.b)));
+        // Geschossen wird von selbst. Der grosse Knopf zoomt, solange man ihn hält, und zielt beim Ziehen mit.
+        this.aim(this.hold('a', 'Zoom', FAIR_HELD.b));
         this.button('c', 'Sprung', () => this.event('c'));
         this.hold('rutsch', 'Rutschen', FAIR_HELD.c);
         this.button('dash', 'Dash', () => this.event('dash'));
@@ -160,7 +159,7 @@ export class GamePad {
     }
   }
 
-  /** Wischen zum Zielen; auch auf dem Wurf-Knopf, damit man beim Schiessen nachführen kann. */
+  /** Wischen zum Zielen; auch auf dem Zoom-Knopf, damit man dabei nachführen kann. */
   private aim(zone: HTMLElement): void {
     let id = -1;
     let x = 0;
@@ -281,8 +280,7 @@ export class GamePad {
     const my = this.stick?.y ?? 0;
     if (this.game === 'rennen') {
       // Der Daumen links geht immer vor; sonst zählt die Drehung des Handys.
-      if (Math.abs(mx) < 0.06) mx = motion.live ? this.steer : 0;
-      else mx = clamp(mx * 1.15, -1, 1);
+      if (!this.stick?.touched && motion.live) mx = this.steer;
       this.art?.style.setProperty('--dreh', `${mx * 70}deg`);
     }
     if (motion.live) h |= FAIR_HELD.sensor;
@@ -322,10 +320,8 @@ export class GamePad {
     this.buttons.get('a')?.style.setProperty('--voll', String(p.a ?? 1));
     this.buttons.get('b')?.style.setProperty('--voll', String(p.b ?? 1));
     if (this.game === 'tomaten') {
-      // Die Pfanne kann nicht zoomen, und nach dem Ausscheiden ist der Zoom weg.
-      if (!p.zoom || p.off) this.held &= ~FAIR_HELD.b;
-      this.buttons.get('b')?.style.setProperty('--voll', p.zoom ? '1' : '0');
-      this.buttons.get('b')?.classList.toggle('an', (this.held & FAIR_HELD.b) !== 0);
+      // Die Pfanne kann nicht zoomen.
+      this.buttons.get('a')?.style.setProperty('--voll', p.zoom ? '1' : '0');
       this.buttons.get('dash')?.style.setProperty('--voll', String(p.dash ?? 1));
       this.buttons.get('item')?.style.setProperty('--voll', String(p.b ?? 1));
       WEAPONS.forEach((_, i) => this.buttons.get(`waffe${i}`)?.classList.toggle('an', p.weapon === i));

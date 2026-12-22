@@ -1,5 +1,5 @@
-// Das Marktviertel für die Tomatenschlacht: Häuser, Mauern und Deckung als Quader, dazu Strahlen, Zusammenstösse und
-// Wegsuche. Angreifer kommen von Westen (-x), Verteidiger von Osten. Zwei Kochstellen: A im Norden, B im Süden.
+// Das Marktviertel für das Tomaten-Kommando: Häuser, Mauern und Deckung als Quader, dazu Strahlen, Zusammenstösse und
+// Wegsuche. Ein Team kommt von Westen (-x), das andere von Osten. Zwei Plätze im Norden und Süden, dazwischen die Mitte.
 
 export interface Block {
   k: 'haus' | 'mauer' | 'kiste' | 'fass' | 'stand' | 'brunnen' | 'podest' | 'karren' | 'turm' | 'kaese';
@@ -14,43 +14,56 @@ export interface Block {
   r?: number;
 }
 
-export const HALF = { x: 23, z: 16.5 };
+/** Alle Orte sind für eine kleinere Karte notiert und werden um diesen Faktor auseinandergezogen. */
+export const WIDE = 1.28;
+export const HALF = { x: 29.5, z: 21 };
 
 export const BLOCKS: readonly Block[] = (() => {
   const out: Block[] = [];
-  const add = (k: Block['k'], x: number, z: number, w: number, d: number, h: number, y = 0, r = 0) => out.push({ k, x, z, w, d, h, y, r });
+  const add = (k: Block['k'], x: number, z: number, w: number, d: number, h: number, y = 0, r = 0) => out.push({ k, x: x * WIDE, z: z * WIDE, w, d, h, y, r });
+  /** Häuser und Mauern wachsen mit, Deckung behält ihre Grösse. */
+  const big = (k: Block['k'], x: number, z: number, w: number, d: number, h: number) => add(k, x, z, k === 'mauer' && w < 0.4 ? w : w * WIDE, k === 'mauer' && d < 0.4 ? d : d * WIDE, h);
+  /** Kisten, die zusammengehören: ein Ort, darum herum in Metern [dx, dz, Höhe, Unterkante]. */
+  const pile = (x: number, z: number, ...list: [number, number, number?, number?][]) => {
+    for (const [dx, dz, h = 1.1, y = 0] of list) out.push({ k: 'kiste', x: x * WIDE + dx, z: z * WIDE + dz, w: 0.6, d: 0.6, h, y, r: 0 });
+  };
   // Zwei Häuserzeilen trennen Nordgasse, Mitte und Südgasse.
-  add('haus', -4, -6, 5, 2.4, 6);
-  add('haus', -4, 6, 5, 2.4, 6);
-  add('haus', 15, 0, 1.9, 3.6, 5.5);
+  big('haus', -4, -6, 5, 2.4, 6);
+  big('haus', -4, 6, 5, 2.4, 6);
+  big('haus', 15, 0, 1.9, 3.6, 5.5);
   add('turm', 6.4, 0, 1.15, 1.15, 9);
   // Mauern brechen die langen Sichtlinien.
-  add('mauer', -14, 0, 0.35, 2.6, 2.5);
-  add('mauer', -5, -14.2, 0.35, 2.3, 2.5);
-  add('mauer', 3.6, -10.4, 0.35, 1.7, 2.5);
-  add('mauer', -5.5, 14.2, 0.35, 2.3, 2.5);
-  add('mauer', 3.4, 10.2, 0.35, 1.8, 2.5);
-  add('mauer', 16.8, -9.6, 2.2, 0.35, 2.5);
-  add('mauer', 16.8, 9.6, 2.2, 0.35, 2.5);
-  add('mauer', -13, -9.4, 1.8, 0.35, 1.25);
-  add('mauer', -13, 9.4, 1.8, 0.35, 1.25);
+  big('mauer', -14, 0, 0.35, 2.6, 2.5);
+  big('mauer', -5, -14.2, 0.35, 2.3, 2.5);
+  big('mauer', 3.6, -10.4, 0.35, 1.7, 2.5);
+  big('mauer', -5.5, 14.2, 0.35, 2.3, 2.5);
+  big('mauer', 3.4, 10.2, 0.35, 1.8, 2.5);
+  big('mauer', 16.8, -9.6, 2.2, 0.35, 2.5);
+  big('mauer', 16.8, 9.6, 2.2, 0.35, 2.5);
+  big('mauer', -13, -9.4, 1.8, 0.35, 1.25);
+  big('mauer', -13, 9.4, 1.8, 0.35, 1.25);
   add('brunnen', -4, 0, 1.3, 1.3, 1.15);
-  // Kochstelle A: Kisten und eine Bühne
-  add('kiste', 7.4, -8.6, 0.6, 0.6, 1.1);
-  add('kiste', 7.4, -7.4, 0.6, 0.6, 1.1);
-  add('kiste', 13.6, -9.0, 0.6, 0.6, 1.1);
-  add('kiste', 9.2, -14.8, 0.6, 0.6, 1.1);
-  add('kiste', 10.4, -14.9, 0.6, 0.6, 1.1);
-  add('kiste', 9.8, -14.85, 0.6, 0.6, 1.1, 1.1);
-  add('podest', 17.8, -14, 2.4, 1.9, 1.0);
-  add('kiste', 14.8, -14.2, 0.6, 0.6, 0.55);
-  // Kochstelle B: Karren und Fässer
+  // Nordplatz: Kisten und eine Bühne
+  pile(7.4, -8, [0, -0.6], [0, 0.6]);
+  pile(13.6, -9, [0, 0]);
+  pile(9.8, -14.6, [-0.6, 0], [0.6, 0], [0, 0, 1.1, 1.1]);
+  add('podest', 17.8, -14, 2.6, 2.2, 1.0);
+  pile(17.8, -14, [-3.2, -0.2, 0.55]);
+  // Südplatz: Karren und Fässer
   add('karren', 8.6, 14, 1.5, 0.8, 1.35);
-  add('kiste', 13.4, 13.6, 0.6, 0.6, 1.1);
-  add('kiste', 13.4, 14.8, 0.6, 0.6, 1.1);
-  add('kiste', 13.4, 14.2, 0.6, 0.6, 1.1, 1.1);
-  add('kiste', 7.2, 8.2, 0.6, 0.6, 1.1);
-  for (const [x, z] of [[12.4, 7.9], [13.3, 8.1], [6.6, 10.4]]) add('fass', x, z, 0.42, 0.42, 1.05);
+  pile(13.4, 14.1, [0, -0.6], [0, 0.6], [0, 0, 1.1, 1.1]);
+  pile(7.2, 8.2, [0, 0]);
+  for (const [x, z] of [[12.4, 7.9], [13.2, 8.1], [6.6, 10.4]]) add('fass', x, z, 0.42, 0.42, 1.05);
+  // Neue Deckung in den weiten Gassen
+  pile(-8.2, -11.6, [0, 0], [1.2, 0], [0, 0, 1.1, 1.1]);
+  pile(-8.4, 11.8, [0, 0], [1.2, 0], [1.2, 0, 1.1, 1.1]);
+  add('karren', -14.6, -11.8, 1.5, 0.8, 1.35);
+  add('karren', -17.4, 11.4, 1.5, 0.8, 1.35);
+  add('stand', 13.8, -12.2, 0.6, 1.5, 1.1, 0, 1);
+  pile(10.4, 11.2, [0, 0], [0, 1.2, 0.55]);
+  add('fass', 4.6, -14.6, 0.42, 0.42, 1.05);
+  add('fass', 4.4, 14.6, 0.42, 0.42, 1.05);
+  add('fass', -8.6, 0.2, 0.42, 0.42, 1.05);
   // Marktstände als Deckung in den Gassen und in der Mitte
   add('stand', -11, -13.4, 1.5, 0.6, 1.1);
   add('stand', 0.4, -12.6, 1.5, 0.6, 1.1);
@@ -66,18 +79,13 @@ export const BLOCKS: readonly Block[] = (() => {
   return out;
 })();
 
-export interface Site {
-  name: 'A' | 'B';
-  x: number;
-  z: number;
-  r: number;
-}
-export const SITES: readonly Site[] = [{ name: 'A', x: 10.6, z: -11.4, r: 2.6 }, { name: 'B', x: 10.4, z: 11.2, r: 2.6 }];
-/** Startplätze: Angreifer, Verteidiger. */
+/** Treffpunkte, um die sich die Bots streiten: die beiden Plätze, die Mitte und die Gassen. */
+export const SPOTS: readonly (readonly [number, number])[] = ([[10.6, -11.4], [10.4, 10.2], [2.6, 0], [-8, -1], [-3.6, -10.6], [-3.4, 10.8], [-15, -8], [-15, 8]] as const).map(([x, z]) => [x * WIDE, z * WIDE] as const);
+/** Startplätze: Westen, Osten. */
 export const SPAWNS: readonly (readonly [number, number, number])[][] = [
   [[-20.5, -1.6, 1], [-20.5, 1.6, 1], [-21.5, -4.2, 1], [-21.5, 4.2, 1]],
   [[20.4, -1.6, -1], [20.4, 1.6, -1], [21.4, -4.2, -1], [21.4, 4.2, -1]],
-];
+].map((side) => side.map(([x, z, dir]) => [x * WIDE, z * WIDE, dir] as const));
 
 const top = (b: Block) => (b.y ?? 0) + b.h;
 

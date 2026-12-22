@@ -16,7 +16,7 @@ import { FAIR_COLORS } from '@krawall/shared';
 import { View, damp, node, setText } from './View';
 import type { ViewInit } from './View';
 
-const SIZE = 0.95;
+const SIZE = 0.66;
 /** Funkenfarbe je Schubstufe: Staub, blau, orange, pink. */
 const SPARKS = [['#f3dfbf'], ['#39c8ff', '#c9f4ff'], ['#ff8a1f', '#ffe08a'], ['#ff4fc3', '#ffd0f2']];
 
@@ -284,7 +284,7 @@ export class RennenView extends View<RaceState> {
     const air = k.y > 0.3;
     c.spin = k.spin > 0 ? c.spin + dt * 13 : 0;
     // Im Drift steht das Kart deutlich quer, beim Gegenlenken etwas weniger.
-    c.slide = damp(c.slide, k.drift * -(0.46 + 0.14 * k.st * k.drift), 9, dt);
+    c.slide = damp(c.slide, k.drift * -(0.42 + 0.16 * k.st * k.drift), 5, dt);
     c.roll = damp(c.roll, -k.st * 0.07 - k.drift * 0.1, 9, dt);
     if (c.air && !air) c.squash = 1;
     c.air = air;
@@ -296,7 +296,7 @@ export class RennenView extends View<RaceState> {
     const q = Math.sin(c.squash * Math.PI) * 0.16;
     c.root.scale.set(SIZE * (1 + q * 0.6), SIZE * (1 - q), SIZE * (1 + q * 0.6));
     c.wheels.forEach((w, i) => {
-      w.rotation.x += (k.v * dt) / (i < 2 ? 0.27 : 0.335);
+      w.rotation.x += (k.v * dt) / ((i < 2 ? 0.27 : 0.335) * SIZE);
       // Vorderräder zeigen in die gelenkte Richtung, im Drift also gegen die Kurve.
       if (i < 2) w.rotation.y = damp(w.rotation.y, -k.st * 0.42 - c.slide * 0.5, 14, dt);
     });
@@ -314,7 +314,7 @@ export class RennenView extends View<RaceState> {
     const yaw = c.root.rotation.y;
     const { fx } = this.stage;
     for (const side of [-1, 1]) {
-      const wheel = { x: p.x - Math.sin(yaw) * 0.85 + Math.cos(yaw) * 0.72 * side, y: p.y + k.y + 0.12, z: p.z - Math.cos(yaw) * 0.85 - Math.sin(yaw) * 0.72 * side };
+      const wheel = { x: p.x - Math.sin(yaw) * 0.6 + Math.cos(yaw) * 0.5 * side, y: p.y + k.y + 0.1, z: p.z - Math.cos(yaw) * 0.6 - Math.sin(yaw) * 0.5 * side };
       if (k.drift !== 0 && !air && Math.random() < dt * 34) {
         const stage = turboStage(k.charge);
         fx.burst(wheel, SPARKS[stage], { n: stage > 0 ? 2 : 1, speed: 1.6 + stage * 0.6, up: 1.6 + stage * 0.7, size: stage > 0 ? 0.075 : 0.16, life: 0.4, g: stage > 0 ? 7 : 0.5 });
@@ -327,11 +327,12 @@ export class RennenView extends View<RaceState> {
   /** Verfolgerkamera: folgt der Richtung etwas träge, schaut im Drift in die Kurve und geht bei Schub auf. */
   private chase(t: Seat, k: Kart, dt: number): void {
     const p = onTrack(k.s, k.d);
-    const yaw = p.a - k.a * 0.62;
+    // Der Blick geht etwas voraus in die Kurve, dann sieht man rechtzeitig, wohin man lenken muss.
+    const yaw = p.a + angleDiff(p.a, onTrack(k.s + 7, 0).a) * 0.75 - k.a * 0.5;
     t.yaw = Number.isNaN(t.yaw) ? yaw : t.yaw + angleDiff(t.yaw, yaw) * (1 - Math.exp(-6.5 * dt));
-    const back = 5 + (k.boost > 0 ? 0.35 : 0);
+    const back = 5.1 + (k.boost > 0 ? 0.35 : 0);
     const h = onTrack(k.s - 4, k.d * 0.9);
-    const y = Math.max(h.y, p.y) + 2.45 + k.y * 0.55;
+    const y = Math.max(h.y, p.y) + 2.25 + k.y * 0.55;
     t.cam.position.set(p.x - Math.sin(t.yaw) * back, t.cam.position.y === 0 ? y : damp(t.cam.position.y, y, 11, dt), p.z - Math.cos(t.yaw) * back);
     const f = onTrack(k.s + 8, k.d * 0.6);
     t.cam.lookAt(p.x + Math.sin(t.yaw) * 5, (f.y + p.y) / 2 + 1 + k.y * 0.5, p.z + Math.cos(t.yaw) * 5);

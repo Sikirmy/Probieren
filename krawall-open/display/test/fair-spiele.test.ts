@@ -3,8 +3,8 @@ import type { MiniId, PersonId } from '@krawall/shared';
 import { GAMES } from '../src/fair/games';
 import { idle } from '../src/fair/games/MiniGame';
 import type { FairInput, MiniGame } from '../src/fair/games/MiniGame';
-import { EDGE, FINISH, LAP, LAPS, ROAD, START, TRACK, onTrack } from '../src/fair/games/track';
-import { SITES, SPAWNS, way } from '../src/fair/games/arena';
+import { EDGE, FINISH, LAP, LAPS, ROAD, START, TRACK, onTrack , trackAt } from '../src/fair/games/track';
+import { SPAWNS, SPOTS, WIDE, way } from '../src/fair/games/arena';
 import type { Sumo } from '../src/fair/games/sumo';
 import type { Tennis } from '../src/fair/games/tennis';
 import type { Tomaten } from '../src/fair/games/tomaten';
@@ -149,16 +149,16 @@ describe('Tomaten-Kommando', () => {
   const duel = () => {
     const g = make<Tomaten>('tomaten', 2, 0);
     while (g.state.phase !== 'lauf') g.step(DT, () => idle());
-    const a = g.state.p.find((p) => p.team === g.state.att)!;
+    const a = g.state.p.find((p) => p.team === g.state.west)!;
     const b = g.state.p.find((p) => p !== a)!;
-    Object.assign(a, { x: -11, z: -11, a: Math.PI / 2, pit: -0.05 });
-    Object.assign(b, { x: -6.5, z: -11, a: -Math.PI / 2 });
+    Object.assign(a, { x: -14, z: -19, a: Math.PI / 2, pit: -0.05 });
+    Object.assign(b, { x: -9.5, z: -19, a: Math.PI / 2 });
     return { g, a, b };
   };
-  it('zwei Teams, und von jedem Start führt ein Weg zu beiden Kochstellen', () => {
+  it('zwei Teams, und von jedem Start führt ein Weg zu allen Treffpunkten', () => {
     const g = make<Tomaten>('tomaten', 4, 0);
     expect(g.state.p.map((p) => p.team).sort()).toEqual([0, 0, 1, 1]);
-    for (const side of SPAWNS) for (const [x, z] of side) for (const q of SITES) expect(way(x, z, q.x, q.z).left).toBeLessThan(60);
+    for (const side of SPAWNS) for (const [x, z] of side) for (const [gx, gz] of SPOTS) expect(way(x, z, gx, gz).left).toBeLessThan(75);
   });
   it('alle drei Waffen setzen Gegner ausser Gefecht, Kopftreffer zählen mehr', () => {
     for (const [w, dist, pit] of [[0, 1.8, 0], [1, 5, -0.12], [2, 5, -0.12]] as const) {
@@ -166,9 +166,12 @@ describe('Tomaten-Kommando', () => {
       b.x = a.x + dist;
       a.w = w;
       a.pit = pit;
+      // Von vorn, damit die Pfanne nicht als Angriff von hinten zählt; a hält beliebig viel aus.
+      a.hp = a.max = 9999;
+      b.a = -Math.PI / 2;
       let t = 0;
       for (; t < 8 && !b.dead; t += DT) {
-        g.step(DT, (id) => ({ ...idle(), a: id === a.id, b: w === 2 }));
+        g.step(DT, (id) => ({ ...idle(), b: id === a.id && w === 2 }));
         a.pit = pit;
         b.x = a.x + dist;
         b.z = a.z;
@@ -211,26 +214,43 @@ describe('Tomaten-Kommando', () => {
   });
   it('springt auf Kisten, aber nicht durch Mauern', () => {
     const { g, a } = duel();
-    Object.assign(a, { x: 6.3, z: -8, a: Math.PI / 2 });
+    Object.assign(a, { x: 7.4 * WIDE - 1.1, z: -8 * WIDE, a: Math.PI / 2 });
     for (let i = 0; i < 50; i++) g.step(DT, (id) => (id === a.id ? { ...idle(), my: 0.25, ev: i === 0 ? [{ e: 'c' }] : [] } : idle()));
     expect(a.y).toBeCloseTo(1.1, 1);
-    Object.assign(a, { x: -12, z: 0, y: 0, a: -Math.PI / 2, dash: 2 });
+    Object.assign(a, { x: -16, z: 0, y: 0, a: -Math.PI / 2, dash: 2 });
     for (let i = 0; i < 30; i++) g.step(DT, (id) => (id === a.id ? { ...idle(), my: 1, ev: i % 14 ? [] : [{ e: 'dash' }] } : idle()));
-    expect(a.x).toBeGreaterThan(-13.7);
+    expect(a.x).toBeGreaterThan(-14 * WIDE);
   });
-  it('Aufstellen, Kochen, Explodieren: Runde an die Angreifer; Abdrehen: an die Verteidiger', () => {
-    for (const save of [false, true]) {
+  it('geschossen wird nur, wenn das Fadenkreuz auf einem Gegner liegt', () => {
+    const { g, a, b } = duel();
+    a.w = 1;
+    const full = a.ammo;
+    a.a = 0;
+    for (let i = 0; i < 40; i++) g.step(DT, () => ({ ...idle(), a: true }));
+    expect(a.ammo).toBe(full);
+    a.a = Math.PI / 2;
+    b.max = b.hp = 9999;
+    for (let i = 0; i < 40; i++) g.step(DT, () => idle());
+    expect(a.ammo).toBeLessThan(full);
+    // Weit weg braucht das Gurkenrohr den Zoom.
+    Object.assign(b, { x: -26, z: 2, a: 0 });
+    Object.assign(a, { x: -26, z: -12, pit: -0.02, a: 0 });
+    const far = (zoom: boolean) => {
+      for (let i = 0; i < 40; i++) g.step(DT, (id) => (id === a.id ? { ...idle(), b: zoom, ev: i === 0 && a.w !== 2 ? [{ e: 'weapon', v: 2 }] : [] } : idle()));
+      return a.ammo;
+    };
+    expect(far(false)).toBe(4);
+    expect(far(true)).toBeLessThan(4);
+  });
+  it('Runde: wer das andere Team ausschaltet, gewinnt; bei Zeitablauf zählt die Gesundheit', () => {
+    for (const late of [false, true]) {
       const { g, a, b } = duel();
-      Object.assign(a, { x: SITES[0].x, z: SITES[0].z });
-      Object.assign(b, { x: 20, z: 12 });
-      const att = g.state.att;
-      for (let i = 0; i < 60 * 3.2; i++) g.step(DT, () => idle());
-      expect(g.state.phase).toBe('kocht');
-      a.x = -20;
-      if (save) Object.assign(b, { x: g.state.topf!.x + 1, z: g.state.topf!.z });
-      for (let i = 0; i < 60 * 26 && g.state.phase === 'kocht'; i++) g.step(DT, () => idle());
-      expect(g.state.score[att]).toBe(save ? 0 : 1);
-      expect(g.state.why).toBe(save ? 'aus' : 'topf');
+      Object.assign(b, { x: 30, z: 12 });
+      if (late) b.hp = 40;
+      else b.dead = true;
+      for (let i = 0; i < 60 * 80 && g.state.phase === 'lauf'; i++) g.step(DT, () => idle());
+      expect(g.state.score[a.team]).toBe(1);
+      expect(g.state.why).toBe(late ? 'zeit' : 'ko');
     }
   });
   it('Fähigkeiten: Mehl nimmt die Sicht, Käse hält Schüsse auf, Kaffee heilt', () => {
@@ -249,7 +269,7 @@ describe('Tomaten-Kommando', () => {
     expect(old.hp).toBeGreaterThan(60);
     expect(old.ab).toBeGreaterThan(10);
   });
-  it('Bots gewinnen mal mit Topf, mal mit Schüssen, und die Partien dauern nicht zu lang', () => {
+  it('Bots finden sich auf der grossen Karte, und die Partien dauern nicht zu lang', () => {
     const why: Record<string, number> = {};
     const times: number[] = [];
     let att = 0;
@@ -264,17 +284,17 @@ describe('Tomaten-Kommando', () => {
         if (g.state.phase === 'aus' && last !== 'aus') {
           why[g.state.why] = (why[g.state.why] ?? 0) + 1;
           n++;
-          if (g.state.won === g.state.att) att++;
+          if (g.state.won === g.state.west) att++;
         }
         last = g.state.phase;
       }
       times.push(Math.round(g.state.t));
     }
-    if (process.env.ZEIG) console.log('Runden', JSON.stringify(why), 'Angreifer', att, 'von', n, 'Dauer', times.join(' '));
+    if (process.env.ZEIG) console.log('Runden', JSON.stringify(why), 'Westen', att, 'von', n, 'Dauer', times.join(' '));
     expect(Math.max(...times)).toBeLessThan(460);
     expect(att / n).toBeGreaterThan(0.25);
     expect(att / n).toBeLessThan(0.75);
-    expect((why.topf ?? 0) + (why.aus ?? 0)).toBeGreaterThan(0);
+    expect(why.ko / n).toBeGreaterThan(0.7);
   }, 20000);
 });
 
@@ -319,21 +339,71 @@ describe('Karacho-Karts', () => {
     expect(Object.values(turbo).reduce((a, b) => a + b, 0)).toBeGreaterThan(12);
     expect(off / n).toBeLessThan(0.12);
   });
-  it('im Drift lenkt Gegensteuern wirklich nach aussen', () => {
-    const turn = (mx: number) => {
-      const g = make<Rennen>('rennen', 1, 0);
-      for (let i = 0; i < 600 && g.state.p[0].v < 14; i++) g.step(DT, () => idle());
-      const k = g.state.p[0];
-      for (let i = 0; i < 12; i++) g.step(DT, () => ({ ...idle(), mx: 1, a: true }));
-      expect(k.drift).toBe(1);
-      const from = k.a;
-      for (let i = 0; i < 24; i++) g.step(DT, () => ({ ...idle(), mx, a: true }));
-      expect(k.drift, 'der Drift reisst nicht ab').toBe(1);
-      return k.a - from;
+  /** Fährt bis zur ersten Stelle, an der die Kurve in Richtung `side` zieht (0 = Gerade). */
+  const at = (side: number) => {
+    const g = make<Rennen>('rennen', 1, 0);
+    const k = g.state.p[0];
+    let s = START + 10;
+    while (side === 0 ? Math.abs(trackAt(s).k) > 0.004 : trackAt(s).k * side < 0.03 || trackAt(s + 10).k * side < 0.03) s += 1;
+    Object.assign(k, { s, v: 20, d: 0, a: 0 });
+    const go = (n: number, mx: number, a = false) => {
+      for (let i = 0; i < n; i++) g.step(DT, () => ({ ...idle(), mx, a }));
     };
-    expect(turn(1)).toBeGreaterThan(0.3);
-    expect(turn(-1)).toBeLessThan(-0.05);
-    expect(turn(0)).toBeGreaterThan(0.05);
+    return { k, go };
+  };
+  it('losgelassen fährt das Kart der Strasse nach, ohne zu pendeln', () => {
+    const { k, go } = at(0);
+    go(30, 1);
+    expect(k.d).toBeGreaterThan(1.5);
+    go(30, 0);
+    expect(Math.abs(k.a)).toBeLessThan(0.08);
+  });
+  it('der Drift setzt sanft ein, Gegenlenken geht nach aussen', () => {
+    const turn = (mx: number) => {
+      const { k, go } = at(0);
+      go(24, 0.6, true);
+      expect(k.drift).toBe(1);
+      const before = k.a;
+      go(6, 0.6, true);
+      expect(Math.abs(k.a - before), 'kein Ruck').toBeLessThan(0.12);
+      go(30, mx, true);
+      expect(k.drift, 'der Drift reisst nicht ab').toBe(1);
+      return k.a;
+    };
+    expect(turn(1)).toBeGreaterThan(0.35);
+    expect(turn(-1)).toBeLessThan(-0.2);
+    expect(Math.abs(turn(0))).toBeLessThan(0.12);
+  });
+  it('die Kurve hilft bei der Driftrichtung, ein voller Ausschlag geht vor', () => {
+    for (const side of [1, -1]) {
+      const drift = (mx: number) => {
+        const { k, go } = at(side);
+        go(22, mx * side, true);
+        return k.drift * side;
+      };
+      expect(drift(0)).toBe(1);
+      expect(drift(-0.15)).toBe(1);
+      expect(drift(-1)).not.toBe(1);
+    }
+  });
+  it('auch wer spät und grob lenkt, bleibt auf der Strasse', () => {
+    const g = make<Rennen>('rennen', 1, 0);
+    const k = g.state.p[0];
+    const late: number[] = [];
+    let off = 0;
+    let n = 0;
+    while (!g.over && k.fin === 0 && n < 60 * 190) {
+      // Sieht nur, ob er links oder rechts der Mitte ist und wohin die Kurve geht; 0,25 s Reaktion, drei Stellungen.
+      const want = -k.d * 0.22 + trackAt(k.s + 6).k * 9;
+      late.push(Math.abs(want) < 0.25 ? 0 : Math.sign(want) * 0.6);
+      const mx = late.length > 15 ? late.shift()! : 0;
+      g.step(DT, () => ({ ...idle(), mx }));
+      n++;
+      if (Math.abs(k.d) > ROAD) off++;
+    }
+    if (process.env.ZEIG) console.log('Runden Anfänger', k.fin, off / n);
+    expect(k.fin).toBeGreaterThan(0);
+    expect(off / n).toBeLessThan(0.08);
   });
 });
 
