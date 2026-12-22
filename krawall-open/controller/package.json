@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@krawall/shared": "*"
+    "@krawall/shared": "*",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/chango": "^5.3.1"
   }
 }

@@ -31,10 +31,10 @@ let diag = async () => {};
   const displayCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const display = await displayCtx.newPage();
   watch(display, 'display');
-  await display.goto(BASE + '/?debug&nointro', { waitUntil: 'load' });
+  await display.goto(BASE + '/golf?debug&nointro', { waitUntil: 'load' });
   await display.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.join-lobby .join-code')?.textContent ?? ''), null, { timeout: 30000 });
   const room = await display.textContent('.join-lobby .join-code');
-  const joinUrl = `${BASE}/play?room=${room}`;
+  const joinUrl = `${BASE}/play/golf.html?room=${room}`;
 
   const phase = () => display.evaluate(() => window.game.phaseName);
   const waitPhase = (name, timeout = 120000) => display.waitForFunction((n) => window.game.phaseName === n, name, { timeout });

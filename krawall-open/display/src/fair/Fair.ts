@@ -316,6 +316,8 @@ export class Fair {
   }
 
   private enter(phase: FairPhase, left: number): void {
+    // Das Handy baut seine Bedienfläche neu auf und braucht die Anzeige dann noch einmal.
+    for (const p of this.phones.values()) p.lastPad = '';
     this.state.phase = phase;
     this.state.left = left;
     this.fx.push({ k: `phase.${phase}` });

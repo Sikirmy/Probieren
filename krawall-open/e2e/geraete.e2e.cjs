@@ -35,7 +35,7 @@ let diag = async () => {};
   });
   const display = await displayCtx.newPage();
   watch(display, 'display');
-  await display.goto(BASE + '/?debug&nointro', { waitUntil: 'load' });
+  await display.goto(BASE + '/golf?debug&nointro', { waitUntil: 'load' });
   await display.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.join-lobby .join-code')?.textContent ?? ''), null, { timeout: 30000 });
   const room = await display.textContent('.join-lobby .join-code');
   const simWait = async (s) => { const t = await display.evaluate(() => window.game.world.time); await display.waitForFunction(([t0, d]) => { const w = window.game.world; return w.time < t0 || w.time - t0 >= d; }, [t, s], { timeout: 60000 }); };
@@ -57,12 +57,12 @@ let diag = async () => {};
   const turnPhone = (rate, seconds) => phone.evaluate(([r, s]) => new Promise((done) => {
     const start = performance.now();
     const timer = setInterval(() => {
-      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: { alpha: r, beta: 0, gamma: 0 }, accelerationIncludingGravity: { x: 0, y: 0, z: 9.81 }, interval: 16 }));
+      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: { alpha: 0, beta: 0, gamma: r }, accelerationIncludingGravity: { x: 0, y: 0, z: 9.81 }, interval: 16 }));
       if (performance.now() - start > s * 1000) { clearInterval(timer); done(); }
     }, 16);
   }), [rate, seconds]);
 
-  await phone.goto(`${BASE}/play?room=${room}`, { waitUntil: 'load' });
+  await phone.goto(`${BASE}/play/golf.html?room=${room}`, { waitUntil: 'load' });
   await phone.fill('.join .name', 'Simi');
   await phone.locator('.go').tap();
   await phone.waitForSelector('.lobby:not([hidden])', { timeout: 15000 });

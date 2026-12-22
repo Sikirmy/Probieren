@@ -1,0 +1,144 @@
+/* Wobble Fair am Handy. Hell, grosse Tasten, die eigene Farbe als Leitfarbe (--c). */
+:root {
+  --ink: #33232e;
+  --creme: #fff0d2;
+  --papier: #fff8e8;
+  --rot: #e5402f;
+  --senf: #ffb928;
+  --c: #2b78d8;
+  color-scheme: light;
+  font: 700 16px/1.35 'Nunito Variable', 'Trebuchet MS', system-ui, sans-serif;
+  color: var(--ink);
+  background: #8fd6de;
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#app { height: 100dvh; }
+h1, h2, p { margin: 0; }
+h1, h2, .zeit, .taste, .pad-kopf b, .raum, .plus { font-family: Chango, 'Trebuchet MS', sans-serif; font-weight: 400; line-height: 1.1; }
+h1 { font-size: 1.8rem; }
+h2 { font-size: 1.15rem; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+svg { fill: currentColor; }
+
+.seite { height: 100%; overflow: auto; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); display: flex; flex-wrap: wrap; gap: 14px; align-content: safe center; justify-content: center; }
+.seite.neu > * { animation: rein .35s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes rein { from { opacity: 0; transform: translateY(18px); } }
+.karte { display: grid; gap: 12px; align-content: start; flex: 1 1 300px; max-width: 460px; background: var(--papier); border-radius: 24px; padding: 18px; box-shadow: 0 5px 0 rgb(51 35 46 / .16); }
+.beitritt h1 { color: var(--rot); font-size: 2.3rem; text-align: center; }
+label { display: grid; gap: 4px; }
+input { font: 800 1.15rem 'Nunito Variable', sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 9px 12px; width: 100%; user-select: text; -webkit-user-select: text; }
+input:focus { outline: 4px solid rgb(43 120 216 / .5); }
+.raum { font: 400 1.7rem Chango, sans-serif; letter-spacing: .22em; text-align: center; text-transform: uppercase; }
+.fehler { background: var(--rot); color: #fff; border-radius: 12px; padding: 8px 12px; }
+.leise { font-size: .88rem; opacity: .8; }
+
+.figuren { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.figur { background: #f3dcb0; border-radius: 16px; padding: 0 0 6px; overflow: hidden; display: grid; justify-items: center; font-size: .8rem; }
+.figur img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.figur.an { background: var(--c); color: #fff; box-shadow: 0 0 0 4px var(--c); }
+.farben { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.farbe { aspect-ratio: 1; min-height: 34px; border-radius: 50%; color: #fff; padding: 0; display: grid; place-items: center; }
+.farbe svg { width: 58%; }
+.farbe.an { box-shadow: 0 0 0 3px var(--papier), 0 0 0 6px var(--ink); }
+.farbe:disabled { opacity: .25; }
+
+.knopf { min-height: 48px; padding: 8px 16px; border-radius: 24px; background: #f3dcb0; font-weight: 800; box-shadow: 0 3px 0 rgb(51 35 46 / .22); }
+.knopf:active { transform: translateY(3px); box-shadow: none; }
+.knopf:disabled { opacity: .5; }
+.knopf.klein { min-height: 44px; font-size: .95rem; }
+.knopf.an { background: var(--ink); color: var(--creme); }
+.knopf.los { background: var(--rot); color: #fff; font: 400 1.25rem/1.1 Chango, sans-serif; min-height: 60px; }
+.knopf.joker { background: var(--senf); }
+.knopf.joker.an { background: var(--ink); color: var(--senf); }
+.wahl > .joker { flex-basis: 100%; max-width: 460px; }
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; }
+.spiele { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.knopf.spiel { background: var(--t); color: #fff; text-shadow: 0 1px 2px rgb(51 35 46 / .5); }
+
+.kopf { flex-basis: 100%; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.runde { background: var(--ink); color: var(--creme); border-radius: 2em; padding: 2px 14px; width: fit-content; }
+.zeit { font-size: 1.4rem; color: var(--rot); }
+.karten { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.spielkarte { flex: 1 1 200px; max-width: 460px; text-align: left; display: grid; gap: 4px; align-content: start; background: var(--t); color: #fff; border-radius: 20px; padding: 14px 16px; min-height: 84px; text-shadow: 0 1px 2px rgb(51 35 46 / .5); }
+.spielkarte b { font: 400 1.25rem Chango, sans-serif; }
+.spielkarte.an { box-shadow: 0 0 0 5px var(--papier), 0 0 0 9px var(--ink); }
+.erklaerung { border-top: 12px solid var(--t); }
+.wie { font-size: 1.1rem; }
+.mitte { justify-items: center; text-align: center; }
+.plus { font-size: 1.6rem; color: #2f7f33; }
+.preis { background: #ffe39a; border-radius: 12px; padding: 6px 12px; }
+.stand { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
+.stand li { display: flex; justify-content: space-between; align-items: center; padding: 4px 12px 4px 4px; border-radius: 2em; }
+.stand li.ich { background: #f3dcb0; }
+.stand span { display: flex; align-items: center; gap: 8px; background: var(--c); color: #fff; border-radius: 2em; padding: 3px 14px 3px 6px; }
+.stand svg { width: 1.2em; }
+.meldung { position: fixed; left: 50%; top: 10px; translate: -50% 0; z-index: 20; background: var(--ink); color: var(--creme); border-radius: 2em; padding: 8px 18px; }
+
+/* ── Bedienflächen ── */
+body.spielt, body.spielt * { touch-action: none; }
+.pad { height: 100%; background: var(--c); color: #fff; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); position: relative; }
+.pad-kopf { position: absolute; z-index: 2; pointer-events: none; left: 50%; top: calc(8px + env(safe-area-inset-top)); translate: -50% 0; text-align: center; display: grid; justify-items: center; gap: 2px; white-space: nowrap; }
+.pad-kopf b { font-size: 1.5rem; }
+.pad-kopf span { font-size: .95rem; }
+.pips { display: flex; gap: 4px; }
+.pips i { width: 11px; height: 11px; border-radius: 50%; background: rgb(51 35 46 / .35); }
+.pips i.voll { background: #fff; }
+.pad-feld { position: relative; width: 100%; height: 100%; }
+.stick { position: absolute; left: 0; top: 0; bottom: 0; width: 46%; }
+.stick-base { position: absolute; left: 45%; top: 58%; width: 132px; height: 132px; margin: -66px; border-radius: 50%; background: rgb(51 35 46 / .22); box-shadow: inset 0 0 0 4px rgb(255 255 255 / .45); pointer-events: none; }
+.stick-knob { position: absolute; inset: 31px; border-radius: 50%; background: var(--papier); box-shadow: 0 4px 0 rgb(51 35 46 / .3); }
+.taste { position: absolute; display: grid; place-items: center; text-align: center; border-radius: 50%; background: var(--papier); color: var(--ink); box-shadow: 0 6px 0 rgb(51 35 46 / .3); overflow: hidden; isolation: isolate; }
+.taste::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--senf); transform-origin: 50% 100%; transform: scaleY(var(--voll, 1)); }
+.taste.druck { transform: translateY(5px); box-shadow: 0 1px 0 rgb(51 35 46 / .3); }
+.taste.a { right: 5%; bottom: 9%; width: 148px; height: 148px; font-size: 1.15rem; }
+.taste.b, .taste.c, .taste.item { width: 96px; height: 96px; font-size: .92rem; }
+.taste.b { right: calc(5% + 160px); bottom: 7%; }
+.taste.c, .taste.item { right: 7%; bottom: calc(9% + 162px); }
+.taste.b::before, .taste.c::before, .taste.item::before { background: var(--creme); }
+.taste.item { width: 118px; height: 78px; border-radius: 26px; }
+.taste.item::before { background: var(--senf); }
+.taste.item.leer { opacity: .45; }
+.taste.item.leer::before { background: var(--creme); }
+.pad.raus .taste, .pad.raus .stick, .pad.raus .schwung { opacity: .4; }
+
+.tomaten .zielen { position: absolute; left: 46%; right: 0; top: 0; bottom: 0; display: grid; place-items: center; padding-bottom: 46%; opacity: .8; }
+.tomaten .taste.c { right: calc(5% + 150px); bottom: calc(7% + 104px); }
+
+.rennen .lenkrad { position: absolute; left: 50%; top: 58%; width: min(40vh, 28vw); aspect-ratio: 1; translate: -50% -50%; rotate: var(--dreh, 0deg); border: 16px solid var(--papier); border-radius: 50%; box-shadow: 0 5px 0 rgb(51 35 46 / .3); }
+.rennen .lenkrad i { position: absolute; left: 0; right: 0; top: 42%; height: 16%; background: var(--papier); }
+.rennen .lenkrad i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
+.taste.links, .taste.rechts { bottom: 9%; width: 21%; height: 64%; border-radius: 30px; font-size: 2.2rem; }
+.taste.links { left: 2%; }
+.taste.rechts { left: 25%; }
+.rennen:has(.links) .lenkrad { display: none; }
+
+.duell .taste.gross { inset: 14% 8% 8%; width: auto; height: auto; border-radius: 40px; font-size: clamp(2rem, 9vw, 4.2rem); }
+.duell .taste.gross::before { background: var(--papier); transform: none; }
+.duell.los .taste.gross { color: #fff; }
+.duell.los .taste.gross::before { background: var(--rot); }
+
+.tennis .schwung { position: absolute; inset: 0; display: grid; place-items: center; font: 400 1.6rem/1.2 Chango, sans-serif; text-align: center; padding: 60px 24px 20px; }
+.tennis .schwung::after { content: ''; position: absolute; left: 50%; bottom: 12%; width: 90px; height: 90px; margin-left: -45px; border-radius: 50%; background: var(--papier); opacity: 0; }
+.tennis .schwung.los::after { animation: schwung .38s ease-out; }
+@keyframes schwung { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(calc(var(--x) * 40vw), -60vh) scale(.6); } }
+.tennis.dran { box-shadow: inset 0 0 0 14px var(--senf); }
+
+.kellner .tablett { position: absolute; left: 68%; top: 40%; width: min(34vh, 24vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: rgb(51 35 46 / .25); box-shadow: inset 0 0 0 5px rgb(255 255 255 / .5); }
+.kellner .tablett i { position: absolute; inset: 34%; border-radius: 50%; background: var(--papier); translate: calc(var(--x, 0) * 95%) calc(var(--y, 0) * 95%); }
+
+body.blitz::after { content: ''; position: fixed; inset: 0; z-index: 30; background: #fff; pointer-events: none; animation: blitz .25s forwards; }
+@keyframes blitz { from { opacity: .75; } to { opacity: 0; } }
+
+@media (orientation: portrait) {
+  body.quer::before { content: 'Dreh das Handy quer'; position: fixed; z-index: 25; left: 50%; top: 22%; translate: -50% 0; background: var(--ink); color: var(--creme); border-radius: 2em; padding: 10px 20px; white-space: nowrap; }
+  .taste.a { width: 120px; height: 120px; }
+  .taste.b { right: 5%; bottom: calc(9% + 136px); }
+}
+@media (max-height: 340px) {
+  .taste.a { width: 124px; height: 124px; }
+  .taste.b { right: calc(5% + 134px); }
+  .taste.c, .taste.item { bottom: calc(9% + 136px); }
+}

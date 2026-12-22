@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 // Der Controller liegt unter /play (CONTROLLER_PATH in shared/src/constants.ts).
@@ -12,5 +13,12 @@ export default defineConfig({
   },
   build: {
     target: 'es2020',
+    // index.html = Wobble Fair, golf.html = Krawall-Golf
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        golf: fileURLToPath(new URL('./golf.html', import.meta.url)),
+      },
+    },
   },
 });

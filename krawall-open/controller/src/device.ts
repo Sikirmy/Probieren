@@ -134,6 +134,7 @@ const PATTERNS: Record<string, number | number[]> = {
   tap: 12,
   warn: [60, 40, 60, 40, 60],
   boom: [200, 50, 120],
+  zieht: 220,
 };
 
 /** Vibration; wo es keine gibt (iOS Safari), übernimmt das Aufblitzen des Controllers. */

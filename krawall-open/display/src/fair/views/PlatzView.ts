@@ -113,7 +113,7 @@ export class PlatzView {
       q.f.root.position.set(x, y + k * k * 9, z);
       q.f.root.rotation.y = -x * 0.09;
       q.f.update(dt);
-      if (k > 0) q.f.mouth(true);
+      q.f.mouth(k > 0);
     });
     for (const [id, q] of this.people) {
       if (seen.has(id)) continue;

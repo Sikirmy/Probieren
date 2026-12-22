@@ -39,7 +39,7 @@ let diag = async () => {};
   const displayCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const display = await displayCtx.newPage();
   watch(display, 'display');
-  await display.goto(BASE + '/?debug&nointro', { waitUntil: 'load' }); // ?debug legt window.game offen
+  await display.goto(BASE + '/golf?debug&nointro', { waitUntil: 'load' }); // ?debug legt window.game offen
   await display.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.join-lobby .join-code')?.textContent ?? ''), null, { timeout: 30000 });
   const room = await display.textContent('.join-lobby .join-code');
   check('Display startet in der Lobby', (await display.evaluate(() => window.game.phaseName)) === 'lobby');
@@ -65,11 +65,11 @@ let diag = async () => {};
   check('… und wieder heraus', await display.evaluate(() => document.fullscreenElement === null));
 
   // QR-Code vom Bildschirm lesen (falls die Hilfspakete da sind)
-  let joinUrl = `${BASE}/play?room=${room}`;
+  let joinUrl = `${BASE}/play/golf.html?room=${room}`;
   if (jsQR && PNG) {
     const qrPng = PNG.sync.read(await display.locator('.join-lobby .join-qr').screenshot());
     const qr = jsQR(new Uint8ClampedArray(qrPng.data), qrPng.width, qrPng.height);
-    check('QR-Code lesbar und enthält den Beitritts-Link', !!qr && new RegExp(`/play\\?room=${room}$`).test(qr.data), qr ? qr.data : 'nicht lesbar');
+    check('QR-Code lesbar und enthält den Beitritts-Link', !!qr && new RegExp(`/play/golf\\.html\\?room=${room}$`).test(qr.data), qr ? qr.data : 'nicht lesbar');
     // Im Test läuft alles auf einem Rechner: denselben Pfad über die Test-Adresse öffnen.
     if (qr) joinUrl = qr.data.replace(/^https?:\/\/[^/]+/, BASE);
   } else {

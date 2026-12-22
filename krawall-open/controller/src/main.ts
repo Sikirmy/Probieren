@@ -111,6 +111,11 @@ function refresh(): void {
 conn.onState = refresh;
 
 conn.onMessage = (message) => {
+  // In diesem Raum läuft Wobble Fair: dorthin wechseln, der Platz bleibt.
+  if (message.t.startsWith('f.')) {
+    location.replace(`/play/?room=${conn.room}`);
+    return;
+  }
   switch (message.t) {
     case 'welcome':
       resuming = false;

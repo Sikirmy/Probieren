@@ -88,6 +88,8 @@ function host(): void {
   relay.onClientLeft = (id, reason) => fair.left(id, reason !== 'disconnect');
   relay.onMessage = (from, m) => {
     if (m.t.startsWith('f.')) fair.message(from, m as FairFromPhone);
+    // Ein Handy auf der Golf-Seite: Jede Nachricht von uns bringt es herüber.
+    else if (m.t === 'hello') relay.send(from, { t: 'f.fx', k: 'fair' });
   };
   relay.connect();
 

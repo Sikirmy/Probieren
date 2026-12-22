@@ -1991,6 +1991,10 @@ export class Game {
     const remote = this.remotes.get(from);
     const match = this.match;
     switch (message.t) {
+      case 'f.hello':
+        // Das Handy ist auf der Seite von Wobble Fair gelandet: hinüber zur Golf-Seite schicken.
+        this.relay.send(from, { t: 'f.fx', k: 'golf' });
+        break;
       case 'hello':
         this.onHello(from, message);
         break;

@@ -1,7 +1,7 @@
 {
-  "name": "Krawall Open",
-  "short_name": "Krawall Open",
-  "description": "Party-Golf für den grossen Bildschirm – die Handys sind die Controller.",
+  "name": "Wobble Fair",
+  "short_name": "Wobble Fair",
+  "description": "Partyspiele für den grossen Bildschirm – die Handys sind die Controller.",
   "lang": "de",
   "id": "/",
   "start_url": "/",
@@ -9,8 +9,8 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#14202b",
-  "theme_color": "#14202b",
+  "background_color": "#8fd6de",
+  "theme_color": "#8fd6de",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

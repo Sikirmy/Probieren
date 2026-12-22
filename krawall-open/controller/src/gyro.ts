@@ -55,6 +55,16 @@ export async function setGyroMode(mode: GyroMode): Promise<GyroMode> {
 
 let memo: GyroMode | null = null;
 
+type Vec = { x: number | null; y: number | null; z: number | null };
+const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+/** Beschleunigung mit einheitlichem Vorzeichen: iOS meldet alle Achsen umgekehrt zur Spezifikation. */
+export function spec(v: Vec | null, ios = IOS): { x: number; y: number; z: number } | null {
+  if (!v || v.x === null) return null;
+  const k = ios ? -1 : 1;
+  return { x: v.x * k, y: (v.y ?? 0) * k, z: (v.z ?? 0) * k };
+}
+
 /** Rechnet eine Drehrate (Grad/s, Gerätekoordinaten) auf die Drehung um "oben" um (rad/s, links = positiv). */
 export function yawRate(
   rate: { alpha: number | null; beta: number | null; gamma: number | null },
@@ -65,8 +75,9 @@ export function yawRate(
   const uz = up.z ?? 0;
   const length = Math.hypot(ux, uy, uz);
   if (length < 3) return 0; // freier Fall oder keine Daten: lieber nichts tun
-  // rotationRate: alpha um z, beta um x, gamma um y (rechte Hand). accelerationIncludingGravity zeigt im Ruhezustand nach oben.
-  const deg = ((rate.beta ?? 0) * ux + (rate.gamma ?? 0) * uy + (rate.alpha ?? 0) * uz) / length;
+  // rotationRate: alpha um x, beta um y, gamma um z (rechte Hand) – anders als bei deviceorientation! So steht es
+  // in der W3C-Spezifikation und im Quelltext von Chromium und WebKit.
+  const deg = ((rate.alpha ?? 0) * ux + (rate.beta ?? 0) * uy + (rate.gamma ?? 0) * uz) / length;
   if (Math.abs(deg) < DEAD_ZONE) return 0;
   return ((deg - Math.sign(deg) * DEAD_ZONE) * Math.PI) / 180;
 }
@@ -82,7 +93,7 @@ class GyroAim {
 
   private readonly onMotion = (e: DeviceMotionEvent) => {
     const rate = e.rotationRate;
-    const up = e.accelerationIncludingGravity;
+    const up = spec(e.accelerationIncludingGravity);
     if (!rate || !up || rate.alpha === null) return;
     this.working = true;
     const dt = Math.min(0.1, (e.interval > 1 ? e.interval / 1000 : e.interval) || 1 / 60);

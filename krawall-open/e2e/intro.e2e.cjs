@@ -21,13 +21,13 @@ const check = (label, ok, detail = '') => { if (!ok) failed++; console.log(`${ok
   };
   const display = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   watch(display, 'display');
-  await display.goto(BASE + '/?debug', { waitUntil: 'load' }); // mit Vorschau
+  await display.goto(BASE + '/golf?debug', { waitUntil: 'load' }); // mit Vorschau
   await display.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('.join-lobby .join-code')?.textContent ?? ''), null, { timeout: 30000 });
   const room = await display.textContent('.join-lobby .join-code');
 
   const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
   watch(phone, 'handy');
-  await phone.goto(`${BASE}/play?room=${room}`, { waitUntil: 'load' });
+  await phone.goto(`${BASE}/play/golf.html?room=${room}`, { waitUntil: 'load' });
   await phone.fill('.join .name', 'Simi');
   await phone.locator('.go').tap();
   await phone.waitForSelector('.lobby:not([hidden])');
