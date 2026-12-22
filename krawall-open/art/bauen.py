@@ -1,4 +1,4 @@
-"""Baut alle Modelle: python art/bauen.py [lotte bruno kofi gerda seifenkiste baeume szene]  →  display/public/models/*.glb
+"""Baut alle Modelle: python art/bauen.py [lotte bruno kofi gerda kart baeume szene]  →  display/public/models/*.glb
 
 Braucht das Blender-Modul: pip install -r art/requirements.txt
 """
@@ -30,7 +30,7 @@ def leicht(path, ziel, anteil=0.22, fehler=0.004):
 
 
 def main():
-    wahl = [a for a in sys.argv[1:] if a[0] != '-'] or [*LEUTE, 'seifenkiste', 'baeume', 'szene', 'requisiten']
+    wahl = [a for a in sys.argv[1:] if a[0] != '-'] or [*LEUTE, 'kart', 'baeume', 'szene', 'requisiten']
     for name in wahl:
         t = time.time()
         form.neu()
@@ -42,7 +42,7 @@ def main():
         path = os.path.abspath(os.path.join(ZIEL, f'{name}.glb'))
         form.speichern(path, anim=mensch)
         packen(path)
-        if mensch or name == 'seifenkiste':
+        if mensch or name == 'kart':
             leicht(path, os.path.join(ZIEL, f'{name}_leicht.glb'))
         if name == 'szene':
             leicht(path, path, 0.35, 0.002)

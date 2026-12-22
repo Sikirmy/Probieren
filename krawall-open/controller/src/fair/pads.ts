@@ -128,10 +128,7 @@ export class GamePad {
       case 'rennen':
         this.art = el('div', 'lenkrad', this.field);
         el('i', '', this.art);
-        if (!motion.live) {
-          this.hold('links', '◀', FAIR_HELD.left);
-          this.hold('rechts', '▶', FAIR_HELD.right);
-        }
+        this.addStick();
         this.hold('a', 'Driften', FAIR_HELD.a);
         this.hold('b', 'Bremse', FAIR_HELD.b);
         this.button('item', '', () => this.event('item'));
@@ -266,11 +263,9 @@ export class GamePad {
     let mx = this.stick?.x ?? 0;
     const my = this.stick?.y ?? 0;
     if (this.game === 'rennen') {
-      if (!motion.live) {
-        const want = (h & FAIR_HELD.right ? 1 : 0) - (h & FAIR_HELD.left ? 1 : 0);
-        this.steer += clamp(want - this.steer, -0.22, 0.22);
-      }
-      mx = this.steer;
+      // Der Daumen links geht immer vor; sonst zählt die Drehung des Handys.
+      if (Math.abs(mx) < 0.06) mx = motion.live ? this.steer : 0;
+      else mx = clamp(mx * 1.15, -1, 1);
       this.art?.style.setProperty('--dreh', `${mx * 70}deg`);
     }
     if (motion.live) h |= FAIR_HELD.sensor;

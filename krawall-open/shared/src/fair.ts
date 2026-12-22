@@ -90,10 +90,10 @@ export const FAIR_GAMES: readonly GameInfo[] = [
   },
   {
     id: 'rennen',
-    name: 'Seifenkisten-Rennen',
-    goal: 'Den Berg hinunter, so schnell es geht. Rempeln ist erlaubt.',
-    how: 'Handy quer halten und wie ein Lenkrad drehen. „Driften“ in Kurven gibt danach Schub.',
-    howTouch: 'Links und rechts tippen lenkt. „Driften“ in Kurven gibt danach Schub.',
+    name: 'Karacho-Karts',
+    goal: 'Drei Runden um die Insel. Lange Drifts geben Schub: erst blau, dann orange, dann pink.',
+    how: 'Handy quer wie ein Lenkrad drehen. „Driften“ halten und einlenken, gegenlenken macht den Bogen weiter.',
+    howTouch: 'Links lenken. „Driften“ halten und einlenken, gegenlenken macht den Bogen weiter. In der Luft: Kunststück!',
     tint: '#f7a90f',
   },
   {

@@ -55,7 +55,7 @@ grassMat.onBeforeCompile = (s) => {
     float wind=sin(zeit*1.9+o.x*.55+o.z*.4)*.5+sin(zeit*3.7+o.x*1.7)*.2+.35;
     transformed.x+=wind*halm*halm*.16; transformed.z+=wind*halm*halm*.07;`,
   );
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(.62,.72,.62),vec3(1.22,1.2,.98),vH);');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(.74,.8,.7),vec3(1.25,1.2,.95),vH);');
 };
 
 /** Grasbüschel an den genannten Stellen. Dicht nur in der Nähe des Geschehens setzen. */

@@ -1,10 +1,10 @@
-// Seifenkisten-Rennen: den Berg hinunter, mit Rempeln, Driften und Unfug-Paketen. Gas gibt die Schwerkraft.
+// Karacho-Karts: drei Runden über die Insel, mit Rempeln, Driften und Unfug-Paketen. Gas geben die Karts von selbst.
 
 import { clamp } from '@krawall/shared';
 import type { PlayerId } from '@krawall/shared';
 import { MiniGame, idle } from './MiniGame';
 import type { FairInput, PadInfo, Slot } from './MiniGame';
-import { EDGE, FINISH, ROAD, SHEEP, START, THINGS, sheepD, trackAt } from './track';
+import { EDGE, FINISH, LAP, LAPS, ROAD, SHEEP, START, THINGS, gap, sheepD, trackAt } from './track';
 
 export type RaceItem = 'pumpe' | 'seife' | 'gans' | 'schirm';
 export const RACE_ITEMS: Record<RaceItem, string> = { pumpe: 'Luftpumpe', seife: 'Seife', gans: 'Wildgans', schirm: 'Schirm' };
@@ -19,8 +19,11 @@ export interface Kart {
   /** Höhe über der Strecke (Sprung). */
   y: number;
   st: number;
+  /** Driftrichtung (0 = nicht) und Ladung für den Schub danach. */
   drift: number;
   charge: number;
+  /** Restzeit eines Kunststücks in der Luft. */
+  trick: number;
   boost: number;
   /** Restzeit des Drehers. */
   spin: number;
@@ -41,14 +44,20 @@ export interface RaceState {
   closing: number;
 }
 
-const BASE = 15.5;
-const TIME_LIMIT = 150;
+const BASE = 20.5;
+const TIME_LIMIT = 200;
+/** Ab dieser Ladung gibt es Schub: Stufe → [Ladung, Schubdauer]. */
+export const TURBO: readonly [number, number][] = [[0.75, 0.75], [1.6, 1.4], [2.7, 2.2]];
+export const turboStage = (charge: number): number => TURBO.filter(([c]) => charge >= c).length;
+
+/** In welcher Runde ist man (1 … LAPS)? */
+export const lapOf = (s: number): number => clamp(Math.floor((s - START) / LAP) + 1, 1, LAPS);
 
 export class Rennen extends MiniGame<RaceState> {
   readonly id = 'rennen';
   state: RaceState;
   private count = 0;
-  private readonly m = new Map<PlayerId, { vd: number; vy: number; hurt: number; hits: number; skill: number; line: number; think: number; drift: number; use: number }>();
+  private readonly m = new Map<PlayerId, { vd: number; vy: number; hurt: number; hits: number; skill: number; line: number; think: number; drift: number; use: number; held: boolean }>();
   private readonly geese: { n: number; s: number; d: number; by: PlayerId; to: PlayerId | null; life: number }[] = [];
 
   constructor(slots: Slot[], seed: number) {
@@ -56,9 +65,9 @@ export class Rennen extends MiniGame<RaceState> {
     const order = this.shuffled(slots);
     this.state = {
       t: 0, soaps: [], geese: [], gone: {}, closing: 0,
-      p: order.map((s, i) => ({ id: s.id, s: START - Math.floor(i / 4) * 3.2, d: (i % 4) * 2.2 - 3.3, a: 0, v: 0, y: 0, st: 0, drift: 0, charge: 0, boost: 0, spin: 0, shield: 0, item: null, fin: 0, rank: i + 1 })),
+      p: order.map((s, i) => ({ id: s.id, s: START - 3 - Math.floor(i / 2) * 3.4, d: (i % 2) * 4.4 - 2.2 + (Math.floor(i / 2) % 2) * 1.1 - 0.5, a: 0, v: 0, y: 0, st: 0, drift: 0, charge: 0, trick: 0, boost: 0, spin: 0, shield: 0, item: null, fin: 0, rank: i + 1 })),
     };
-    for (const s of slots) this.m.set(s.id, { vd: 0, vy: 0, hurt: 0, hits: 0, skill: this.range(0.93, 1.0), line: this.range(-2, 2), think: 0, drift: 0, use: 0 });
+    for (const s of slots) this.m.set(s.id, { vd: 0, vy: 0, hurt: 0, hits: 0, skill: this.range(0.93, 1.0), line: this.range(-2, 2), think: 0, drift: 0, use: 0, held: false });
   }
 
   step(dt: number, input: (id: PlayerId) => FairInput): void {
@@ -74,7 +83,7 @@ export class Rennen extends MiniGame<RaceState> {
     this.rub();
     this.gooseStep(dt);
     s.soaps = s.soaps.filter((q) => {
-      const hit = s.p.find((k) => k.y < 0.4 && k.spin <= 0 && Math.abs(k.s - q.s) < 1.1 && Math.abs(k.d - q.d) < 0.95);
+      const hit = s.p.find((k) => k.y < 0.4 && k.spin <= 0 && Math.abs(gap(k.s, q.s)) < 1.2 && Math.abs(k.d - q.d) < 1);
       if (hit) this.hurt(hit, 'flutsch');
       return !hit;
     });
@@ -83,7 +92,7 @@ export class Rennen extends MiniGame<RaceState> {
 
     const done = s.p.filter((k) => k.fin > 0).length;
     if (done > 0) {
-      if (s.closing === 0) s.closing = 20;
+      if (s.closing === 0) s.closing = 25;
       s.closing = Math.max(0.01, s.closing - dt);
     }
     const human = this.slots.filter((q) => !q.bot).map((q) => q.id);
@@ -100,7 +109,10 @@ export class Rennen extends MiniGame<RaceState> {
     k.shield = Math.max(0, k.shield - dt);
     const done = k.fin > 0;
     const steer = done ? clamp(-k.d * 0.3 - k.a * 2, -1, 1) : clamp(inp.mx, -1, 1);
-    k.st += (steer - k.st) * Math.min(1, dt * 10);
+    k.st += (steer - k.st) * Math.min(1, dt * 13);
+    k.trick = Math.max(0, k.trick - dt);
+    const press = inp.a && !m.held;
+    m.held = inp.a;
     const off = Math.abs(k.d) > ROAD;
     const air = k.y > 0.05;
 
@@ -111,48 +123,75 @@ export class Rennen extends MiniGame<RaceState> {
       k.charge = 0;
     }
     // Driften: enger in die Kurve, und beim Loslassen gibt es Schub.
-    const hold = inp.a && !done && k.spin <= 0 && k.v > 7;
-    if (hold && k.drift === 0 && Math.abs(steer) > 0.25 && !air) k.drift = Math.sign(steer);
+    const hold = inp.a && !done && k.spin <= 0 && k.v > 8;
+    if (press && !done && k.spin <= 0) {
+      if (air && k.trick <= 0) {
+        // Kunststück in der Luft: gibt Schub bei der Landung.
+        k.trick = 0.55;
+        m.drift = 1;
+        this.emit('trick', this.at(k), k.id);
+        this.buzz.push({ id: k.id, k: 'pickup' });
+      } else if (!air && k.v > 8) {
+        // Der kleine Hüpfer, mit dem der Drift beginnt
+        m.vy = 2.6;
+        k.y = 0.02;
+      }
+    }
+    if (hold && k.drift === 0 && Math.abs(steer) > 0.2) {
+      k.drift = Math.sign(steer);
+      k.charge = 0;
+      this.emit('quietsch', this.at(k), k.id);
+    }
     if (k.drift !== 0 && !hold) {
-      if (k.charge > 0.7) {
-        k.boost = Math.max(k.boost, k.charge > 1.6 ? 1.3 : 0.7);
-        this.emit('schub', this.at(k), k.id);
+      const stage = turboStage(k.charge);
+      if (stage > 0 && k.spin <= 0) {
+        k.boost = Math.max(k.boost, TURBO[stage - 1][1]);
+        this.emit('schub', this.at(k), k.id, stage);
+        this.buzz.push({ id: k.id, k: 'shot' });
       }
       k.drift = 0;
       k.charge = 0;
     }
-    if (k.drift !== 0) k.charge = Math.min(2, k.charge + dt * (0.6 + 0.5 * Math.abs(steer)));
+    if (k.drift !== 0 && k.y < 0.3) {
+      const before = turboStage(k.charge);
+      k.charge = Math.min(3, k.charge + dt * (0.72 + 0.4 * Math.max(0, steer * k.drift)));
+      if (turboStage(k.charge) > before) this.buzz.push({ id: k.id, k: 'tap' });
+    }
 
     // Tempo: Gefälle hilft, Wiese bremst, wer hinten liegt, bekommt Rückenwind.
-    let want = BASE + here.slope * 26 + clamp((lead - k.s) / 55, 0, 1.6);
+    let want = BASE + clamp(here.slope * 20, -1.5, 2.5) + clamp((lead - k.s) / 45, 0, 2.2) - (k.drift !== 0 ? 0.6 : 0);
     const bot = this.slots.find((q) => q.id === k.id)!.bot;
     if (bot) want *= m.skill;
-    if (off && k.boost <= 0) want = 8.5;
-    if (k.boost > 0) want += 8;
+    if (off && k.boost <= 0) want = 10.5;
+    if (k.boost > 0) want += 8.5;
     if (inp.b && !done) want = 4;
     if (done) want = 9;
-    if (k.spin <= 0) k.v += (want - k.v) * Math.min(1, dt * (k.boost > 0 ? 3 : k.v > want ? 1.6 : 0.75));
+    if (k.spin <= 0) k.v += (want - k.v) * Math.min(1, dt * (k.boost > 0 ? 3.4 : k.v > want ? 1.4 : 1.05));
 
     const grip = Math.min(1, k.v / 6);
-    let yaw = k.st * 1.3 * grip;
-    if (k.drift !== 0) yaw = (k.drift * 1.15 + k.st * 0.95) * grip;
-    if (air) yaw *= 0.3;
-    // Die Kiste zieht von selbst halb mit der Kurve mit, damit man nicht ständig voll einlenken muss.
-    k.a += (yaw - here.k * k.v * 0.5) * dt;
-    k.a -= k.a * dt * (k.drift !== 0 ? 0.5 : 1.7);
-    k.a = clamp(k.a, -0.95, 0.95);
+    let yaw = k.st * 1.55 * grip;
+    // Im Drift zieht das Kart in die Kurve. Hineinlenken macht sie eng, Gegenlenken macht sie weit – voll dagegen
+    // fährt das Kart sogar nach aussen, ohne dass der Drift abreisst.
+    if (k.drift !== 0) yaw = (k.drift * 0.8 + k.st * 1.25) * grip;
+    if (air && k.y > 0.4) yaw *= 0.35;
+    // Eine leichte Hilfe: Das Kart nimmt einen Teil der Kurve von selbst mit und richtet sich beim Loslassen aus.
+    const ds = (Math.cos(k.a) * k.v) / clamp(1 - here.k * k.d, 0.6, 1.6);
+    k.a += (yaw - here.k * ds * (k.drift !== 0 ? 0.85 : 0.68)) * dt;
+    k.a -= k.a * dt * (k.drift !== 0 ? 0.25 : 1.5 - Math.abs(k.st) * 0.9);
+    k.a = clamp(k.a, -1.1, 1.1);
     m.vd *= Math.exp(-4 * dt);
-    const slip = k.drift !== 0 ? -k.drift * 0.9 : 0;
-    k.d += (Math.sin(k.a) * k.v + m.vd + slip) * dt;
+    k.d += (Math.sin(k.a) * k.v + m.vd) * dt;
     const s0 = k.s;
-    k.s = Math.min(k.s + (Math.cos(k.a) * k.v * dt) / clamp(1 - here.k * k.d, 0.7, 1.4), FINISH + 26);
+    k.s = Math.min(k.s + ds * dt, FINISH + 60);
+    const lap = (s: number) => Math.floor((s - START) / LAP);
+    if (!done && lap(k.s) > lap(s0) && k.s > START + 5 && k.s < FINISH - 5) this.emit('runde', this.at(k), k.id, lap(k.s) + 1);
     if (Math.abs(k.d) > EDGE) {
       k.d = Math.sign(k.d) * EDGE;
       if (Math.sign(k.a) === Math.sign(k.d)) {
         if (Math.abs(k.a) > 0.2) {
           this.emit('zaun', this.at(k), k.id);
           this.buzz.push({ id: k.id, k: 'hit' });
-          k.v *= 0.8;
+          k.v *= 0.72;
         }
         k.a *= -0.35;
         k.drift = 0;
@@ -164,15 +203,16 @@ export class Rennen extends MiniGame<RaceState> {
       m.vy -= 15 * dt;
       k.y = Math.max(0, k.y + m.vy * dt);
       if (k.y === 0) {
+        if (m.vy < -4) this.emit('rumms', this.at(k), k.id);
         m.vy = 0;
-        k.boost = Math.max(k.boost, 0.45);
-        this.emit('rumms', this.at(k), k.id);
+        if (m.drift > 0) k.boost = Math.max(k.boost, 1.1);
+        m.drift = 0;
       }
     }
     if (k.y < 0.5) this.touch(k, s0);
 
     SHEEP.forEach((q, i) => {
-      if (k.y < 0.8 && k.spin <= 0 && m.hurt <= 0 && Math.abs(k.s - q.s) < 1.3 && Math.abs(k.d - sheepD(i, s.t)) < 1.1) this.hurt(k, 'maeh');
+      if (k.y < 0.8 && k.spin <= 0 && m.hurt <= 0 && Math.abs(gap(k.s, q.s)) < 1.4 && Math.abs(k.d - sheepD(i, s.t)) < 1.15) this.hurt(k, 'maeh');
     });
 
     if (!done && k.item && inp.ev.some((e) => e.e === 'item' || e.e === 'b' || e.e === 'shake')) this.use(k);
@@ -192,11 +232,12 @@ export class Rennen extends MiniGame<RaceState> {
     const s = this.state;
     const m = this.m.get(k.id)!;
     THINGS.forEach((t, i) => {
-      if (t.s < s0 - 1.4 || t.s > k.s + 1.2) return;
+      const g = gap(k.s, t.s);
+      if (g > 1.2 || g < s0 - k.s - 1.4) return;
       const dd = Math.abs(t.d - k.d);
       switch (t.k) {
         case 'paket':
-          if (dd < 1.05 && !(i in s.gone)) {
+          if (dd < 1.2 && !(i in s.gone)) {
             s.gone[i] = 4;
             this.emit('paket', this.at(t), k.id);
             if (!k.item && k.fin === 0) {
@@ -215,9 +256,9 @@ export class Rennen extends MiniGame<RaceState> {
           if (dd < 1.5 && k.boost <= 0) k.v = Math.min(k.v, Math.max(7, k.v * 0.95));
           break;
         case 'rampe':
-          if (dd < 1.7 && k.y === 0 && m.vy <= 0 && k.v > 6) {
-            m.vy = 6.4;
-            k.y = 0.06;
+          if (dd < 1.9 && k.y < 0.25 && m.vy <= 2.7 && k.v > 6) {
+            m.vy = 8.2;
+            k.y = Math.max(k.y, 0.26);
             this.emit('hopp', this.at(k), k.id);
           }
           break;
@@ -306,7 +347,7 @@ export class Rennen extends MiniGame<RaceState> {
         const b = list[j];
         const ds = b.s - a.s;
         const dd = b.d - a.d;
-        if (Math.abs(ds) > 1.9 || Math.abs(dd) > 1.25 || Math.abs(a.y - b.y) > 0.8) continue;
+        if (Math.abs(ds) > 1.9 || Math.abs(dd) > 1.3 || Math.abs(a.y - b.y) > 0.8) continue;
         const ma = this.m.get(a.id)!;
         const mb = this.m.get(b.id)!;
         if (Math.abs(ds) < 1.5) {
@@ -340,20 +381,26 @@ export class Rennen extends MiniGame<RaceState> {
     const ahead = trackAt(k.s + 9 + k.v * 0.5);
     if (m.think <= 0) {
       m.think = this.range(0.5, 1.4);
-      m.line = clamp(ahead.k * 70 + this.range(-1.6, 1.6), -3.4, 3.4);
+      m.line = clamp(ahead.k * 80 + this.range(-1.8, 1.8), -4, 4);
     }
     let goal = m.line;
     for (const t of THINGS) {
-      const ds = t.s - k.s;
+      const ds = gap(k.s, t.s);
       if (ds < 1 || ds > 20) continue;
       if ((t.k === 'heu' || t.k === 'matsch') && Math.abs(goal - t.d) < 1.8) goal = t.d + (goal >= t.d ? 2 : -2);
       if ((t.k === 'schub' || (t.k === 'paket' && !k.item)) && Math.abs(goal - t.d) < 2) goal = t.d;
     }
-    for (const q of s.soaps) if (q.s - k.s > 0 && q.s - k.s < 12 && Math.abs(goal - q.d) < 1.2) goal = q.d + (goal >= q.d ? 1.5 : -1.5);
+    for (const q of s.soaps) if (gap(k.s, q.s) > 0 && gap(k.s, q.s) < 14 && Math.abs(goal - q.d) < 1.2) goal = q.d + (goal >= q.d ? 1.5 : -1.5);
     goal = clamp(goal, -ROAD + 0.7, ROAD - 0.7);
-    const wantA = clamp((goal - k.d) * 0.16, -0.4, 0.4);
-    out.mx = clamp((wantA - k.a) * 3 + ahead.k * k.v * 0.38, -1, 1);
-    out.a = Math.abs(ahead.k) > 0.022 && k.v > 10 && Math.sign(out.mx) === Math.sign(ahead.k) && k.charge < 1.7;
+    const wantA = clamp((goal - k.d) * 0.13, -0.4, 0.4);
+    const here = trackAt(k.s + k.v * 0.12);
+    out.mx = clamp((wantA - k.a) * 3 + here.k * k.v * 0.24, -1, 1);
+    // Driften, solange die Kurve reicht; loslassen, sobald sie aufgeht.
+    const corner = Math.abs(here.k) > 0.024 && Math.abs(ahead.k) > 0.014 && Math.sign(here.k) === Math.sign(ahead.k);
+    if (k.drift !== 0) {
+      out.a = corner && k.charge < 2.8 && Math.sign(here.k) === k.drift;
+      out.mx = clamp(((wantA - k.a) * 3.2 + here.k * k.v * 0.85 - k.drift * 0.8) / 1.25, -1, 1);
+    } else out.a = (corner && k.v > 12 && m.skill > 0.95 && Math.sign(out.mx) === Math.sign(here.k)) || (k.y > 0.9 && k.trick <= 0);
     if (k.item && m.use <= 0) {
       m.use = this.range(1, 3);
       if (this.rnd() < 0.6) out.ev.push({ e: 'item' });
@@ -364,7 +411,7 @@ export class Rennen extends MiniGame<RaceState> {
   pad(id: PlayerId): PadInfo {
     const k = this.state.p.find((q) => q.id === id);
     if (!k) return {};
-    return { big: k.fin > 0 ? `Platz ${k.rank}!` : `Platz ${k.rank}`, small: k.fin > 0 ? 'Im Ziel' : `Noch ${Math.max(0, Math.round(FINISH - k.s))} m`, a: k.charge / 1.6, item: k.item ? RACE_ITEMS[k.item] : null, off: k.fin > 0 };
+    return { big: k.fin > 0 ? `Platz ${k.rank}!` : `Platz ${k.rank}`, small: k.fin > 0 ? 'Im Ziel' : `Runde ${lapOf(k.s)} von ${LAPS}`, a: k.drift !== 0 ? k.charge / 2.7 : 1, item: k.item ? RACE_ITEMS[k.item] : null, off: k.fin > 0 };
   }
 
   result() {

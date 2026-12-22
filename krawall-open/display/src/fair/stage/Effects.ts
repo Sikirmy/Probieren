@@ -145,8 +145,10 @@ export class Effects {
 
   update(dt: number): void {
     const { m } = this;
+    let alive = false;
     this.bits.forEach((b, i) => {
       if (b.life <= 0) return;
+      alive = true;
       b.life -= dt;
       b.vy -= b.g * dt;
       b.x += b.vx * dt;
@@ -163,6 +165,7 @@ export class Effects {
       this.mesh.setMatrixAt(i, m);
     });
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.visible = alive;
     let any = false;
     for (let i = 0; i < M; i++) {
       if (this.blobLife[i] <= 0) continue;
@@ -173,6 +176,7 @@ export class Effects {
       m.makeScale(s, p.flat ? s * 0.09 : s * 0.8, s).setPosition(p.x, p.y, p.z);
       this.blobs.setMatrixAt(i, m);
     }
+    this.blobs.visible = any;
     if (any) this.blobs.instanceMatrix.needsUpdate = true;
     for (const w of [...this.words]) {
       w.life -= dt;

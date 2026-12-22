@@ -3,7 +3,7 @@ import type { GameId } from '@krawall/shared';
 import { GAMES } from '../src/fair/games';
 import { idle } from '../src/fair/games/MiniGame';
 import type { FairInput, MiniGame } from '../src/fair/games/MiniGame';
-import { FINISH, TRACK_LEN, onTrack } from '../src/fair/games/track';
+import { EDGE, FINISH, LAP, LAPS, ROAD, START, TRACK, onTrack } from '../src/fair/games/track';
 import type { Sumo } from '../src/fair/games/sumo';
 import type { Tennis } from '../src/fair/games/tennis';
 import type { Tomaten } from '../src/fair/games/tomaten';
@@ -40,7 +40,7 @@ function finite(v: unknown): boolean {
 }
 
 describe('Jedes Minispiel läuft mit Bots bis zum Ende', () => {
-  const max: Record<GameId, number> = { sumo: 190, tennis: 240, tomaten: 125, rennen: 151, duell: 130, kellner: 96 };
+  const max: Record<GameId, number> = { sumo: 190, tennis: 240, tomaten: 125, rennen: 201, duell: 130, kellner: 96 };
   for (const id of Object.keys(GAMES) as GameId[]) {
     for (const n of [2, 3, 4, 8]) {
       it(`${id} mit ${n} Bots`, () => {
@@ -159,23 +159,62 @@ describe('Tomatenschlacht', () => {
   });
 });
 
-describe('Seifenkisten-Rennen', () => {
-  it('die Strecke ist lang genug, führt bergab und kreuzt sich nicht', () => {
-    expect(TRACK_LEN).toBeGreaterThan(1000);
-    expect(onTrack(FINISH, 0).y).toBeLessThan(onTrack(0, 0).y - 60);
-    for (let i = 0; i < TRACK_LEN; i += 12) {
-      for (let j = i + 90; j < TRACK_LEN; j += 12) {
-        const a = onTrack(i, 0);
-        const b = onTrack(j, 0);
-        expect(Math.hypot(a.x - b.x, a.z - b.z), `${i} und ${j}`).toBeGreaterThan(34);
+describe('Karacho-Karts', () => {
+  it('der Rundkurs schliesst sich, ist fahrbar und kommt sich selbst nicht zu nah', () => {
+    expect(LAP).toBeGreaterThan(600);
+    const [a, b] = [onTrack(0, 0), onTrack(LAP - 0.01, 0)];
+    expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(0.1);
+    for (const p of TRACK) expect(Math.abs(p.k)).toBeLessThan(1 / (EDGE + 3));
+    for (let i = 0; i < LAP; i += 10) {
+      for (let j = i + 90; j < Math.min(LAP, i + LAP - 90); j += 10) {
+        const [p, q] = [onTrack(i, 0), onTrack(j, 0)];
+        expect(Math.hypot(p.x - q.x, p.z - q.z), `${i} und ${j}`).toBeGreaterThan(EDGE * 2 + 8);
       }
     }
   });
-  it('wer nicht lenkt, kommt trotzdem ins Ziel, aber hinter den Bots', () => {
+  it('wer nicht lenkt, kommt trotzdem herum, aber hinter den Bots', () => {
     const g = make<Rennen>('rennen', 1, 3);
-    run(g, 151, () => idle(), 1);
-    expect(g.state.p.find((k) => k.id === 'p0')!.s).toBeGreaterThan(FINISH * 0.8);
+    run(g, 201, () => idle(), 1);
+    expect(g.state.p.find((k) => k.id === 'p0')!.s).toBeGreaterThan(START + LAP);
     expect(g.result().ranks[0]).not.toEqual(['p0']);
+  });
+  it('Bots fahren alle drei Runden zügig zu Ende und driften dabei', () => {
+    const g = make<Rennen>('rennen', 0, 4);
+    let drift = 0;
+    let off = 0;
+    let n = 0;
+    const turbo: Record<number, number> = {};
+    for (let i = 0; i < 201 * 60 && !g.over; i++) {
+      g.step(DT, (id) => g.bot(id, DT));
+      for (const e of g.fx) if (e.k === 'schub' && e.v) turbo[e.v] = (turbo[e.v] ?? 0) + 1;
+      g.fx = [];
+      for (const k of g.state.p) {
+        n++;
+        if (k.drift) drift++;
+        if (Math.abs(k.d) > ROAD) off++;
+      }
+    }
+    const best = Math.min(...g.state.p.map((k) => k.fin || 999));
+    if (process.env.ZEIG) console.log('Runden', LAPS, 'Bestzeit', best, g.state.p.map((k) => k.fin), 'Turbos', JSON.stringify(turbo), 'Drift', drift / n, 'neben der Bahn', off / n);
+    expect(best).toBeLessThan(135);
+    expect(Object.values(turbo).reduce((a, b) => a + b, 0)).toBeGreaterThan(12);
+    expect(off / n).toBeLessThan(0.12);
+  });
+  it('im Drift lenkt Gegensteuern wirklich nach aussen', () => {
+    const turn = (mx: number) => {
+      const g = make<Rennen>('rennen', 1, 0);
+      for (let i = 0; i < 600 && g.state.p[0].v < 14; i++) g.step(DT, () => idle());
+      const k = g.state.p[0];
+      for (let i = 0; i < 12; i++) g.step(DT, () => ({ ...idle(), mx: 1, a: true }));
+      expect(k.drift).toBe(1);
+      const from = k.a;
+      for (let i = 0; i < 24; i++) g.step(DT, () => ({ ...idle(), mx, a: true }));
+      expect(k.drift, 'der Drift reisst nicht ab').toBe(1);
+      return k.a - from;
+    };
+    expect(turn(1)).toBeGreaterThan(0.3);
+    expect(turn(-1)).toBeLessThan(-0.05);
+    expect(turn(0)).toBeGreaterThan(0.05);
   });
 });
 

@@ -12,7 +12,7 @@ import { VIEWS } from './views';
 import { PlatzView } from './views/PlatzView';
 import type { View } from './views/View';
 
-const MODELS = ['szene', 'requisiten', 'fern', 'seifenkiste_leicht', 'lotte_leicht', 'bruno_leicht', 'kofi_leicht', 'gerda_leicht'];
+const MODELS = ['szene', 'requisiten', 'fern', 'kart_leicht', 'lotte_leicht', 'bruno_leicht', 'kofi_leicht', 'gerda_leicht'];
 
 export class Show {
   readonly stage: Stage;

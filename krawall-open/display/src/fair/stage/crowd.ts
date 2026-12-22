@@ -28,15 +28,15 @@ function bouncy(color = '#ffffff'): THREE.MeshLambertMaterial {
 }
 
 const parts = (() => {
-  const body = new THREE.CapsuleGeometry(0.19, 0.24, 4, 10).translate(0, 0.3, 0);
-  const arms = [-1, 1].map((s) => new THREE.CapsuleGeometry(0.055, 0.2, 3, 6).rotateZ(s * 0.7).translate(s * 0.24, 0.42, 0.04));
-  const head = new THREE.SphereGeometry(0.23, 14, 10).scale(1, 0.95, 0.95).translate(0, 0.76, 0);
-  const nose = new THREE.SphereGeometry(0.035, 6, 5).translate(0, 0.74, 0.23);
-  const hands = [-1, 1].map((s) => new THREE.SphereGeometry(0.06, 7, 5).translate(s * 0.34, 0.54, 0.04));
-  const hair = new THREE.SphereGeometry(0.25, 12, 8, 0, 6.29, 0, 1.45).rotateX(-0.45).translate(0, 0.79, -0.02);
-  const bun = new THREE.SphereGeometry(0.09, 8, 6).translate(0, 1.03, -0.06);
-  const eyes = [-1, 1].map((s) => new THREE.SphereGeometry(0.04, 7, 6).translate(s * 0.085, 0.79, 0.205));
-  const mouth = new THREE.SphereGeometry(0.05, 8, 5).scale(1.2, 0.7, 0.4).translate(0, 0.66, 0.205);
+  const body = new THREE.CapsuleGeometry(0.19, 0.24, 2, 8).translate(0, 0.3, 0);
+  const arms = [-1, 1].map((s) => new THREE.CylinderGeometry(0.05, 0.06, 0.28, 5, 1, true).rotateZ(s * 0.7).translate(s * 0.24, 0.42, 0.04));
+  const head = new THREE.SphereGeometry(0.23, 10, 7).scale(1, 0.95, 0.95).translate(0, 0.76, 0);
+  const nose = new THREE.SphereGeometry(0.035, 5, 3).translate(0, 0.74, 0.23);
+  const hands = [-1, 1].map((s) => new THREE.SphereGeometry(0.06, 5, 4).translate(s * 0.34, 0.54, 0.04));
+  const hair = new THREE.SphereGeometry(0.25, 9, 5, 0, 6.29, 0, 1.45).rotateX(-0.45).translate(0, 0.79, -0.02);
+  const bun = new THREE.SphereGeometry(0.09, 6, 4).translate(0, 1.03, -0.06);
+  const eyes = [-1, 1].map((s) => new THREE.SphereGeometry(0.036, 6, 4).translate(s * 0.085, 0.79, 0.205));
+  const mouth = new THREE.SphereGeometry(0.05, 6, 3).scale(1.2, 0.7, 0.4).translate(0, 0.66, 0.205);
   return { body: mergeGeometries([body, ...arms]), head: mergeGeometries([head, nose, ...hands]), hair: mergeGeometries([hair, bun]), eyes: mergeGeometries([...eyes, mouth]) };
 })();
 const mats = { body: bouncy(), head: bouncy(), hair: bouncy(), eyes: bouncy('#2c1c22') };
@@ -47,6 +47,11 @@ const HAIR = ['#3a2620', '#7a4a2a', '#d9913c', '#f0d28a', '#c9502c', '#d8d8d8', 
 export function crowd(spots: Spot[], seed = 7): THREE.Group {
   const g = new THREE.Group();
   if (spots.length === 0) return g;
+  if (spots.length > 75) {
+    // Kleine Gruppen: Gezeichnet wird nur, wer im Bild ist.
+    for (let i = 0; i < spots.length; i += 60) g.add(crowd(spots.slice(i, i + 60), seed + i));
+    return g;
+  }
   const rnd = mulberry32(seed);
   const c = new THREE.Color();
   const m = new THREE.Matrix4();

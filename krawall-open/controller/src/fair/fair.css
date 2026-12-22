@@ -107,13 +107,11 @@ body.spielt, body.spielt * { touch-action: none; }
 .tomaten .zielen { position: absolute; left: 46%; right: 0; top: 0; bottom: 0; display: grid; place-items: center; padding-bottom: 46%; opacity: .8; }
 .tomaten .taste.c { right: calc(5% + 150px); bottom: calc(7% + 104px); }
 
-.rennen .lenkrad { position: absolute; left: 50%; top: 58%; width: min(40vh, 28vw); aspect-ratio: 1; translate: -50% -50%; rotate: var(--dreh, 0deg); border: 16px solid var(--papier); border-radius: 50%; box-shadow: 0 5px 0 rgb(51 35 46 / .3); }
+.rennen .stick { width: 44%; }
+.rennen .taste.a::before { background: var(--senf); }
+.rennen .lenkrad { position: absolute; left: 50%; top: 40%; opacity: .55; pointer-events: none; width: min(30vh, 16vw); aspect-ratio: 1; translate: -50% -50%; rotate: var(--dreh, 0deg); border: 16px solid var(--papier); border-radius: 50%; box-shadow: 0 5px 0 rgb(51 35 46 / .3); }
 .rennen .lenkrad i { position: absolute; left: 0; right: 0; top: 42%; height: 16%; background: var(--papier); }
 .rennen .lenkrad i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
-.taste.links, .taste.rechts { bottom: 9%; width: 21%; height: 64%; border-radius: 30px; font-size: 2.2rem; }
-.taste.links { left: 2%; }
-.taste.rechts { left: 25%; }
-.rennen:has(.links) .lenkrad { display: none; }
 
 .duell .taste.gross { inset: 14% 8% 8%; width: auto; height: auto; border-radius: 40px; font-size: clamp(2rem, 9vw, 4.2rem); }
 .duell .taste.gross::before { background: var(--papier); transform: none; }

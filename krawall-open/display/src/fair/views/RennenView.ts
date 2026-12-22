@@ -1,21 +1,24 @@
-// Seifenkisten-Rennen: ein langer Bergrücken in den Wolken. Eine Kachel pro Person vor diesem Bildschirm.
+// Karacho-Karts: ein Rundkurs um die Insel. Eine Kachel pro Person vor diesem Bildschirm.
 
 import * as THREE from 'three';
-import { angleDiff, mulberry32 } from '@krawall/shared';
+import { angleDiff } from '@krawall/shared';
 import type { FairFx, PlayerId } from '@krawall/shared';
-import { EDGE, FINISH, ROAD, SHEEP, START, THINGS, TRACK_LEN, onTrack, sheepD, trackAt } from '../games/track';
+import { LAPS, ROAD, SHEEP, START, THINGS, TRACK, inPlace, onTrack, sheepD } from '../games/track';
+import { lapOf, turboStage } from '../games/rennen';
 import type { Kart, RaceState } from '../games/rennen';
-import { bake, box, clouds, house, painted } from '../stage/build';
+import { box, painted } from '../stage/build';
+import { cheer } from '../stage/crowd';
+import { Island } from '../stage/racetrack';
 import { Figure } from '../stage/Figure';
-import { finish, onlySymbol, paint } from '../stage/Stage';
+import { onlySymbol, paint } from '../stage/Stage';
 import type { Spot, Tile } from '../stage/Stage';
 import { FAIR_COLORS } from '@krawall/shared';
 import { View, damp, node, setText } from './View';
 import type { ViewInit } from './View';
 
-const SIZE = 0.82;
-/** Randstein, abwechselnd rot und hell. */
-const CURB = '#fff0d2';
+const SIZE = 0.95;
+/** Funkenfarbe je Schubstufe: Staub, blau, orange, pink. */
+const SPARKS = [['#f3dfbf'], ['#39c8ff', '#c9f4ff'], ['#ff8a1f', '#ffe08a'], ['#ff4fc3', '#ffd0f2']];
 
 interface Cart {
   root: THREE.Group;
@@ -23,6 +26,14 @@ interface Cart {
   driver: Figure;
   umbrella: THREE.Object3D;
   spin: number;
+  /** Gedämpfte Schräglage, Drehung und Federung. */
+  slide: number;
+  roll: number;
+  squash: number;
+  air: boolean;
+  turn: number;
+  steering: THREE.Object3D;
+  flames: THREE.Mesh[];
 }
 
 interface Seat {
@@ -31,6 +42,10 @@ interface Seat {
   yaw: number;
   shadow: THREE.Vector3;
   place: HTMLElement;
+  lap: HTMLElement;
+  speed: HTMLElement;
+  call: number;
+  callText: string;
   item: HTMLElement;
   note: HTMLElement;
   bar: HTMLElement;
@@ -44,64 +59,16 @@ export class RennenView extends View<RaceState> {
   private readonly geese: THREE.Object3D[] = [];
   private seats: Seat[] = [];
   private map: { dots: Map<PlayerId, HTMLElement> } | null = null;
+  private readonly island: Island;
   private readonly over = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
 
   constructor(init: ViewInit) {
     super(init);
-    this.stage.mood({ fog: ['#f9e6c8', 60, 230] });
-    this.stage.shadowArea(17);
-    this.ground();
+    this.stage.mood({ sunFrom: [-11, 13, -8], fog: ['#c9e8ea', 90, 420] });
+    this.stage.shadowArea(24);
+    this.island = new Island(this.stage, this.local.length > 2 ? 28 : 48);
+    this.group.add(this.island.group);
     this.things();
-    this.scenery();
-  }
-
-  /** Strasse, Wiese und Felsflanken als ein Band pro Abschnitt. */
-  private ground(): void {
-    const across: [number, number, string][] = [
-      [-14, -9, '#8d5d44'], [-12.5, -3.4, '#a87350'], [-11.6, -0.7, '#7fae4d'], [-9, 0.12, '#8fc25a'], [-EDGE, 0, '#98cb61'], [-ROAD - 0.3, 0.02, '#a5d36c'], [-ROAD - 0.3, 0.05, CURB], [-ROAD + 0.2, 0.05, CURB], [-ROAD + 0.2, 0.03, '#d9a56c'], [-1.6, 0.03, '#e2b27a'], [1.6, 0.03, '#e2b27a'],
-      [ROAD - 0.2, 0.03, '#d9a56c'], [ROAD - 0.2, 0.05, CURB], [ROAD + 0.3, 0.05, CURB], [ROAD + 0.3, 0.02, '#a5d36c'], [EDGE, 0, '#98cb61'], [9, 0.12, '#8fc25a'], [11.6, -0.7, '#7fae4d'], [12.5, -3.4, '#a87350'], [14, -9, '#8d5d44'],
-    ];
-    const c = new THREE.Color();
-    const STEP = 2;
-    const CHUNK = 80;
-    for (let from = -40; from < TRACK_LEN; from += CHUNK) {
-      const pos: number[] = [];
-      const col: number[] = [];
-      const idx: number[] = [];
-      const n = CHUNK / STEP;
-      for (let i = 0; i <= n; i++) {
-        const s = Math.min(from + i * STEP, TRACK_LEN);
-        across.forEach(([d, y, color], j) => {
-          // Vor dem Start geht es gerade nach hinten weiter.
-          const p = onTrack(Math.max(0, s), d);
-          const back = Math.min(0, s);
-          const wob = Math.abs(d) > EDGE ? Math.sin(s * 0.13 + d) * (Math.abs(d) > 11 ? 1.1 : 0.25) : 0;
-          pos.push(p.x + Math.sin(p.a) * back, p.y + y + wob * (Math.abs(d) > 12 ? 0.8 : 0.3), p.z + Math.cos(p.a) * back);
-          c.set(color);
-          const road = Math.abs(d) < ROAD - 0.1;
-          if (road && Math.floor(s / 4) % 2 === 0) c.offsetHSL(0, 0, -0.025);
-          if (!road && Math.abs(d) > ROAD) c.offsetHSL(0, 0, Math.sin(s * 0.21 + d * 0.7) * 0.02);
-          if (color === CURB) c.set(Math.floor(s / 6) % 2 ? '#e5402f' : '#fff0d2');
-          col.push(c.r, c.g, c.b);
-          if (i > 0 && j > 0) {
-            const a = i * across.length + j;
-            const b = a - across.length;
-            idx.push(b - 1, a - 1, a, b - 1, a, b);
-          }
-        });
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      // Die Bahn läuft von Reihe zu Reihe nach vorn, rechts ist +d: Dreiecke zeigen nach oben.
-      const m = new THREE.Mesh(geo, finish('bemalt'));
-      (m.material as THREE.Material).side = THREE.DoubleSide;
-      m.receiveShadow = true;
-      m.userData.own = true;
-      this.group.add(m);
-    }
   }
 
   private spot(s: number, d: number, r = 0, size = 1, y = 0): Spot {
@@ -120,7 +87,7 @@ export class RennenView extends View<RaceState> {
         this.group.add(o);
         return o;
       };
-      if (t.k === 'heu') hay.push({ ...at, s: 1.75 });
+      if (t.k === 'heu') hay.push({ ...at, s: 2 });
       else if (t.k === 'paket') this.parcels.set(i, put(this.stage.prop('paket'), 0.2));
       else if (t.k === 'matsch') {
         const mud = painted(new THREE.CircleGeometry(1.55, 22), '#7d5237', { vary: 0.12, shadow: false });
@@ -147,21 +114,21 @@ export class RennenView extends View<RaceState> {
         }
         put(g, 0.06);
       } else if (t.k === 'rampe') {
-        const shape = new THREE.Shape([new THREE.Vector2(-1.6, 0), new THREE.Vector2(1.4, 0), new THREE.Vector2(1.4, 0.75)]);
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false });
-        geo.translate(0, 0, -1.7);
+        const shape = new THREE.Shape([new THREE.Vector2(-1.6, 0), new THREE.Vector2(1.6, 0), new THREE.Vector2(1.6, 0.95)]);
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 3.8, bevelEnabled: false });
+        geo.translate(0, 0, -1.9);
         geo.rotateY(-Math.PI / 2);
         const g = new THREE.Group();
         g.add(painted(geo, '#c98a55'));
         for (let k = 0; k < 4; k++) {
-          const s = box(3.3, 0.05, 0.3, k % 2 ? '#e5402f' : '#fff0d2', 0, 0.12 + k * 0.17, -1.05 + k * 0.68);
-          s.rotation.x = -0.245;
+          const s = box(3.7, 0.05, 0.36, k % 2 ? '#e5402f' : '#fff0d2', 0, 0.16 + k * 0.2, -1.05 + k * 0.7);
+          s.rotation.x = -0.29;
           g.add(s);
         }
         put(g, 0.03);
       }
     });
-    this.chunks('heuballen', hay);
+    this.group.add(this.stage.many('heuballen', hay));
     SHEEP.forEach(() => {
       const q = this.stage.prop('schaf');
       q.scale.setScalar(1.25);
@@ -170,118 +137,35 @@ export class RennenView extends View<RaceState> {
     });
   }
 
-  /** Abschnittsweise bündeln, damit nur gezeichnet wird, was in der Nähe ist. */
-  private chunks(name: string, spots: Spot[], color?: string): void {
-    for (let i = 0; i < spots.length; i += 14) this.group.add(this.stage.many(name, spots.slice(i, i + 14), color));
-  }
-
-  private scenery(): void {
-    const rnd = mulberry32(11);
-    const trees: Record<string, Spot[]> = { baum: [], baum_rosa: [], tanne: [], busch: [] };
-    for (let s = 4; s < TRACK_LEN - 4; s += 5.5) {
-      for (const side of [-1, 1]) {
-        const kind = s > 700 ? (rnd() < 0.75 ? 'tanne' : 'baum') : rnd() < 0.3 ? 'baum_rosa' : rnd() < 0.72 ? 'baum' : 'busch';
-        if (rnd() < 0.78) trees[kind].push(this.spot(s + rnd() * 4, side * (8.4 + rnd() * 2.1), rnd() * 6, kind === 'busch' ? 0.9 + rnd() * 0.4 : 1.15 + rnd() * 0.6, -0.05));
-      }
-    }
-    for (const [k, list] of Object.entries(trees)) for (let i = 0; i < list.length; i += 6) this.group.add(this.stage.forest(k, list.slice(i, i + 6)));
-
-    // Zaun: Pfosten und Latten
-    const posts: THREE.Matrix4[] = [];
-    const rails: THREE.Matrix4[] = [];
-    const up = new THREE.Vector3(0, 1, 0);
-    for (let s = 0; s < TRACK_LEN - 3; s += 3) {
-      for (const side of [-1, 1]) {
-        const a = onTrack(s, side * (EDGE + 0.75));
-        const b = onTrack(s + 3, side * (EDGE + 0.75));
-        posts.push(new THREE.Matrix4().makeTranslation(a.x, a.y + 0.32, a.z));
-        const va = new THREE.Vector3(a.x, a.y + 0.48, a.z);
-        const vb = new THREE.Vector3(b.x, b.y + 0.48, b.z);
-        const len = va.distanceTo(vb);
-        const m = new THREE.Matrix4().lookAt(vb, va, up);
-        m.setPosition(va.lerp(vb, 0.5)).scale(new THREE.Vector3(1, 1, len));
-        rails.push(m);
-      }
-    }
-    for (const [list, geo, color] of [[posts, new THREE.BoxGeometry(0.16, 0.95, 0.16), '#fff0d2'], [rails, new THREE.BoxGeometry(0.07, 0.17, 1), '#f6dcae']] as const) {
-      for (let i = 0; i < list.length; i += 60) {
-        const part = list.slice(i, i + 60);
-        const inst = new THREE.InstancedMesh(painted(geo, color).geometry, finish('bemalt'), part.length);
-        part.forEach((m, k) => inst.setMatrixAt(k, m));
-        inst.castShadow = true;
-        this.group.add(inst);
-      }
-    }
-    const fixed = new THREE.Group();
-    for (const s of [START + 3.4, FINISH]) {
-      const arch = this.stage.prop('torbogen');
-      const p = onTrack(s, 0);
-      arch.position.set(p.x, p.y, p.z);
-      arch.rotation.y = p.a + Math.PI;
-      arch.scale.setScalar(1.08);
-      this.group.add(arch);
-      // Schachbrett auf der Strasse
-      for (let i = 0; i < 18; i++) {
-        for (let k = 0; k < 2; k++) {
-          const q = onTrack(s + k * 0.5, -4.34 + i * 0.51);
-          const tile = box(0.51, 0.02, 0.5, (i + k) % 2 ? '#33232e' : '#fffaf0', q.x, q.y + 0.05, q.z);
-          tile.castShadow = false;
-          tile.rotation.y = p.a;
-          fixed.add(tile);
-        }
-      }
-    }
-    // Wegweiser in scharfen Kurven, Häuser am Ziel
-    for (let s = 60; s < TRACK_LEN - 60; s += 38) {
-      const k = trackAt(s + 14).k;
-      if (Math.abs(k) < 0.02) continue;
-      const sign = this.stage.prop('wegweiser');
-      const at = this.spot(s, k > 0 ? -7.3 : 7.3, Math.PI);
-      sign.position.set(at.x, at.y!, at.z);
-      sign.rotation.y = at.r!;
-      sign.scale.set(k > 0 ? 1.6 : -1.6, 1.6, 1.6);
-      fixed.add(sign);
-    }
-    const walls = ['#fbe9c6', '#f3b8a0', '#f6cf8f', '#cfe3cf'];
-    for (let i = 0; i < 6; i++) {
-      const side = i % 2 ? 1 : -1;
-      const at = this.spot(FINISH - 26 + Math.floor(i / 2) * 8, side * 10.4, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-      const h = house(4.4, 3.8 + (i % 3) * 0.6, 3, walls[i % 4], i % 3 ? '#c9573a' : '#d3694a');
-      h.position.set(at.x, at.y!, at.z);
-      h.rotation.y = at.r!;
-      fixed.add(h);
-    }
-    this.group.add(bake(fixed));
-    const fans: Spot[] = [];
-    for (let i = 0; i < 9; i++) fans.push(this.spot(START - 8 + i * 3, i % 2 ? 8 : -8, i % 2 ? -Math.PI / 2 : Math.PI / 2, 1.3), this.spot(FINISH - 10 + i * 2.2, i % 2 ? 8 : -8, i % 2 ? -Math.PI / 2 : Math.PI / 2, 1.3));
-    this.group.add(this.stage.many('schaf', fans.filter((_, i) => i % 2 === 0)), this.stage.many('huhn', fans.filter((_, i) => i % 2 === 1).map((p) => ({ ...p, s: 1.8 }))));
-    const sky: [number, number, number, number][] = [];
-    for (let s = 0; s < TRACK_LEN; s += 34) {
-      const p = onTrack(s, (s / 34) % 2 < 1 ? -32 - rnd() * 20 : 32 + rnd() * 20);
-      sky.push([p.x, p.y - 12 + rnd() * 18, p.z, 3 + rnd() * 3]);
-    }
-    this.group.add(clouds(sky));
-  }
-
   private cart(id: PlayerId): Cart {
     const look = this.players.get(id)!;
     const color = FAIR_COLORS[look.color];
     const root = new THREE.Group();
-    const inner = this.stage.model('seifenkiste_leicht').scene.clone();
+    const inner = this.stage.model('kart_leicht').scene.clone();
     paint(inner, color.hex);
     onlySymbol(inner, color.symbol);
     root.add(inner);
     root.scale.setScalar(SIZE);
-    const driver = this.figure(id, 1.2);
+    const driver = this.figure(id, 1.15);
     driver.play('fahren', 0);
-    driver.root.position.set(0, 0.6 - driver.hips, -0.5);
+    driver.root.position.set(0, 0.56 - driver.hips, -0.42);
     root.add(driver.root);
     driver.tag(true, false, 0.9);
     const umbrella = this.stage.prop('schirm', color.hex);
     umbrella.position.set(0, 0.95, -0.7);
     root.add(umbrella);
+    const part = (n: string) => inner.getObjectByName(n) ?? inner.getObjectByName(`${n}_netz`)!;
+    const flames = [-1, 1].map((s) => {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.8, 10).rotateX(-Math.PI / 2 - 0.55), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: 0.92 }));
+      f.position.set(0.32 * s, 1.0, -1.58);
+      f.userData.own = true;
+      f.visible = false;
+      root.add(f);
+      return f;
+    });
     this.group.add(root);
-    const c: Cart = { root, wheels: ['rad_vl', 'rad_vr', 'rad_hl', 'rad_hr'].map((n) => inner.getObjectByName(n) ?? inner.getObjectByName(`${n}_netz`)!), driver, umbrella, spin: 0 };
+    const c: Cart = { root, wheels: ['rad_vl', 'rad_vr', 'rad_hl', 'rad_hr'].map(part), steering: part('lenkrad'), driver, umbrella, spin: 0, slide: 0, roll: 0, squash: 0, air: false, turn: 0, flames };
+    for (const w of c.wheels) w.rotation.order = 'YXZ';
     this.carts.set(id, c);
     return c;
   }
@@ -294,14 +178,25 @@ export class RennenView extends View<RaceState> {
       const t = nodes[i];
       t.style.setProperty('--c', this.hex(id));
       if (ids.length > 1) node('div', 'f-wer', t, this.name(id));
+      const speed = node('div', 'f-tempo', t);
       const place = node('div', 'f-platz', t);
+      const lap = node('div', 'f-runde', t);
       const item = node('div', 'f-item gross', t);
       const bar = node('i', '', node('div', 'f-drift', t));
       const note = node('div', 'f-ruf klein', t);
-      return { id, cam: new THREE.PerspectiveCamera(64, 1, 0.1, 600), yaw: NaN, shadow: new THREE.Vector3(), place, item, note, bar };
+      return { id, cam: new THREE.PerspectiveCamera(64, 1, 0.1, 900), yaw: NaN, shadow: new THREE.Vector3(), place, lap, speed, call: 0, callText: '', item, note, bar };
     });
-    // Streckenleiste: Wer ist wo?
-    const strip = node('div', 'f-strecke', this.hud);
+    // Kleine Karte: Wer ist wo?
+    const xs = TRACK.map((p) => p.x);
+    const zs = TRACK.map((p) => p.z);
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    // Von oben gesehen: x nach rechts, z nach unten
+    this.toMap = (x, z) => [((x - x0) / (x1 - x0)) * 100, ((z - z0) / (z1 - z0)) * 100];
+    const strip = node('div', `f-plan k${nodes.length}`, this.hud);
+    strip.style.aspectRatio = `${(x1 - x0) / (z1 - z0)}`;
+    const line = TRACK.filter((_, i) => i % 3 === 0).map((p) => this.toMap(p.x, p.z).map((v) => v.toFixed(1)).join(',')).join(' ');
+    const f = this.toMap(TRACK[START / 2].x, TRACK[START / 2].z);
+    strip.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${line}" class="rand"/><polygon points="${line}"/><path d="M${f[0] - 4} ${f[1]}h8" class="ziel"/></svg>`;
     const dots = new Map<PlayerId, HTMLElement>();
     for (const k of s.p) {
       const d = node('i', this.local.includes(k.id) ? 'ich' : '', strip);
@@ -311,8 +206,11 @@ export class RennenView extends View<RaceState> {
     this.map = { dots };
   }
 
+  private toMap: (x: number, z: number) => [number, number] = () => [0, 0];
+
   update(s: RaceState, fx: FairFx[], dt: number, time: number): void {
     if (!this.map) this.build(s);
+    this.island.update(time, dt);
     for (const k of s.p) this.drive(k, dt, time);
     this.parcels.forEach((o, i) => {
       o.visible = !(i in s.gone);
@@ -335,14 +233,21 @@ export class RennenView extends View<RaceState> {
       setText(t.place, `${k.rank}.`);
       setText(t.item, k.item ? { pumpe: 'Luftpumpe', seife: 'Seife', gans: 'Wildgans', schirm: 'Schirm' }[k.item] : '');
       t.item.hidden = !k.item;
-      t.bar.style.transform = `scaleX(${Math.min(1, k.charge / 1.6)})`;
+      setText(t.lap, k.fin > 0 ? 'Im Ziel' : `Runde ${lapOf(k.s)}/${LAPS}`);
+      t.speed.style.opacity = k.boost > 0 ? '1' : '0';
+      t.bar.style.transform = `scaleX(${Math.min(1, k.charge / 2.7)})`;
+      t.bar.dataset.stufe = String(turboStage(k.charge));
       t.bar.parentElement!.style.opacity = k.charge > 0.05 ? '1' : '0';
-      t.bar.classList.toggle('voll', k.charge > 0.7);
-      const text = k.fin > 0 ? (k.rank === 1 ? 'Gewonnen!' : `${k.rank}. Platz!`) : s.closing > 0 ? `Noch ${Math.ceil(s.closing)} s` : '';
+      t.call = Math.max(0, t.call - dt);
+      const text = k.fin > 0 ? (k.rank === 1 ? 'Gewonnen!' : `${k.rank}. Platz!`) : t.call > 0 ? t.callText : s.closing > 0 ? `Noch ${Math.ceil(s.closing)} s` : '';
       setText(t.note, text);
       t.note.classList.toggle('an', text !== '');
     }
-    for (const k of s.p) this.map!.dots.get(k.id)!.style.left = `${Math.min(100, Math.max(0, ((k.s - START) / (FINISH - START)) * 100))}%`;
+    for (const k of s.p) {
+      const p = onTrack(k.s, k.d);
+      const [x, y] = this.toMap(p.x, p.z);
+      Object.assign(this.map!.dots.get(k.id)!.style, { left: `${x}%`, top: `${y}%`, zIndex: String(20 - k.rank) });
+    }
     if (this.seats.length === 3) {
       const lead = [...s.p].sort((a, b) => a.rank - b.rank)[0];
       const p = onTrack(lead.s + 6, 0);
@@ -374,37 +279,63 @@ export class RennenView extends View<RaceState> {
   private drive(k: Kart, dt: number, time: number): void {
     const c = this.carts.get(k.id)!;
     const p = onTrack(k.s, k.d);
+    const air = k.y > 0.3;
     c.spin = k.spin > 0 ? c.spin + dt * 13 : 0;
-    const slide = k.drift * -0.28;
-    c.root.position.set(p.x, p.y + 0.02 + k.y + Math.sin(time * 31 + k.s) * 0.012 * Math.min(1, k.v / 10), p.z);
-    // Nase in Fahrtrichtung, mit Gefälle und Kurvenlage.
-    const nose = k.y > 0.05 ? -0.12 : p.slope;
-    c.root.rotation.set(nose, p.a - k.a + slide + c.spin, -p.bank * Math.cos(k.a) - k.st * 0.05, 'YXZ');
-    for (const w of c.wheels) w.rotation.x += (k.v * dt) / 0.34;
+    // Im Drift steht das Kart deutlich quer, beim Gegenlenken etwas weniger.
+    c.slide = damp(c.slide, k.drift * -(0.46 + 0.14 * k.st * k.drift), 9, dt);
+    c.roll = damp(c.roll, -k.st * 0.07 - k.drift * 0.1, 9, dt);
+    if (c.air && !air) c.squash = 1;
+    c.air = air;
+    c.squash = Math.max(0, c.squash - dt * 4);
+    c.turn = k.trick > 0 ? (1 - k.trick / 0.55) * Math.PI * 2 : 0;
+    const bump = Math.sin(time * 34 + k.s) * 0.012 * Math.min(1, k.v / 10);
+    c.root.position.set(p.x, p.y + 0.02 + k.y + bump, p.z);
+    c.root.rotation.set(air ? -0.14 : p.slope, p.a - k.a + c.slide + c.spin + c.turn, -p.bank * Math.cos(k.a) + c.roll, 'YXZ');
+    const q = Math.sin(c.squash * Math.PI) * 0.16;
+    c.root.scale.set(SIZE * (1 + q * 0.6), SIZE * (1 - q), SIZE * (1 + q * 0.6));
+    c.wheels.forEach((w, i) => {
+      w.rotation.x += (k.v * dt) / (i < 2 ? 0.27 : 0.335);
+      // Vorderräder zeigen in die gelenkte Richtung, im Drift also gegen die Kurve.
+      if (i < 2) w.rotation.y = damp(w.rotation.y, -k.st * 0.42 - c.slide * 0.5, 14, dt);
+    });
+    c.steering.rotation.z = -k.st * 0.9;
     c.driver.play(k.fin > 0 ? 'jubel' : 'fahren');
-    if (k.fin > 0) c.driver.root.position.y = 0.6 - c.driver.hips + 0.3;
+    c.driver.root.position.y = 0.56 - c.driver.hips + (k.fin > 0 ? 0.28 : 0);
     c.driver.update(dt);
     c.driver.mouth(k.spin > 0 || k.boost > 0.2 || k.y > 0.1);
-    c.driver.root.rotation.z = damp(c.driver.root.rotation.z, k.st * 0.22, 8, dt);
+    c.driver.root.rotation.z = damp(c.driver.root.rotation.z, k.st * 0.14 + k.drift * 0.16, 8, dt);
     c.umbrella.visible = k.shield > 0;
-    const back = { x: p.x - Math.sin(p.a) * 1.2, y: p.y + k.y + 0.25, z: p.z - Math.cos(p.a) * 1.2 };
-    if (k.boost > 0 && Math.random() < dt * 50) this.stage.fx.burst(back, ['#ffffff', '#bfefff', '#ffe08a'], { n: 1, speed: 1.4, up: 1, g: 1, size: 0.16, life: 0.6 });
-    if (k.drift !== 0 && Math.random() < dt * 45) this.stage.fx.burst(back, k.charge > 1.6 ? ['#ff7a2a'] : k.charge > 0.7 ? ['#39b8d8'] : ['#f3dfbf'], { n: 1, speed: 1.5, up: 1.4, size: 0.12, life: 0.45, g: 4 });
-    if (Math.abs(k.d) > ROAD && k.v > 5 && Math.random() < dt * 25) this.stage.fx.burst(back, ['#8fc25a', '#d9a56c'], { n: 1, speed: 1, up: 1.6, size: 0.1, life: 0.5 });
+    for (const [i, f] of c.flames.entries()) {
+      f.visible = k.boost > 0;
+      f.scale.set(1, 1, 0.8 + Math.sin(time * 50 + i * 2) * 0.3 + Math.min(1, k.boost) * 0.5);
+    }
+    const yaw = c.root.rotation.y;
+    const { fx } = this.stage;
+    for (const side of [-1, 1]) {
+      const wheel = { x: p.x - Math.sin(yaw) * 0.85 + Math.cos(yaw) * 0.72 * side, y: p.y + k.y + 0.12, z: p.z - Math.cos(yaw) * 0.85 - Math.sin(yaw) * 0.72 * side };
+      if (k.drift !== 0 && !air && Math.random() < dt * 34) {
+        const stage = turboStage(k.charge);
+        fx.burst(wheel, SPARKS[stage], { n: stage > 0 ? 2 : 1, speed: 1.6 + stage * 0.6, up: 1.6 + stage * 0.7, size: stage > 0 ? 0.075 : 0.16, life: 0.4, g: stage > 0 ? 7 : 0.5 });
+      }
+      if (Math.abs(k.d) > ROAD + 0.6 && k.v > 5 && !air && Math.random() < dt * 16) fx.burst(wheel, inPlace('bruecke', k.s) ? ['#c98a55'] : ['#7fae3c', '#b08a5a'], { n: 1, speed: 1.2, up: 2, size: 0.1, life: 0.5 });
+      if (k.boost > 0 && Math.random() < dt * 22) fx.burst({ x: wheel.x, y: wheel.y + 0.6, z: wheel.z }, ['#ffffff', '#ffe9b0'], { n: 1, speed: 0.8, up: 0.7, g: -0.6, size: 0.15, life: 0.6 });
+    }
   }
 
-  /** Verfolgerkamera: folgt der Richtung etwas träge und geht bei Schub auf. */
+  /** Verfolgerkamera: folgt der Richtung etwas träge, schaut im Drift in die Kurve und geht bei Schub auf. */
   private chase(t: Seat, k: Kart, dt: number): void {
     const p = onTrack(k.s, k.d);
-    const yaw = p.a - k.a * 0.55;
-    t.yaw = Number.isNaN(t.yaw) ? yaw : t.yaw + angleDiff(t.yaw, yaw) * (1 - Math.exp(-5.5 * dt));
-    const back = 4.5;
+    const yaw = p.a - k.a * 0.62;
+    t.yaw = Number.isNaN(t.yaw) ? yaw : t.yaw + angleDiff(t.yaw, yaw) * (1 - Math.exp(-6.5 * dt));
+    const back = 5 + (k.boost > 0 ? 0.35 : 0);
     const h = onTrack(k.s - 4, k.d * 0.9);
-    t.cam.position.set(p.x - Math.sin(t.yaw) * back, damp(t.cam.position.y || h.y, Math.max(h.y, p.y) + 2.35 + k.y * 0.5, 12, dt), p.z - Math.cos(t.yaw) * back);
-    const f = onTrack(k.s + 7, k.d * 0.6);
-    t.cam.lookAt(p.x + Math.sin(t.yaw) * 5, f.y + 0.9 + k.y * 0.4, p.z + Math.cos(t.yaw) * 5);
-    t.cam.fov = damp(t.cam.fov, 62 + k.v * 0.35 + (k.boost > 0 ? 9 : 0), 5, dt);
-    t.shadow.set(p.x + Math.sin(t.yaw) * 7, p.y, p.z + Math.cos(t.yaw) * 7);
+    const y = Math.max(h.y, p.y) + 2.45 + k.y * 0.55;
+    t.cam.position.set(p.x - Math.sin(t.yaw) * back, t.cam.position.y === 0 ? y : damp(t.cam.position.y, y, 11, dt), p.z - Math.cos(t.yaw) * back);
+    const f = onTrack(k.s + 8, k.d * 0.6);
+    t.cam.lookAt(p.x + Math.sin(t.yaw) * 5, (f.y + p.y) / 2 + 1 + k.y * 0.5, p.z + Math.cos(t.yaw) * 5);
+    t.cam.rotateZ(k.st * -0.012 - k.drift * 0.02);
+    t.cam.fov = damp(t.cam.fov, 58 + k.v * 0.36 + (k.boost > 0 ? 12 : 0), 6, dt);
+    t.shadow.set(p.x + Math.sin(t.yaw) * 13, p.y, p.z + Math.cos(t.yaw) * 13);
   }
 
   private event(e: FairFx): void {
@@ -413,7 +344,22 @@ export class RennenView extends View<RaceState> {
     const at = { x: p.x, y: p.y + 0.7, z: p.z };
     const { fx } = this.stage;
     const word = (text: string, color = '#ffffff') => fx.word(text, { ...at, y: at.y + 1.6 }, color, 0.055, 0.8);
+    const seat = this.seats.find((t) => t.id === e.id);
     switch (e.k) {
+      case 'runde':
+        cheer.value = 1;
+        if (seat) {
+          seat.call = 1.8;
+          seat.callText = e.v === LAPS ? 'Letzte Runde!' : `Runde ${e.v}`;
+        }
+        break;
+      case 'trick':
+        word('YIPPIE!', '#ffd35a');
+        fx.burst(at, ['#ffd35a', '#ff8fb0', '#8fd0ff'], { n: 14, speed: 3, up: 2, size: 0.09, g: 3 });
+        break;
+      case 'schub':
+        if (e.v) fx.burst({ ...at, y: p.y + 0.4 }, SPARKS[e.v], { n: 16, speed: 4, up: 2.5, size: 0.1, life: 0.5 });
+        break;
       case 'paket':
         fx.burst(at, ['#f2649b', '#ffb928', '#fff6e4'], { n: 14, speed: 3, up: 3, floor: p.y });
         break;
@@ -437,6 +383,7 @@ export class RennenView extends View<RaceState> {
         fx.burst(at, ['#fff0d2', '#d9a56c'], { n: 10, speed: 3, floor: p.y });
         break;
       case 'ziel':
+        cheer.value = 1;
         fx.burst({ ...at, y: at.y + 3 }, ['#e5402f', '#ffb928', '#2b78d8', '#3f9b3c', '#f2649b'], { n: 46, speed: 5, up: 4, g: 4, life: 2, floor: p.y });
         break;
     }
