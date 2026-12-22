@@ -317,7 +317,7 @@ let diag = async () => {};
   check('Alle Handys sind zurück in der Lobby', (await Promise.all(left.map((n) => byName(n).page.locator('.lobby').isVisible()))).every(Boolean));
 
   // ═══ K) VIP geht: Der Nächste übernimmt ═══
-  await simi.page.locator('.lobby .leave').tap();
+  await simi.page.locator('.lobby .leave:not(.sicht)').tap();
   await simi.page.locator('.lobby .leave.sure').tap();
   await display.waitForFunction(() => { const first = document.querySelector('.lobby-card:not(.empty)'); return first?.querySelector('.lc-text').textContent === 'Thomas' && !first.querySelector('.lc-crown').hidden; }, null, { timeout: 15000 });
   check('Verlässt der VIP den Raum, wird der nächste Spieler VIP', true);

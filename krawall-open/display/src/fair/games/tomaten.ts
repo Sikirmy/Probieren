@@ -88,8 +88,11 @@ export function shoulderCam(p: { x: number; y: number; z: number; a: number; pit
   const dy = Math.sin(p.pit);
   const dz = ca * cp;
   let back = 3.1;
-  const ox = p.x - ca * 0.8;
-  const oz = p.z + sa * 0.8;
+  // Der Markt ist von Häusern umgeben: Die Kamera bleibt davor.
+  const limX = MARKET.w + 0.3;
+  const limZ = MARKET.d + 0.3;
+  const ox = clamp(p.x - ca * 0.8, -limX, limX);
+  const oz = clamp(p.z + sa * 0.8, -limZ, limZ);
   const oy = p.y + 1.75;
   // Nicht in Stände und Kisten hinein.
   for (const b of BLOCKS) {
@@ -97,7 +100,10 @@ export function shoulderCam(p: { x: number; y: number; z: number; a: number; pit
     const t = rayBox(ox, oy, oz, -dx, -dy, -dz, b, 0.25);
     if (t !== null) back = Math.min(back, Math.max(0.5, t - 0.1));
   }
-  return { x: ox - dx * back, y: Math.max(0.4, oy - dy * back), z: oz - dz * back, dx, dy, dz };
+  for (const [o, d, lim] of [[ox, -dx, limX], [oz, -dz, limZ]]) {
+    if (Math.abs(d) > 1e-6) back = Math.min(back, Math.max(0.5, (Math.sign(d) * lim - o) / d));
+  }
+  return { x: clamp(ox - dx * back, -limX, limX), y: Math.max(0.4, oy - dy * back), z: clamp(oz - dz * back, -limZ, limZ), dx, dy, dz };
 }
 
 function rayBox(x: number, y: number, z: number, dx: number, dy: number, dz: number, b: Block, pad = 0): number | null {

@@ -142,7 +142,7 @@ let diag = async () => {};
   await touch(mia, 520, 120, 110, 0, 60);
   await mia.waitForTimeout(250);
   const t1 = await me();
-  check('Tomaten: Wischen nach rechts dreht nach rechts', t1.dead > 0 || t1.a < t0.a - 0.1, `${t0.a.toFixed(2)} → ${t1.a.toFixed(2)}`);
+  check('Tomaten: Wischen nach rechts dreht nach rechts', t1.dead > 0 || Math.sin(t0.a - t1.a) > 0.1 || t0.a - t1.a > 3, `${t0.a.toFixed(2)} → ${t1.a.toFixed(2)}`);
   await touch(mia, ...(await center(mia, '.taste.a')), 0, 0, 500);
   await mia.waitForTimeout(200);
   const t2 = await me();
@@ -204,10 +204,19 @@ let diag = async () => {};
 
   // ── Weiche zum Golf ──
   await tom.goto(`${BASE}/play/golf.html?room=${room}`, { waitUntil: 'load' });
-  await tom.fill('input.name', 'Tom');
-  await tom.click('button.go');
   await tom.waitForURL(/\/play\/\?room=/, { timeout: 15000 }).catch(() => {});
   check('Golf-Seite am Handy führt in diesem Raum zurück zu Wobble Fair', /\/play\/\?room=/.test(tom.url()), tom.url());
+
+  // ── Der Hauptbildschirm wechselt zum Golf und zurück: Die Handys kommen mit ──
+  await host.goto(BASE + '/golf?debug&nointro', { waitUntil: 'load' });
+  await mia.waitForURL(/golf\.html\?room=/, { timeout: 20000 }).catch(() => {});
+  const seat = await host.waitForFunction(() => window.game?.lobby?.seats.some((s) => s.name === 'Mia' || s.profile?.name === 'Mia'), null, { timeout: 20000 }).then(() => true, () => false);
+  check('Wechsel zum Golf: Handy kommt ohne neuen Beitritt mit', seat && /golf\.html/.test(mia.url()), mia.url());
+  await host.click('.lobby-back');
+  await host.waitForFunction(() => document.querySelector('.f-chip'), null, { timeout: 40000 });
+  await mia.waitForURL(/\/play\/\?room=/, { timeout: 20000 }).catch(() => {});
+  const again = await mia.waitForSelector('.seite.lobby', { timeout: 15000 }).then(() => true, () => false);
+  check('Und wieder zurück zu Wobble Fair, im selben Raum', again && (await host.textContent('.f-code')) === room);
 
   const real = logs.filter((l) => !/fullscreen|vibrate|orientation|WebSocket connection|RTC|AudioContext/i.test(l));
   check('Keine Fehler in den Konsolen', real.length === 0, real.slice(0, 4).join(' | '));

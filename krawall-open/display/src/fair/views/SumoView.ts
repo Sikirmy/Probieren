@@ -214,7 +214,7 @@ export class SumoView extends View<SumoState> {
         break;
       case 'bumm':
         if ((e.v ?? 0) > 5) {
-          fx.word((e.v ?? 0) > 10 ? 'WUMMS!' : 'BOING!', { ...at, y: 1.7 }, (e.v ?? 0) > 10 ? '#ffb928' : '#ffffff', (e.v ?? 0) > 10 ? 0.09 : 0.06);
+          if ((e.v ?? 0) > 10) fx.word('WUMMS!', { ...at, y: 3.4 }, '#ffb928', 0.055, 0.6);
           this.stage.rumble(Math.min(0.8, (e.v ?? 0) / 16));
         }
         fx.burst(at, ['#fff6e4', '#ffb928'], { n: 7, speed: 3, size: 0.09 });
@@ -225,7 +225,7 @@ export class SumoView extends View<SumoState> {
         this.stage.rumble(0.4);
         break;
       case 'mampf':
-        fx.word('MAMPF!', { ...at, y: 2.2 }, '#ffffff', 0.06);
+        fx.word('MAMPF!', { ...at, y: 3.2 }, '#ffffff', 0.045, 0.6);
         fx.burst({ ...at, y: 1 }, ['#f3dfb4'], { n: 9, size: 0.08 });
         break;
       case 'bruch':

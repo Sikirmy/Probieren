@@ -109,7 +109,7 @@ h1, h2, h3, p { margin: 0; }
 .f-preis { background: #ffe39a; border-radius: 1em; padding: .25em 1em; }
 .f-tafel.final { align-content: space-between; }
 .f-tafel.final .f-kopf { justify-self: center; }
-.f-tafel.final .schluss { justify-self: end; width: min(94vw, 56vmin); }
+.f-tafel.final .schluss { justify-self: end; margin-bottom: 3.2em; width: min(94vw, 56vmin); }
 .schluss .f-liste li { grid-template-columns: 1.6em 1fr 1fr 2em; }
 .schluss .f-liste li { font-size: 1em; }
 .schluss .f-reihe { justify-content: center; margin-top: .6em; align-items: center; }

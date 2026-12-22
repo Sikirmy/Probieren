@@ -1,6 +1,29 @@
-# Wobble Fair – Plan für das Partyspiel
+# Wobble Fair – Plan und Stand
 
-> Stand der Abstimmung. Alles in [eckigen Klammern] ist ein Vorschlag und noch nicht ausdrücklich bestätigt.
+## Stand: Kern und sechs Spiele sind spielbar
+
+| Teil | Stand |
+|---|---|
+| Lobby mit QR-Code, vier Figuren, acht Farben mit Symbol | fertig |
+| Turnier: 3, 5 oder 8 Spiele, Abstimmung, Glücksrad, Letzter wählt, Joker, Sonderpreise, letzte Runde doppelt | fertig |
+| Einzelspiele direkt aus der Lobby | fertig |
+| Weitere Bildschirme bei Freunden zu Hause (`/?room=ABCD`) | fertig, ohne Vorausberechnung: Die eigene Figur reagiert online um die Laufzeit der Leitung plus etwa 0,1 s später |
+| Bauch-Sumo, Pfannen-Tennis, Tomatenschlacht, Seifenkisten-Rennen, Duell um zwölf, Kellner-Chaos | fertig, je mit Bots, Bewegung und Tipp-Bedienung |
+| Krawall-Golf | erreichbar über die Lobby (`/golf`), zählt noch nicht im Turnier, Grafik noch die alte |
+| Kritzelkampf, Tresorknacker, Der Schwindler, Angelkönig, Tortenschlacht | offen |
+| Probelauf der Bewegung vor jedem Spiel, eigene Musik je Spiel, Rückblick am Ende | offen |
+
+### So funktioniert es
+
+- `display/src/fair/Fair.ts` führt das Turnier, `display/src/fair/games/` rechnet die Spiele (ohne Grafik, mit Tests), `display/src/fair/views/` zeichnet sie. Der Zustand jedes Spiels ist reines JSON.
+- Der Hauptbildschirm rechnet alles und schickt den Stand 20-mal pro Sekunde an die anderen Bildschirme. Die zeichnen das Spiel selbst und zeigen nur die Kacheln der Leute, die davor sitzen.
+- Ein Handy gehört zu dem Bildschirm, dessen QR-Code es gescannt hat.
+- Ein neues Spiel braucht eine Klasse in `games/`, eine Ansicht in `views/`, einen Eintrag in `shared/src/fair.ts` und eine Bedienfläche in `controller/src/fair/pads.ts`.
+- `/?debug` legt `window.fair` offen, zum Beispiel für Tests.
+
+---
+
+> Ab hier der abgestimmte Plan. Alles in [eckigen Klammern] ist ein Vorschlag und noch nicht ausdrücklich bestätigt.
 
 ## 1. Ziel
 
@@ -116,7 +139,7 @@ Nach jedem Schritt bekomme ich eine spielbare Version und gebe Rückmeldung, bev
 
 ## Modelle bauen
 
-Die Blender-Skripte liegen in `art/`: `form.py` (Formen, Palette), `figuren.py` (Lotte, Bruno, Kofi, Oma Gerda), `seifenkiste.py`, `baeume.py`, `szene.py`. Sie schreiben nach `display/public/models/`.
+Die Blender-Skripte liegen in `art/`: `form.py` (Formen, Palette), `figuren.py` (Lotte, Bruno, Kofi, Oma Gerda), `seifenkiste.py`, `baeume.py`, `szene.py`, `requisiten.py`. Sie schreiben nach `display/public/models/`.
 
 ```bash
 pip install -r art/requirements.txt

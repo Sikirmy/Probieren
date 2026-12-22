@@ -87,7 +87,9 @@ export class PlatzView {
           x = [0, -1.55, 1.55][rank];
           y = y0 + [1.15, 0.8, 0.5][rank];
         } else {
-          x = (rank % 2 ? -1 : 1) * (2.7 + Math.floor((rank - 3) / 2) * 0.9);
+          // Links neben dem Podest, zu acht auch davor in den Lücken.
+          x = [-2.7, -0.78, 0.78, -2.1, 2.3][rank - 3] ?? 2.7;
+          if (rank > 3) z = baseZ + 1.25;
           y = this.height(x, z);
         }
         q.f.play(rank === 0 ? 'jubel' : rank < 3 ? 'tanz' : 'winken');
@@ -132,11 +134,14 @@ export class PlatzView {
       }
     }
     const wide = Math.max(1, 1.5 / this.cam.aspect);
-    const near = s.phase === 'lobby' ? 1 : final ? 0.8 : 1.25;
+    const near = s.phase === 'lobby' ? 1 : final ? (s.players.length > 4 ? 0.95 : 0.8) : 1.25;
     const to = new THREE.Vector3(Math.sin(time * 0.12) * 1.1, 3.1 + near * 0.9, baseZ + 9.8 * near * wide);
     if (this.cam.position.lengthSq() < 0.01) this.cam.position.copy(to);
     this.cam.position.lerp(to, 1 - Math.exp(-2.5 * dt));
     this.look.set(0, final ? 1.75 : 1.7, 0.5);
+    // Rechts steht bei der Siegerehrung die Tabelle: Das Podest rückt nach links.
+    if (final && this.cam.aspect > 1.3) this.cam.setViewOffset(100, 100, 13, 0, 100, 100);
+    else if (this.cam.view?.enabled) this.cam.clearViewOffset();
     this.cam.lookAt(this.look);
   }
 

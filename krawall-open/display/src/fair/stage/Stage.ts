@@ -308,7 +308,7 @@ export class Stage {
       r.shadowMap.autoUpdate = i === 0 || t.shadowAt !== undefined;
       if (t.shadowAt) this.aim(t.shadowAt);
       // Das eigene Namensschild würde nur die Sicht verdecken.
-      const own = t.id && tiles.length > 1 ? this.tags.get(t.id) : undefined;
+      const own = t.id ? this.tags.get(t.id) : undefined;
       if (own) own.visible = false;
       r.render(this.scene, t.cam);
       if (own) own.visible = true;

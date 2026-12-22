@@ -27,6 +27,12 @@ function loadProfile(): FairProfile {
   } catch {
     // kaputter Eintrag
   }
+  try {
+    // Aus dem Golfspiel ist der Name vielleicht schon bekannt.
+    fresh.name = String((JSON.parse(localStorage.getItem('krawall.profile') ?? '{}') as { name?: string }).name ?? '').slice(0, 12);
+  } catch {
+    // dann eben ohne
+  }
   return fresh;
 }
 const profile = loadProfile();

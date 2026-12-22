@@ -10,6 +10,7 @@ import { View, damp, node, setText } from './View';
 import type { ViewInit } from './View';
 
 const TEAMS = ['#e5402f', '#2b78d8'];
+const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v));
 const SPLAT = 'M50 8c9 0 9 14 17 14 7 0 13-9 19-3s-3 12-1 19 12 6 12 14-13 6-15 14 9 13 3 19-13-3-20 0-4 13-13 13-7-12-14-14-14 9-20 2 6-12 3-19S5 58 5 49s13-5 16-12-8-13-2-19 12 5 18 2 4-12 13-12z';
 
 interface TileParts {
@@ -200,7 +201,7 @@ export class TomatenView extends View<ShooterState> {
       const cam = this.cams.get(t.id)!;
       if (p.dead > 0) {
         // Von oben auf den eigenen Matsch schauen.
-        cam.position.lerp(new THREE.Vector3(p.x + Math.sin(time * 0.4) * 2.4, 4.6, p.z + Math.cos(time * 0.4) * 2.4 + 1.2), 1 - Math.exp(-3 * dt));
+        cam.position.lerp(new THREE.Vector3(clamp(p.x + Math.sin(time * 0.4) * 2.4, MARKET.w), 4.6, clamp(p.z + Math.cos(time * 0.4) * 2.4, MARKET.d)), 1 - Math.exp(-3 * dt));
         cam.lookAt(p.x, 0.3, p.z);
       } else {
         const c = shoulderCam(p);
@@ -253,7 +254,7 @@ export class TomatenView extends View<ShooterState> {
     gun.visible = true;
     f.root.rotation.set(0, p.a, 0, 'YXZ');
     // Frisch zurück: blinken.
-    f.body.visible = p.safe <= 0 || Math.floor(p.safe * 12) % 2 === 0;
+    f.body.visible = p.safe <= 0 || Math.floor(performance.now() / 90) % 3 > 0;
     if (p.y > 0.05 && p.v < 0.4) f.play('stand');
     else f.walk(p.v);
     f.update(dt);

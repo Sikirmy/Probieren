@@ -61,9 +61,9 @@ export class Duell extends MiniGame<DuelState> {
       this.fakes.push({ at: this.goAt - 0.6, k: this.pick<DuelSign>(['huhn', 'ziege', 'ziel', 'zieh_nicht', 'ding']) });
       this.goAt += this.range(1.5, 2.8);
     }
-    // Lassen sich Bots reinlegen?
+    // Lassen sich Bots reinlegen? Für alle ausrechnen: Ist ein Handy weg, zieht für diese Person auch ein Bot.
     this.fool.clear();
-    for (const q of this.slots) if (q.bot) this.fool.set(q.id, this.rnd() < 0.16 && n > 0 ? this.pick(this.fakes).at + this.range(0.25, 0.5) : this.goAt + this.range(0.26, 0.62));
+    for (const q of this.slots) this.fool.set(q.id, this.rnd() < 0.16 && n > 0 ? this.pick(this.fakes).at + this.range(0.25, 0.5) : this.goAt + this.range(0.26, 0.62));
   }
 
   step(dt: number, input: (id: PlayerId) => FairInput): void {

@@ -158,3 +158,33 @@ describe('Überblenden für weitere Bildschirme', () => {
     expect(m.p[0].x).toBe(5);
   });
 });
+
+describe('Handy weg', () => {
+  it('beim Duell zieht ein Bot für die Person, statt sie jede Runde verschlafen zu lassen', () => {
+    fair.hello('a', prof('Ada'), 'host');
+    fair.hello('b', prof('Bo', 1), 'host');
+    fair.command('single', 'duell');
+    fair.command('next');
+    until('play');
+    fair.left('b', false);
+    until('result');
+    const g = fair.state.g as { p: { id: string; pts: number }[] };
+    expect(g.p.find((p) => p.id === 'b')!.pts).toBeGreaterThan(0);
+  });
+
+  it('nach dem Neuladen (Zähler beginnt von vorn) zählen die Eingaben wieder', () => {
+    fair.hello('a', prof('Ada'), 'host');
+    fair.command('single', 'sumo');
+    fair.command('next');
+    until('play');
+    const input = (s: number, mx: number) => fair.message('a', { t: 'f.in', s, mx, my: 0, ax: 0, ay: 0, tx: 0, ty: 0, h: 0 });
+    const phone = () => (fair as unknown as { phones: Map<string, { mx: number }> }).phones.get('a')!;
+    input(500, 0.5);
+    input(1, 0.9);
+    expect(phone().mx).toBe(0.5);
+    fair.left('a', false);
+    fair.hello('a', prof('Ada'), 'host');
+    input(1, 0.9);
+    expect(phone().mx).toBe(0.9);
+  });
+});

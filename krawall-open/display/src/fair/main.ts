@@ -65,7 +65,7 @@ function loop(step: (dt: number) => void): void {
 }
 
 function host(): void {
-  const relay = new RelayClient('wobble.host');
+  const relay = new RelayClient();
   const fair = new Fair({ toPhone: (id, m) => (id === KEY_PLAYER ? void (m.t === 'f.fx' && m.k === 'zieht' && keys?.signal(true)) : relay.send(id, m)) });
   let keys: Keys | null = null;
   const base = () => publicOrigin(relay.lanAddresses);
@@ -84,7 +84,11 @@ function host(): void {
       }
     },
   });
-  relay.onStatus = () => (fair.state.room = relay.room ?? '');
+  relay.onStatus = () => {
+    fair.state.room = relay.room ?? '';
+    // Vom Golf herübergekommen, mitten aus einem Match: Der Raum war dort für neue Spieler zu.
+    if (relay.status === 'online') relay.lock(false);
+  };
   relay.onClientLeft = (id, reason) => fair.left(id, reason !== 'disconnect');
   relay.onMessage = (from, m) => {
     if (m.t.startsWith('f.')) fair.message(from, m as FairFromPhone);

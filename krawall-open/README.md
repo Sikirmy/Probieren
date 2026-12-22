@@ -1,3 +1,41 @@
+# Wobble Fair
+
+Das Partyspiel für einen lustigen Abend: Ein Bildschirm, jedes Handy ist ein Controller, und aus vielen kleinen
+Spielen wird ein Turnier. Bis zu vier Leute teilen sich einen Bildschirm, bis zu acht spielen zusammen, auch von
+verschiedenen Orten aus. Bots füllen auf.
+
+| | |
+|---|---|
+| ![Lobby: vier Figuren stehen auf einem Rummelplatz vor dem Schild „Wobble Fair“, links der QR-Code, rechts die Spielauswahl](docs/bild-fair-lobby.jpg) | ![Seifenkisten-Rennen im Splitscreen mit vier Kacheln, jede hinter einer eigenen Kiste](docs/bild-fair-rennen.jpg) |
+| ![Tomatenschlacht auf einem Marktplatz, vier Kacheln mit Kamera über der Schulter](docs/bild-fair-tomaten.jpg) | ![Bauch-Sumo: vier Figuren schubsen sich auf einer runden Scheibe über einem Suppentopf](docs/bild-fair-sumo.jpg) |
+
+| Spiel | Mit Bewegung | Nur mit Tippen |
+|---|---|---|
+| **Bauch-Sumo** – die anderen von der Scheibe schubsen | Handy nach vorn stossen | Knopf „Bauchstoss“, „Stemmen“ hält dagegen |
+| **Pfannen-Tennis** – bis 5 Punkte, zwei Kacheln | Handy schwingen, die Richtung lenkt | Wischen |
+| **Tomatenschlacht** – Shooter auf dem Markt | neigen zielt fein, schütteln lädt nach | wischen zielt, Knöpfe für Wurf, Laden, Sprung |
+| **Seifenkisten-Rennen** – den Berg hinunter | wie ein Lenkrad drehen | Pfeile links und rechts |
+| **Duell um zwölf** – Reaktion | beim Signal hochreissen | grosser Knopf |
+| **Kellner-Chaos** – Teller balancieren | Handy ist das Tablett | sachte laufen |
+
+**Loslegen:** `npm install`, `npm run dev`, dann **http://localhost:5173** öffnen und mit den Handys den QR-Code
+scannen. Bewegungssteuerung gibt der Handy-Browser nur über HTTPS frei, also `npm run dev:https` oder ein
+[Online-Server](#online-server-mit-echtem-https). Ohne HTTPS geht alles mit Tippen.
+
+**Ohne Handy ausprobieren:** in der Lobby „Mit Tastatur mitspielen“. WASD läuft, die Pfeile zielen, Leertaste ist
+die Aktion, Umschalt die zweite, C springt, E benutzt das Paket, R lädt nach.
+
+**Freunde zu Hause:** Sie öffnen auf ihrem Computer oder Fernseher `https://<eure-adresse>/?room=ABCD` und scannen
+dann den QR-Code auf **ihrem** Bildschirm. Der zeigt dasselbe Turnier mit ihren eigenen Kacheln.
+
+**Turnier:** 3, 5 oder 8 Spiele. Abwechselnd entscheiden Abstimmung, Glücksrad oder wer hinten liegt. Jeder hat
+einen Joker, der die Punkte eines Spiels verdoppelt. Das letzte Spiel zählt für alle doppelt.
+
+Plan, Stand und Aufbau: [docs/WOBBLE-FAIR.md](docs/WOBBLE-FAIR.md).
+
+Krawall-Golf, das ursprüngliche Spiel, ist in der Lobby verlinkt und liegt unter `/golf`. Alles ab hier beschreibt
+das Golfspiel.
+
 # ⛳ Krawall Open
 
 Couch-Multiplayer-Party-Golf für den Browser: Das Spiel läuft auf einem grossen Bildschirm (PC/TV), bis zu
@@ -128,13 +166,14 @@ npm install
 npm run dev
 ```
 
-Dann **http://localhost:5173** auf dem PC/TV öffnen. Der eine Befehl startet Display, Controller und
+Dann **http://localhost:5173** (Wobble Fair) oder **http://localhost:5173/golf** auf dem PC/TV öffnen. Der eine Befehl startet Display, Controller und
 Relay-Server zusammen.
 
 | Adresse | Was |
 |---|---|
-| `http://localhost:5173/` | Display (Lobby und Spiel) |
-| `http://<IP-des-Rechners>:5173/play` | Handy-Controller |
+| `http://localhost:5173/` | Wobble Fair |
+| `http://localhost:5173/golf` | Krawall-Golf |
+| `http://<IP-des-Rechners>:5173/play` | Handy-Controller für beide |
 | `http://localhost:5173/health` | Relay-Server (Zahl der Räume und Handys) |
 
 ### Mit HTTPS starten (für Gyro-Zielen und „Bildschirm wach halten“)
@@ -717,9 +756,11 @@ Splitscreen-Aufteilung, die Eingabe vom Handy und den Relay-Server.
 npm run e2e
 ```
 
-Acht End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten (das Display läuft dabei mit `?nointro`,
+Zehn End-to-End-Tests im Headless-Browser, mit echten Touch-Punkten (das Display läuft dabei mit `?nointro`,
 ohne Kurs-Vorschau, ausser im Intro-Test):
 
+- `npm run e2e:fair` – Wobble Fair: zwei Handys, ein Bildschirm zu Hause mit eigenem Handy, Turnier mit Abstimmung
+  und Joker, die Bedienung aller sechs Spiele, nachgestellte Bewegungssensoren, Neuladen, Wechsel zum Golf und zurück.
 - `npm run e2e:handy` – ein Display und ein Handy: Beitritt per QR-Code, Lobby, Zielen, Schlag, Laufen,
   Einlochen mit Punkten, weiter zum nächsten Loch, Reconnect, Verlassen, Tastatur-Hilfe.
 - `npm run e2e:lobby` – ein Display und zehn Handys: Farb- und Golferwahl, VIP, Entfernen und Nachrücken, acht
@@ -760,7 +801,7 @@ npm start
 ```
 
 `npm start` liefert nach dem Build alles auf **einem Port** aus (Standard 8787, einstellbar über `PORT`):
-Display unter `/`, Controller unter `/play`, WebSocket unter `/ws`.
+Wobble Fair unter `/`, Golf unter `/golf`, Controller unter `/play`, WebSocket unter `/ws`.
 
 - **Am Spielabend lokal:** `npm run build && npm start` auf dem Rechner am TV. Alle Wege bleiben im WLAN –
   das ist die Variante mit der kleinsten Latenz.

@@ -5,7 +5,7 @@
 // - liefert in Produktion die gebauten Clients aus (Display unter /, Controller unter /play)
 // - online (docker-compose mit Caddy): Bremse pro Adresse gegen zu viele Verbindungen und falsche Raum-Codes
 
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -37,6 +37,7 @@ const MIME: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
@@ -57,7 +58,7 @@ function send(res: ServerResponse, status: number, body: string | Buffer, type =
  * Liefert eine Datei aus `dir`. Pfade ohne Dateiendung fallen auf index.html zurück,
  * fehlende Dateien (z. B. alte Asset-Namen) ergeben 404.
  */
-async function serveStatic(res: ServerResponse, dir: string, relative: string): Promise<void> {
+async function serveStatic(req: IncomingMessage, res: ServerResponse, dir: string, relative: string): Promise<void> {
   const index = join(dir, 'index.html');
   const file = resolve(dir, `.${relative === '/' || relative === '' ? '/index.html' : relative}`);
   // Nichts ausserhalb des Build-Ordners ausliefern.
@@ -67,9 +68,18 @@ async function serveStatic(res: ServerResponse, dir: string, relative: string): 
 
   for (const candidate of candidates) {
     try {
+      // Modelle und Bilder sind gross: Unverändertes nicht noch einmal schicken.
+      const info = await stat(candidate);
+      const etag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"`;
+      if (info.isFile() && req.headers['if-none-match'] === etag) {
+        res.writeHead(304, { etag, 'cache-control': 'no-cache' });
+        res.end();
+        return;
+      }
       const data = await readFile(candidate);
       const hashed = candidate.includes(`${sep}assets${sep}`);
       res.writeHead(200, {
+        etag,
         'content-type': MIME[extname(candidate)] ?? 'application/octet-stream',
         'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
       });
@@ -131,12 +141,12 @@ const server = createServer((req, res) => {
     return;
   }
   if (path === CONTROLLER_PATH || path.startsWith(`${CONTROLLER_PATH}/`)) {
-    void serveStatic(res, CONTROLLER_DIST, path.slice(CONTROLLER_PATH.length) || '/');
+    void serveStatic(req, res, CONTROLLER_DIST, path.slice(CONTROLLER_PATH.length) || '/');
   } else if (/^\/(golf|sicht)\/?$/.test(path)) {
     // Eigene Seiten: Krawall-Golf und seine Fernsicht.
-    void serveStatic(res, DISPLAY_DIST, `/${path.split('/')[1]}.html`);
+    void serveStatic(req, res, DISPLAY_DIST, `/${path.split('/')[1]}.html`);
   } else {
-    void serveStatic(res, DISPLAY_DIST, path);
+    void serveStatic(req, res, DISPLAY_DIST, path);
   }
 });
 

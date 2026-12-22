@@ -1,4 +1,39 @@
-# Krawall Open – Architektur
+# Architektur
+
+Wobble Fair (das Partyspiel) und Krawall Open (das Golfspiel) teilen sich Server, Räume und Verbindung.
+Dieser erste Abschnitt beschreibt Wobble Fair, der Rest das Golfspiel.
+
+## 0. Wobble Fair
+
+**Adressen.** `/` Hauptbildschirm, `/?room=ABCD` weiterer Bildschirm, `/golf` Golf, `/play` Handyseite,
+`/play/golf.html` Handyseite für Golf. Die Handys werden automatisch auf die passende Seite geschickt, wenn der
+Hauptbildschirm zwischen Golf und Wobble Fair wechselt; der Raum bleibt derselbe.
+
+**Wer rechnet?** Nur der Hauptbildschirm. `Fair.ts` führt durch die Phasen
+`lobby → wahl → intro → count → play → ende → result → … → final`, das laufende Spiel rechnet mit 60 Schritten pro
+Sekunde. Der ganze Zustand ist reines JSON.
+
+**Wer zeichnet?** Jeder Bildschirm selbst. `Show.ts` wählt die Ansicht aus `views/`, `stage/Stage.ts` teilt das Bild
+in höchstens vier Kacheln. Weitere Bildschirme bekommen den Zustand 20-mal pro Sekunde und blenden mit etwa 0,1 s
+Verzögerung zwischen zwei Ständen über (`ScreenLink.ts`, `blend.ts`). Vorausberechnet wird nichts.
+
+| Nachricht | Richtung | Inhalt |
+|---|---|---|
+| `f.hello`, `f.prof` | Handy → Hauptbildschirm | Name, Farbe, Figur und zu welchem Bildschirm das Handy gehört |
+| `f.in` | Handy → Hauptbildschirm | Dauerzustand: Stick, Zielen, Neigung, gehaltene Knöpfe |
+| `f.ev` | Handy → Hauptbildschirm | Einzelnes: Schwung, Stoss, Ziehen, Knopfdruck |
+| `f.cmd`, `f.vote`, `f.ready`, `f.joker` | Handy → Hauptbildschirm | Lobby und Turnier |
+| `f.state`, `f.pad`, `f.fx` | Hauptbildschirm → Handy | Phase, Anzeige im Spiel, Vibration und Weiterleitung |
+| `f.snap` | Hauptbildschirm → weitere Bildschirme | Zustand und Effekte |
+| `f.screen` | weiterer Bildschirm → Hauptbildschirm | Anmeldung |
+
+**Bewegung.** `controller/src/fair/motion.ts` macht aus den Sensoren Schwung, Stoss, Schütteln und Lenken.
+`gyro.ts` gleicht iOS und Android an (iOS meldet die Beschleunigung mit umgekehrtem Vorzeichen).
+
+**Figuren und Requisiten** entstehen in Blender aus den Skripten in `art/` und liegen als `.glb` in
+`display/public/models/`.
+
+# Krawall Open (Golf)
 
 Couch-Multiplayer-Party-Golf: Ein grosser Bildschirm zeigt das Spiel, bis zu 8 Handys sind die Controller.
 Alle schlagen gleichzeitig ab, rennen zum eigenen Ball und sabotieren sich unterwegs.

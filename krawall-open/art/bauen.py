@@ -44,6 +44,8 @@ def main():
         packen(path)
         if mensch or name == 'seifenkiste':
             leicht(path, os.path.join(ZIEL, f'{name}_leicht.glb'))
+        if name == 'szene':
+            leicht(path, path, 0.35, 0.002)
         if name == 'requisiten':
             # Ganz grobe Fassung für Bäume in der Ferne
             leicht(path, os.path.join(ZIEL, 'fern.glb'), 0.007, 0.06)

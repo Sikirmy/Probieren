@@ -14,7 +14,8 @@ export function loadProfile(): PlayerProfile {
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<PlayerProfile> | null;
-    if (!saved) return fallback;
+    // Kommt das Handy von Wobble Fair, ist der Name schon bekannt.
+    if (!saved) return { ...fallback, name: String((JSON.parse(localStorage.getItem('wobble.profile') ?? '{}') as { name?: string }).name ?? '').slice(0, 14) };
     return {
       name: typeof saved.name === 'string' ? saved.name.slice(0, 14) : '',
       color: Number.isInteger(saved.color) && saved.color! >= 0 && saved.color! < PLAYER_COLORS.length ? saved.color! : fallback.color,

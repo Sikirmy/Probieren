@@ -43,7 +43,7 @@ export class RelayClient {
   private retryMs = 1000;
   private readonly peers = new Map<PlayerId, Peer>();
 
-  /** `storageKey`: Golf und Wobble Fair merken sich ihren Raum getrennt. */
+  /** Golf und Wobble Fair teilen sich den Raum: Beim Wechsel kommen die Handys einfach mit. */
   constructor(private readonly storageKey = 'krawall.host') {
     // Herzschlag an alle Handys mit offenem Kanal: So merken beide Seiten, ob der Kanal noch trägt.
     setInterval(() => {

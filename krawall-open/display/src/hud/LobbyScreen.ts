@@ -51,6 +51,8 @@ export class LobbyScreen {
     el('li', '', steps, 'QR-Code mit dem Handy scannen');
     el('li', '', steps, 'Name eingeben, Farbe, Golfer und Outfit wählen');
     el('li', '', steps, '„Bereit“ tippen – der erste Spieler startet');
+    const back = el('a', 'lobby-back', head, '← Wobble Fair');
+    back.href = '/';
     this.info = el('div', 'lobby-info', head);
 
     this.join = new JoinCard(this.root, 'join-lobby', 'Kein WLAN-Wechsel nötig: Handy und Bildschirm müssen nur im selben Netz sein.');

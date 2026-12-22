@@ -878,6 +878,17 @@ body {
   letter-spacing: 0.01em;
 }
 
+.lobby-back {
+  display: inline-block;
+  margin-top: 1vh;
+  padding: 0.35em 1em;
+  border-radius: 2em;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
 .lobby-tagline {
   font-size: clamp(15px, 2.6vh, 28px);
   margin-top: 0.6vh;
