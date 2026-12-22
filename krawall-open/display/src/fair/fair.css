@@ -174,6 +174,51 @@ h1, h2, h3, p { margin: 0; }
 .f-plan i { position: absolute; width: 1em; height: 1em; margin: -.5em; border-radius: 50%; background: var(--c); border: 2px solid var(--papier); box-shadow: 0 2px 5px rgb(51 35 46 / .4); }
 .f-plan i.ich { width: 1.5em; height: 1.5em; margin: -.75em; border-width: 3px; }
 
+/* ── Tomaten-Kommando ── */
+.ks-kreuz { position: absolute; left: 50%; top: 50%; --l: calc(var(--u) * 1.7); --s: calc(var(--u) * .5); filter: drop-shadow(0 0 2px rgb(51 35 46 / .9)); }
+.ks-kreuz i { position: absolute; background: #fff; border-radius: 9px; }
+.ks-kreuz i:nth-child(-n+2) { width: var(--l); height: var(--s); top: calc(var(--s) / -2); }
+.ks-kreuz i:nth-child(n+3) { width: var(--s); height: var(--l); left: calc(var(--s) / -2); }
+.ks-kreuz i:nth-child(1) { left: calc(var(--g) * 1cqh); }
+.ks-kreuz i:nth-child(2) { right: calc(var(--g) * 1cqh); }
+.ks-kreuz i:nth-child(3) { top: calc(var(--g) * 1cqh); }
+.ks-kreuz i:nth-child(4) { bottom: calc(var(--g) * 1cqh); }
+.ks-kreuz b { position: absolute; width: calc(var(--s) * 1.1); height: calc(var(--s) * 1.1); translate: -50% -50%; border-radius: 50%; background: #fff; }
+.ks-kreuz.nah i { display: none; }
+.ks-kreuz.nah b { width: calc(var(--u) * 5); height: calc(var(--u) * 5); background: none; border: calc(var(--u) * .5) solid #fff; }
+.f-tile:has(.ks-kreuz) { container-type: size; }
+.ks-treffer { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 8); translate: -50% -50%; opacity: 0; }
+.ks-treffer path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+.ks-treffer[data-art="1"] path { stroke: var(--senf); }
+.ks-treffer[data-art="2"] path { stroke: #ff4a35; stroke-width: 3.6; }
+.ks-rohr { position: absolute; inset: 0; opacity: 0; transition: opacity .08s; background: radial-gradient(circle at 50% 50%, transparent 0 43cqh, rgb(30 20 27 / .97) 44cqh); }
+.ks-rohr::before, .ks-rohr::after { content: ''; position: absolute; background: rgb(51 35 46 / .85); }
+.ks-rohr::before { left: 50%; top: 7%; bottom: 7%; width: 2px; margin-left: -1px; }
+.ks-rohr::after { top: 50%; left: calc(50% - 43cqh); width: 86cqh; height: 2px; margin-top: -1px; }
+.ks-nebel { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: rgb(255 250 240 / .86); }
+.ks-links { position: absolute; left: calc(var(--u) * 3.4); bottom: calc(var(--u) * 3.6); display: grid; gap: calc(var(--u) * 1.5); font-size: calc(var(--u) * 3.7); font-weight: 900; }
+.ks-leben { position: relative; width: calc(var(--u) * 36); height: calc(var(--u) * 6); border-radius: 1em; background: rgb(51 35 46 / .62); overflow: hidden; box-shadow: 0 0 0 3px var(--papier); }
+.ks-leben i { position: absolute; inset: 0; background: #6fcf4a; transform-origin: 0 50%; transition: transform .15s; }
+.ks-leben.knapp i { background: var(--rot); }
+.ks-leben b { position: absolute; left: .6em; top: 50%; translate: 0 -50%; color: #fff; font-size: 1.15em; text-shadow: 0 1px 3px var(--ink); }
+.ks-reihe { display: flex; gap: .6em; align-items: center; }
+.ks-dash { display: flex; gap: .25em; }
+.ks-dash i { width: 1.9em; height: 1.35em; transform: skewX(-16deg); border-radius: .3em; background: linear-gradient(90deg, #7fdcff calc(var(--v) * 100%), rgb(51 35 46 / .6) 0); box-shadow: 0 0 0 2px var(--papier); }
+.ks-koennen { border-radius: 1em; padding: .12em .8em; color: var(--ink); background: linear-gradient(90deg, #d9c7a6 calc(var(--v) * 100%), rgb(255 248 232 / .55) 0); }
+.ks-koennen.da { background: var(--senf); }
+.ks-rechts { position: absolute; right: calc(var(--u) * 3.4); bottom: calc(var(--u) * 7.5); display: grid; justify-items: end; color: #fff; }
+.ks-rechts > b { font: 400 calc(var(--u) * 9)/1 Chango, sans-serif; -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; }
+.ks-waffen { display: flex; gap: calc(var(--u) * 1); }
+.ks-waffen svg { width: calc(var(--u) * 6.4); padding: calc(var(--u) * .9); border-radius: 30%; background: rgb(51 35 46 / .5); fill: #fff; opacity: .6; }
+.ks-waffen svg.an { background: var(--t); opacity: 1; scale: 1.14; }
+.ks-waffen svg:first-child path, .ks-zeile svg path[d^="M3 21"] { stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.ks-tat { position: absolute; left: 50%; bottom: 25%; translate: -50% 0; min-width: calc(var(--u) * 44); padding: .28em 1em; text-align: center; font-size: calc(var(--u) * 4); font-weight: 900; color: var(--ink); border-radius: 1em; background: linear-gradient(90deg, var(--senf) calc(var(--v) * 100%), var(--papier) 0); box-shadow: 0 0 0 3px var(--ink); }
+.ks-feed { position: absolute; right: var(--rand); top: calc(var(--rand) + 3.4em); display: grid; gap: .35em; justify-items: end; font-size: .78em; }
+.ks-zeile { display: flex; align-items: center; gap: .3em; animation: f-plopp .25s; }
+.ks-zeile b { display: none; }
+.ks-zeile > span { width: 1.9em; height: 1.9em; padding: .25em; border-radius: 50%; background: var(--ink); }
+.ks-zeile > span svg { display: block; width: 100%; fill: #fff; }
+
 /* ── Drumherum ── */
 .f-ende { pointer-events: auto; position: absolute; right: calc(var(--rand) + 8.6em); bottom: var(--rand); font: inherit; font-size: .85em; color: var(--ink); background: rgb(255 248 232 / .75); border: 0; border-radius: 2em; padding: .4em 1em; opacity: 0; pointer-events: none; transition: opacity .3s; cursor: pointer; }
 body.maus .f-ende, .f-ende:focus-visible { opacity: .85; pointer-events: auto; }

@@ -104,8 +104,29 @@ body.spielt, body.spielt * { touch-action: none; }
 .taste.item.leer::before { background: var(--creme); }
 .pad.raus .taste, .pad.raus .stick, .pad.raus .schwung { opacity: .4; }
 
-.tomaten .zielen { position: absolute; left: 46%; right: 0; top: 0; bottom: 0; display: grid; place-items: center; padding-bottom: 46%; opacity: .8; }
-.tomaten .taste.c { right: calc(5% + 150px); bottom: calc(7% + 104px); }
+.tomaten .zielen { position: absolute; left: 42%; right: 0; top: 0; bottom: 0; display: grid; place-items: center; padding-bottom: 46%; opacity: .8; }
+.tomaten .stick { width: 42%; }
+.tomaten .taste { font-size: .82rem; }
+.tomaten .taste.a { width: 124px; height: 124px; right: 4%; bottom: 25%; font-size: 1.1rem; }
+.tomaten .taste.c { width: 82px; height: 82px; right: calc(4% + 132px); bottom: 30%; }
+.tomaten .taste.rutsch { width: 82px; height: 82px; right: calc(4% + 92px); bottom: 4%; --c: 1; }
+.tomaten .taste.dash { width: 82px; height: 82px; right: 4%; bottom: 3%; }
+.tomaten .taste.dash::before { background: #7fdcff; }
+.tomaten .taste.rutsch::before { background: var(--creme); }
+.tomaten .taste.b { width: 78px; height: 78px; right: 5%; bottom: calc(25% + 134px); }
+.tomaten .taste.b.an { box-shadow: 0 0 0 4px var(--rot); }
+.tomaten .taste.item { width: 118px; height: 58px; right: calc(5% + 90px); bottom: calc(25% + 138px); }
+.tomaten .taste.laden { width: 66px; height: 66px; right: calc(4% + 186px); bottom: 5%; font-size: .74rem; }
+.tomaten .taste.waffe { top: 2%; width: 74px; height: 46px; border-radius: 16px; }
+.tomaten .taste.waffe::before { background: var(--creme); }
+.tomaten .taste.waffe.an::before { background: var(--rot); }
+.tomaten .taste.waffe svg { width: 34px; fill: var(--ink); }
+.tomaten .taste.waffe.an svg { fill: #fff; }
+.tomaten .taste.waffe0 path { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.tomaten .taste.waffe0.an path { stroke: #fff; }
+.tomaten .taste.waffe0 { left: 44%; }
+.tomaten .taste.waffe1 { left: calc(44% + 82px); }
+.tomaten .taste.waffe2 { left: calc(44% + 164px); }
 
 .rennen .stick { width: 44%; }
 .rennen .taste.a::before { background: var(--senf); }

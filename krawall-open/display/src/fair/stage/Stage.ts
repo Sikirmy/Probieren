@@ -14,6 +14,9 @@ export interface Tile {
   id?: string;
   /** Mittelpunkt des Schattens; ohne Angabe gilt der gemeinsame Schatten. */
   shadowAt?: THREE.Vector3;
+  /** Direkt vor bzw. nach dem Zeichnen dieser Kachel (eigene Figur ausblenden, Waffe in die Hand). */
+  before?: () => void;
+  after?: () => void;
 }
 
 export interface Rect {
@@ -298,6 +301,8 @@ export class Stage {
   }
 
   private readonly nudge = new THREE.Vector3();
+  /** Sieht nichts und zeichnet darum nur den Schatten. */
+  private readonly blind = new THREE.PerspectiveCamera(1, 1, 900, 901);
 
   /** Wie many(), aber in der Ferne nur grob und ganz hinten gar nicht. */
   forest(name: string, spots: Spot[], near = 42, end = 230): THREE.LOD {
@@ -329,6 +334,13 @@ export class Stage {
     r.setClearColor('#fff0d2');
     r.clear();
     const k = target.width / W;
+    // Blendet eine Kachel etwas aus, kommt der gemeinsame Schatten vorab dran – mit allen Figuren.
+    const early = tiles.some((t) => t.before) && !tiles[0].shadowAt;
+    if (early) {
+      target.viewport.set(0, 0, 1, 1);
+      r.shadowMap.autoUpdate = true;
+      r.render(this.scene, this.blind);
+    }
     tiles.forEach((t, i) => {
       const q = rects[i];
       target.viewport.set(q.x * k, (H - q.y - q.h) * k, q.w * k, q.h * k);
@@ -342,12 +354,14 @@ export class Stage {
       t.cam.position.add(this.nudge);
       this.sky.position.copy(t.cam.position);
       // Gemeinsame Welt: Der Schatten wird pro Bild nur einmal gerechnet.
-      r.shadowMap.autoUpdate = i === 0 || t.shadowAt !== undefined;
+      r.shadowMap.autoUpdate = (i === 0 && !early) || t.shadowAt !== undefined;
       if (t.shadowAt) this.aim(t.shadowAt);
       // Das eigene Namensschild würde nur die Sicht verdecken.
       const own = t.id ? this.tags.get(t.id) : undefined;
       if (own) own.visible = false;
+      t.before?.();
       r.render(this.scene, t.cam);
+      t.after?.();
       if (own) own.visible = true;
       t.cam.position.sub(this.nudge);
     });

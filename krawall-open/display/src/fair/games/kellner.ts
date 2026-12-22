@@ -17,7 +17,9 @@ export interface WaiterPlayer {
   ox: number;
   oz: number;
   pts: number;
+  /** Pause bis zum nächsten Dash und Restzeit des laufenden. */
   cd: number;
+  da: number;
   hit: number;
 }
 
@@ -45,13 +47,14 @@ export const TABLES = [
 export const TABLE_R = 0.86;
 export const WAITER_TIME = 95;
 export const MAX_PLATES = 8;
+export const DASH_WAIT = 1.8;
 /** Theke an der Rückwand: Hier füllt sich das Tablett. */
 export const COUNTER = { x: 3.4, z: -4.1 };
 
 export class Kellner extends MiniGame<WaiterState> {
   readonly id = 'kellner';
   state: WaiterState;
-  private readonly m = new Map<PlayerId, { vx: number; vz: number; ox: number; oz: number; load: number; give: number; dropped: number; goal: number; full: number; stuck: number }>();
+  private readonly m = new Map<PlayerId, { vx: number; vz: number; ox: number; oz: number; load: number; give: number; dropped: number; goal: number; full: number; stuck: number; dx: number; dz: number; hits: Set<PlayerId>; shoved: number }>();
   private guestGoal: { x: number; z: number }[] = [];
   private nextOrder = 0;
 
@@ -60,12 +63,12 @@ export class Kellner extends MiniGame<WaiterState> {
     const n = slots.length;
     this.state = {
       t: 0, left: WAITER_TIME,
-      p: this.shuffled(slots).map((s, i) => ({ id: s.id, x: (i - (n - 1) / 2) * 1.5, z: 1.9, a: Math.PI, v: 0, n: 0, ox: 0, oz: 0, pts: 0, cd: 0, hit: 0 })),
+      p: this.shuffled(slots).map((s, i) => ({ id: s.id, x: (i - (n - 1) / 2) * 1.5, z: 1.9, a: Math.PI, v: 0, n: 0, ox: 0, oz: 0, pts: 0, cd: 0, da: 0, hit: 0 })),
       tables: TABLES.map(() => ({ want: 0, wait: 0 })),
       guests: [0, 1, 2].map((i) => ({ x: -4 + i * 4, z: 2 - i, a: 0 })),
       puddles: [{ x: -2.9, z: 1.1 }, { x: 3.1, z: 1.4 }],
     };
-    for (const s of slots) this.m.set(s.id, { vx: 0, vz: 0, ox: 0, oz: 0, load: 0, give: 0, dropped: 0, goal: -1, full: 3, stuck: 0 });
+    for (const s of slots) this.m.set(s.id, { vx: 0, vz: 0, ox: 0, oz: 0, load: 0, give: 0, dropped: 0, goal: -1, full: 3, stuck: 0, dx: 0, dz: 0, hits: new Set(), shoved: 0 });
     this.guestGoal = this.state.guests.map(() => this.spot());
     for (let i = 0; i < 2; i++) this.order();
   }
@@ -134,6 +137,7 @@ export class Kellner extends MiniGame<WaiterState> {
     const m = this.m.get(p.id)!;
     p.cd = Math.max(0, p.cd - dt);
     p.hit = Math.max(0, p.hit - dt);
+    p.da = Math.max(0, p.da - dt);
     const wet = s.puddles.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.75);
     const max = 4.6 - p.n * 0.16;
     const grip = (wet ? 1.2 : 6.5) * (p.hit > 0 ? 0.3 : 1);
@@ -142,10 +146,27 @@ export class Kellner extends MiniGame<WaiterState> {
     m.vx += (inp.mx * max - m.vx) * Math.min(1, grip * dt);
     m.vz += (-inp.my * max - m.vz) * Math.min(1, grip * dt);
     if (p.cd <= 0 && inp.ev.some((e) => e.e === 'a' || e.e === 'swing')) {
-      p.cd = 1.4;
-      m.vx += Math.sin(p.a) * 5;
-      m.vz += Math.cos(p.a) * 5;
-      this.emit('hui', { x: p.x, y: 0.8, z: p.z }, p.id);
+      p.cd = DASH_WAIT;
+      p.da = 0.24;
+      m.hits.clear();
+      const l = Math.hypot(inp.mx, inp.my);
+      [m.dx, m.dz] = l > 0.2 ? [inp.mx / l, -inp.my / l] : [Math.sin(p.a), Math.cos(p.a)];
+      p.a = Math.atan2(m.dx, m.dz);
+      this.emit('dash', { x: p.x, y: 0.8, z: p.z }, p.id);
+    }
+    if (p.da > 0) {
+      m.vx = m.dx * 11.5;
+      m.vz = m.dz * 11.5;
+      for (const q of s.p) {
+        const [ex, ez] = [q.x - p.x, q.z - p.z];
+        const d = Math.hypot(ex, ez) || 0.01;
+        if (q === p || d > 1.45 || m.hits.has(q.id) || (ex * m.dx + ez * m.dz) / d < -0.2) continue;
+        m.hits.add(q.id);
+        m.shoved++;
+        // Zur Seite weg aus der Bahn, damit man selbst durchkommt.
+        this.knock(q, m.dx * 0.55 + (ex / d) * 0.75, m.dz * 0.55 + (ez / d) * 0.75, 6.2);
+        this.emit('bumm', { x: (p.x + q.x) / 2, y: 0.9, z: (p.z + q.z) / 2 }, p.id, 5);
+      }
     }
     p.x = clamp(p.x + m.vx * dt, -ROOM.w, ROOM.w);
     p.z = clamp(p.z + m.vz * dt, -4.35, ROOM.d);
@@ -159,7 +180,8 @@ export class Kellner extends MiniGame<WaiterState> {
     // Der Stapel: Er bleibt zurück, wenn man losrennt, und schwappt nach vorn beim Bremsen. Je höher, desto schlimmer.
     if (p.n > 0) {
       const tall = 0.55 + p.n * 0.13;
-      const push = 0.85 * tall;
+      // Beim Dash hält man das Tablett fest: Der Stapel schwankt, fällt aber nur, wenn er schon hoch ist.
+      const push = 0.85 * tall * (p.da > 0 || p.cd > DASH_WAIT - 0.6 ? 0.42 : 1);
       const auto = inp.sensor ? 4.5 : 9;
       const tip = inp.sensor ? 7.5 : 0;
       const fx = (-(m.vx - vx0) / dt) * push - p.ox * auto + p.ox * p.n * 0.35 + inp.tx * tip;
@@ -212,19 +234,21 @@ export class Kellner extends MiniGame<WaiterState> {
     m.ox = m.oz = 0;
   }
 
+  private knock(p: WaiterPlayer, nx: number, nz: number, force: number): void {
+    const m = this.m.get(p.id)!;
+    m.vx += nx * force;
+    m.vz += nz * force;
+    m.ox -= nx * force * 0.36;
+    m.oz -= nz * force * 0.36;
+    if (force > 2) {
+      p.hit = 0.3;
+      this.buzz.push({ id: p.id, k: 'hit' });
+    }
+  }
+
   private bump(): void {
     const s = this.state;
-    const knock = (p: WaiterPlayer, nx: number, nz: number, force: number) => {
-      const m = this.m.get(p.id)!;
-      m.vx += nx * force;
-      m.vz += nz * force;
-      m.ox -= nx * force * 0.36;
-      m.oz -= nz * force * 0.36;
-      if (force > 2) {
-        p.hit = 0.3;
-        this.buzz.push({ id: p.id, k: 'hit' });
-      }
-    };
+    const knock = this.knock.bind(this);
     for (let i = 0; i < s.p.length; i++) {
       const a = s.p[i];
       for (let j = i + 1; j < s.p.length; j++) {
@@ -243,12 +267,9 @@ export class Kellner extends MiniGame<WaiterState> {
         const ma = this.m.get(a.id)!;
         const mb = this.m.get(b.id)!;
         const rel = (ma.vx - mb.vx) * nx + (ma.vz - mb.vz) * nz;
-        if (rel < 0.8) continue;
-        // Wer drängelt, kommt besser weg.
-        const pa = a.cd > 1 ? 0.35 : 1;
-        const pb = b.cd > 1 ? 0.35 : 1;
-        knock(a, -nx, -nz, rel * 0.8 * pa);
-        knock(b, nx, nz, rel * 0.8 * pb);
+        if (rel < 0.8 || a.da > 0 || b.da > 0) continue;
+        knock(a, -nx, -nz, rel * 0.8);
+        knock(b, nx, nz, rel * 0.8);
         this.emit('bumm', { x: (a.x + b.x) / 2, y: 0.9, z: (a.z + b.z) / 2 }, undefined, rel);
       }
       for (const g of s.guests) {
@@ -308,6 +329,11 @@ export class Kellner extends MiniGame<WaiterState> {
     const near = Math.min(1, d / 1.2 + 0.25);
     out.mx = (dx / l) * calm * near;
     out.my = (-dz / l) * calm * near;
+    // Dash: mit leeren Händen zur Theke – oder wenn jemand mit vollem Tablett im Weg steht.
+    if (p.cd <= 0) {
+      const foe = s.p.some((q) => q !== p && q.n > 2 && Math.hypot(q.x - p.x, q.z - p.z) < 1.9 && Math.abs(angleDiff(Math.atan2(dx, dz), Math.atan2(q.x - p.x, q.z - p.z))) < 0.6);
+      if ((foe && p.n < 5 && this.rnd() < dt * 2) || (p.n === 0 && d > 4 && this.rnd() < dt * 0.8)) out.ev.push({ e: 'a' });
+    }
     if (p.v < 0.3 && d > 1.9) m.stuck += dt;
     else m.stuck = 0;
     if (m.stuck > 0.8) {
@@ -321,7 +347,7 @@ export class Kellner extends MiniGame<WaiterState> {
   pad(id: PlayerId): PadInfo {
     const p = this.state.p.find((q) => q.id === id);
     if (!p) return {};
-    return { big: `${p.pts} Punkte`, small: `Noch ${Math.ceil(this.state.left)} s`, pips: p.n, pipsMax: MAX_PLATES, a: 1 - p.cd / 1.4, b: Math.min(1, Math.hypot(p.ox, p.oz)) };
+    return { big: `${p.pts} Punkte`, small: `Noch ${Math.ceil(this.state.left)} s`, pips: p.n, pipsMax: MAX_PLATES, a: 1 - p.cd / DASH_WAIT, b: Math.min(1, Math.hypot(p.ox, p.oz)) };
   }
 
   result() {

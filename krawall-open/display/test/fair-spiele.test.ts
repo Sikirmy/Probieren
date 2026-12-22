@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { GameId } from '@krawall/shared';
+import type { GameId, PersonId } from '@krawall/shared';
 import { GAMES } from '../src/fair/games';
 import { idle } from '../src/fair/games/MiniGame';
 import type { FairInput, MiniGame } from '../src/fair/games/MiniGame';
 import { EDGE, FINISH, LAP, LAPS, ROAD, START, TRACK, onTrack } from '../src/fair/games/track';
+import { SITES, SPAWNS, way } from '../src/fair/games/arena';
 import type { Sumo } from '../src/fair/games/sumo';
 import type { Tennis } from '../src/fair/games/tennis';
 import type { Tomaten } from '../src/fair/games/tomaten';
@@ -40,7 +41,7 @@ function finite(v: unknown): boolean {
 }
 
 describe('Jedes Minispiel läuft mit Bots bis zum Ende', () => {
-  const max: Record<GameId, number> = { sumo: 190, tennis: 240, tomaten: 125, rennen: 201, duell: 130, kellner: 96 };
+  const max: Record<GameId, number> = { sumo: 190, tennis: 240, tomaten: 460, rennen: 201, duell: 130, kellner: 96 };
   for (const id of Object.keys(GAMES) as GameId[]) {
     for (const n of [2, 3, 4, 8]) {
       it(`${id} mit ${n} Bots`, () => {
@@ -143,20 +144,135 @@ describe('Pfannen-Tennis', () => {
   });
 });
 
-describe('Tomatenschlacht', () => {
-  it('teilt gerade Zahlen in zwei Teams, bei drei spielt jeder für sich', () => {
-    expect(make<Tomaten>('tomaten', 4, 0).state.score.length).toBe(2);
-    expect(make<Tomaten>('tomaten', 3, 0).state.score.length).toBe(3);
-  });
-  it('das Fadenkreuz trifft: drei Tomaten setzen einen Gegner ausser Gefecht', () => {
+describe('Tomaten-Kommando', () => {
+  /** Zwei Menschen, Runde läuft, freies Schussfeld in der Nordgasse. */
+  const duel = () => {
     const g = make<Tomaten>('tomaten', 2, 0);
-    const [a, b] = g.state.p;
-    Object.assign(a, { x: 0, z: 9.6, a: Math.PI / 2, pit: -0.1, safe: 0 });
-    Object.assign(b, { x: 7, z: 9.6, safe: 0 });
-    run(g, 2, (id) => ({ ...idle(), a: id === a.id }), 2);
-    expect(g.state.score[a.team]).toBe(1);
-    expect(b.d).toBe(1);
+    while (g.state.phase !== 'lauf') g.step(DT, () => idle());
+    const a = g.state.p.find((p) => p.team === g.state.att)!;
+    const b = g.state.p.find((p) => p !== a)!;
+    Object.assign(a, { x: -11, z: -11, a: Math.PI / 2, pit: -0.05 });
+    Object.assign(b, { x: -6.5, z: -11, a: -Math.PI / 2 });
+    return { g, a, b };
+  };
+  it('zwei Teams, und von jedem Start führt ein Weg zu beiden Kochstellen', () => {
+    const g = make<Tomaten>('tomaten', 4, 0);
+    expect(g.state.p.map((p) => p.team).sort()).toEqual([0, 0, 1, 1]);
+    for (const side of SPAWNS) for (const [x, z] of side) for (const q of SITES) expect(way(x, z, q.x, q.z).left).toBeLessThan(60);
   });
+  it('alle drei Waffen setzen Gegner ausser Gefecht, Kopftreffer zählen mehr', () => {
+    for (const [w, dist, pit] of [[0, 1.8, 0], [1, 5, -0.12], [2, 5, -0.12]] as const) {
+      const { g, a, b } = duel();
+      b.x = a.x + dist;
+      a.w = w;
+      a.pit = pit;
+      let t = 0;
+      for (; t < 8 && !b.dead; t += DT) {
+        g.step(DT, (id) => ({ ...idle(), a: id === a.id, b: w === 2 }));
+        a.pit = pit;
+        b.x = a.x + dist;
+        b.z = a.z;
+      }
+      expect(b.dead, `Waffe ${w}`).toBe(true);
+      expect(t).toBeGreaterThan(w === 2 ? 0 : 0.4);
+      expect(t).toBeLessThan(3);
+    }
+  });
+  it('Rutschen und Dash sind schneller als Laufen, und beides geht nicht endlos', () => {
+    const { g, a } = duel();
+    a.x = -20;
+    const go = (n: number, f: Partial<FairInput>) => {
+      let max = 0;
+      for (let i = 0; i < n; i++) {
+        g.step(DT, (id) => (id === a.id ? { ...idle(), my: 1, ...f, ev: i === 0 ? (f.ev ?? []) : [] } : idle()));
+        max = Math.max(max, a.v);
+      }
+      return max;
+    };
+    const run = go(40, {});
+    expect(run).toBeGreaterThan(5.5);
+    const slide = go(20, { c: true });
+    expect(a.duck).toBeGreaterThan(0.9);
+    expect(slide).toBeGreaterThan(run + 2);
+    expect(go(80, { c: true })).toBeLessThanOrEqual(slide);
+    expect(a.v).toBeLessThan(run);
+    a.x = -20;
+    const from = a.x;
+    go(12, { ev: [{ e: 'dash' }] });
+    expect(a.x - from).toBeGreaterThan(2.8);
+    expect(a.dash).toBeLessThan(1.2);
+    go(12, { ev: [{ e: 'dash' }] });
+    expect(a.dash).toBeLessThan(0.3);
+    a.x = -20;
+    expect(go(12, { ev: [{ e: 'dash' }] })).toBeLessThan(12);
+  });
+  it('springt auf Kisten, aber nicht durch Mauern', () => {
+    const { g, a } = duel();
+    Object.assign(a, { x: 6.3, z: -8, a: Math.PI / 2 });
+    for (let i = 0; i < 50; i++) g.step(DT, (id) => (id === a.id ? { ...idle(), my: 0.25, ev: i === 0 ? [{ e: 'c' }] : [] } : idle()));
+    expect(a.y).toBeCloseTo(1.1, 1);
+    Object.assign(a, { x: -12, z: 0, y: 0, a: -Math.PI / 2, dash: 2 });
+    for (let i = 0; i < 30; i++) g.step(DT, (id) => (id === a.id ? { ...idle(), my: 1, ev: i % 14 ? [] : [{ e: 'dash' }] } : idle()));
+    expect(a.x).toBeGreaterThan(-13.7);
+  });
+  it('Aufstellen, Kochen, Explodieren: Runde an die Angreifer; Abdrehen: an die Verteidiger', () => {
+    for (const save of [false, true]) {
+      const { g, a, b } = duel();
+      Object.assign(a, { x: SITES[0].x, z: SITES[0].z });
+      Object.assign(b, { x: 20, z: 12 });
+      const att = g.state.att;
+      for (let i = 0; i < 60 * 3.2; i++) g.step(DT, () => idle());
+      expect(g.state.phase).toBe('kocht');
+      a.x = -20;
+      if (save) Object.assign(b, { x: g.state.topf!.x + 1, z: g.state.topf!.z });
+      for (let i = 0; i < 60 * 26 && g.state.phase === 'kocht'; i++) g.step(DT, () => idle());
+      expect(g.state.score[att]).toBe(save ? 0 : 1);
+      expect(g.state.why).toBe(save ? 'aus' : 'topf');
+    }
+  });
+  it('Fähigkeiten: Mehl nimmt die Sicht, Käse hält Schüsse auf, Kaffee heilt', () => {
+    const slots = ['lotte', 'bruno', 'kofi', 'gerda'].map((person, i) => ({ id: `p${i}`, bot: false, person: person as PersonId }));
+    const g = GAMES.tomaten(slots, 1) as unknown as Tomaten;
+    while (g.state.phase !== 'lauf') g.step(DT, () => idle());
+    const by = (i: number) => g.state.p.find((p) => p.id === `p${i}`)!;
+    g.step(DT, () => ({ ...idle(), ev: [{ e: 'item' }] }));
+    expect(g.state.smoke.length).toBe(1);
+    expect(g.state.walls.length).toBe(1);
+    expect(by(2).vy).toBeGreaterThan(6);
+    expect(g.state.tea.length).toBe(1);
+    const old = by(3);
+    old.hp = 50;
+    for (let i = 0; i < 60; i++) g.step(DT, () => idle());
+    expect(old.hp).toBeGreaterThan(60);
+    expect(old.ab).toBeGreaterThan(10);
+  });
+  it('Bots gewinnen mal mit Topf, mal mit Schüssen, und die Partien dauern nicht zu lang', () => {
+    const why: Record<string, number> = {};
+    const times: number[] = [];
+    let att = 0;
+    let n = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const g = make<Tomaten>('tomaten', 0, 4, seed);
+      let last = '';
+      while (!g.over && g.state.t < 500) {
+        g.step(DT, (id) => g.bot(id, DT));
+        g.fx = [];
+        g.buzz = [];
+        if (g.state.phase === 'aus' && last !== 'aus') {
+          why[g.state.why] = (why[g.state.why] ?? 0) + 1;
+          n++;
+          if (g.state.won === g.state.att) att++;
+        }
+        last = g.state.phase;
+      }
+      times.push(Math.round(g.state.t));
+    }
+    if (process.env.ZEIG) console.log('Runden', JSON.stringify(why), 'Angreifer', att, 'von', n, 'Dauer', times.join(' '));
+    expect(Math.max(...times)).toBeLessThan(460);
+    expect(att / n).toBeGreaterThan(0.25);
+    expect(att / n).toBeLessThan(0.75);
+    expect((why.topf ?? 0) + (why.aus ?? 0)).toBeGreaterThan(0);
+  }, 20000);
 });
 
 describe('Karacho-Karts', () => {
@@ -241,6 +357,57 @@ describe('Duell um zwölf', () => {
   });
 });
 
+describe('Bauch-Sumo: neue Kniffe', () => {
+  const two = () => {
+    const g = make<Sumo>('sumo', 2, 0);
+    while (g.state.phase !== 'kampf') g.step(DT, () => idle());
+    const [a, b] = g.state.p;
+    Object.assign(a, { x: -1.5, z: 0, a: Math.PI / 2, vx: 0, vz: 0 });
+    Object.assign(b, { x: 1, z: 0, a: -Math.PI / 2, vx: 0, vz: 0 });
+    return { g, a, b };
+  };
+  it('ein aufgeladener Stoss schleudert weiter als ein schneller', () => {
+    const push = (hold: number) => {
+      const { g, a, b } = two();
+      let far = 0;
+      for (let t = 0; t < hold + 0.8; t += DT) {
+        g.step(DT, (id) => ({ ...idle(), a: id === a.id && t < hold }));
+        far = Math.max(far, b.vx);
+      }
+      return far;
+    };
+    expect(push(0.85)).toBeGreaterThan(push(0.03) * 1.3);
+  });
+  it('im letzten Moment gestemmt fliegt der Angreifer zurück', () => {
+    const { g, a, b } = two();
+    let t = 0;
+    const fx: string[] = [];
+    for (; t < 1.6; t += DT) {
+      g.step(DT, (id) => ({ ...idle(), a: id === a.id && t < 0.8, b: id === b.id && t > 0.84 }));
+      fx.push(...g.fx.map((f) => f.k));
+      g.fx = [];
+    }
+    expect(fx).toContain('konter');
+    expect(a.x).toBeLessThan(b.x - 3);
+  });
+  it('an der Kante kann man sich noch retten – wer nichts tut, fällt', () => {
+    for (const save of [true, false]) {
+      const { g, a } = two();
+      Object.assign(a, { x: 0, z: -(g.state.r + 0.15) });
+      for (let i = 0; i < 120; i++) g.step(DT, (id) => ({ ...idle(), my: id === a.id && save && Math.abs(a.z) > 4 ? -1 : 0 }));
+      expect(a.y < -0.5 || a.out).toBe(!save);
+    }
+  });
+  it('über den Kochlöffel kann man springen', () => {
+    const { g, a, b } = two();
+    g.state.spoon = { a: 0.35 };
+    Object.assign(a, { x: 3, z: 0.6 });
+    b.x = -5;
+    for (let i = 0; i < 200 && a.hit === 0; i++) g.step(DT, () => idle());
+    expect(a.hit).toBeGreaterThan(0);
+  });
+});
+
 describe('Kellner-Chaos', () => {
   it('ein hoher Stapel fällt beim Losreissen, sachtes Gehen hält ihn', () => {
     const walk = (speed: number) => {
@@ -258,5 +425,22 @@ describe('Kellner-Chaos', () => {
     };
     expect(walk(0.3)).toBe(8);
     expect(walk(1)).toBeLessThan(8);
+  });
+  it('der Dash ist schnell, drängt andere weg und wirft kleine Stapel nicht um', () => {
+    const g = make<Kellner>('kellner', 2, 0);
+    const [a, b] = g.state.p;
+    g.state.guests = [];
+    g.state.puddles = [];
+    Object.assign(a, { x: -3, z: 1.9, a: Math.PI / 2, n: 3 });
+    Object.assign(b, { x: -1.4, z: 2.1, a: 0, n: 7 });
+    let max = 0;
+    for (let i = 0; i < 60; i++) {
+      g.step(DT, (id) => ({ ...idle(), mx: id === a.id && i < 12 ? 1 : 0, ev: id === a.id && i === 0 ? [{ e: 'a' }] : [] }));
+      max = Math.max(max, a.v);
+    }
+    expect(max).toBeGreaterThan(9);
+    expect(Math.hypot(b.x + 1.4, b.z - 2.1)).toBeGreaterThan(0.7);
+    expect(a.n).toBe(3);
+    expect(b.n).toBeLessThan(7);
   });
 });

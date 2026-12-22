@@ -1,5 +1,6 @@
 // Mitspielen ohne Handy: ein "Handy" aus Tasten. Praktisch zum Ausprobieren.
-// WASD laufen, Pfeile zielen (oder auch laufen), Leertaste = Aktion, Umschalt = zweite Aktion, C = springen, E = Item.
+// WASD laufen, Leertaste = Aktion, Umschalt = zweite Aktion, E = Item. Beim Tomaten-Kommando wie am PC üblich: Maus zielt
+// (Klick ins Bild) oder Pfeile, Maustasten bzw. Enter und Q = Feuer und Zoom, Leertaste springt, Umschalt dasht, C rutscht.
 
 import { FAIR_HELD } from '@krawall/shared';
 import type { FairEventKind, FairFromPhone, GameId } from '@krawall/shared';
@@ -23,6 +24,19 @@ export class Keys {
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
+    const shooter = () => this.game === 'tomaten';
+    window.addEventListener('mousedown', (e) => {
+      if (!shooter()) return;
+      if (document.pointerLockElement) this.down.add(`Maus${e.button}`);
+      else if ((e.target as HTMLElement).tagName === 'CANVAS') void document.documentElement.requestPointerLock?.();
+    });
+    window.addEventListener('mouseup', (e) => this.down.delete(`Maus${e.button}`));
+    window.addEventListener('contextmenu', (e) => shooter() && e.preventDefault());
+    window.addEventListener('mousemove', (e) => {
+      if (!document.pointerLockElement) return;
+      this.ax += e.movementX * 0.0024;
+      this.ay -= e.movementY * 0.0021;
+    });
   }
 
   private axis(a: string, b: string): number {
@@ -34,11 +48,18 @@ export class Keys {
   }
 
   private press(code: string): void {
+    if (this.game === 'tomaten') {
+      const e = ({ Space: 'c', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'item', KeyR: 'b', Tab: 'weapon' } as Record<string, FairEventKind>)[code];
+      if (e) this.event(e);
+      else if (/^Digit[123]$/.test(code)) this.event('weapon', undefined, Number(code[5]) - 1);
+      return;
+    }
     if (code === 'Space') {
       const x = this.axis('KeyA', 'KeyD') + this.axis('ArrowLeft', 'ArrowRight');
       if (this.game === 'tennis') this.event('swing', Math.max(-1, Math.min(1, x)), 0.6);
       else if (this.game === 'duell') this.event('draw', undefined, this.signalAt ? (performance.now() - this.signalAt) / 1000 : undefined);
-      else this.event('a');
+      // Beim Sumo lädt Halten den Stoss auf.
+      else if (this.game !== 'sumo') this.event('a');
     } else if (code === 'KeyE') this.event('item');
     else if (code === 'KeyR') this.event('shake');
     else if (code === 'KeyC') this.event('c');
@@ -51,6 +72,7 @@ export class Keys {
   }
 
   update(game: GameId | null, dt: number): void {
+    if (this.game === 'tomaten' && game !== 'tomaten' && document.pointerLockElement) document.exitPointerLock();
     this.game = game;
     let mx = this.axis('KeyA', 'KeyD');
     let my = this.axis('KeyS', 'KeyW');
@@ -62,7 +84,10 @@ export class Keys {
       my += this.axis('ArrowDown', 'ArrowUp');
     }
     const l = Math.max(1, Math.hypot(mx, my));
-    const h = (this.down.has('Space') ? FAIR_HELD.a : 0) | (this.down.has('ShiftLeft') || this.down.has('ShiftRight') ? FAIR_HELD.b : 0);
+    const on = (...codes: string[]) => codes.some((c) => this.down.has(c));
+    const h = game === 'tomaten'
+      ? (on('Maus0', 'Enter') ? FAIR_HELD.a : 0) | (on('Maus2', 'KeyQ') ? FAIR_HELD.b : 0) | (on('KeyC') ? FAIR_HELD.c : 0)
+      : (this.down.has('Space') ? FAIR_HELD.a : 0) | (this.down.has('ShiftLeft') || this.down.has('ShiftRight') ? FAIR_HELD.b : 0);
     this.send({ t: 'f.in', s: ++this.seq, mx: mx / l, my: my / l, ax: this.ax, ay: this.ay, tx: 0, ty: 0, h });
   }
 }

@@ -67,9 +67,9 @@ export const FAIR_GAMES: readonly GameInfo[] = [
   {
     id: 'sumo',
     name: 'Bauch-Sumo',
-    goal: 'Schubs die anderen mit dem Bauch von der Scheibe. Sie wird immer kleiner!',
-    how: 'Laufen mit dem Daumen. Handy nach vorn stossen: Bauchstoss.',
-    howTouch: 'Laufen mit dem linken Daumen. „Bauchstoss“ rempelt, „Stemmen“ macht dich schwer.',
+    goal: 'Schubs die anderen mit dem Bauch von der Scheibe. Sie wird immer kleiner, und ab Durchgang 2 kommt Ärger dazu!',
+    how: 'Laufen mit dem Daumen. „Bauchstoss“ halten lädt auf, oder Handy nach vorn stossen. Im letzten Moment stemmen: Konter!',
+    howTouch: 'Laufen links. „Bauchstoss“ halten lädt auf, loslassen rempelt. Im letzten Moment stemmen: Konter!',
     tint: '#e5402f',
   },
   {
@@ -82,10 +82,10 @@ export const FAIR_GAMES: readonly GameInfo[] = [
   },
   {
     id: 'tomaten',
-    name: 'Tomatenschlacht',
-    goal: 'Drei Treffer, und der Gegner ist Salat. Das Team mit den meisten Volltreffern gewinnt.',
-    how: 'Links laufen, rechts zielen, Handy neigen zielt fein. Schütteln lädt nach.',
-    howTouch: 'Links laufen, rechts wischen zum Zielen, „Wurf“ schiesst.',
+    name: 'Tomaten-Kommando',
+    goal: 'Angreifer stellen den Schnellkochtopf bei A oder B auf, Verteidiger drehen ihn wieder ab. Wer zuerst 4 Runden hat, gewinnt.',
+    how: 'Links laufen, rechts wischen zielt, Handy neigen zielt fein. Rutschen, springen, dashen! Schütteln lädt nach.',
+    howTouch: 'Links laufen, rechts wischen zum Zielen. „Feuer“ kannst du beim Halten ziehen. Rutschen, springen, dashen!',
     tint: '#4fa347',
   },
   {
@@ -108,8 +108,8 @@ export const FAIR_GAMES: readonly GameInfo[] = [
     id: 'kellner',
     name: 'Kellner-Chaos',
     goal: 'Hol Teller an der Theke und bring sie zu den Tischen mit Klingel. Je höher der Stapel, desto wackeliger.',
-    how: 'Laufen mit dem Daumen. Das Handy ist dein Tablett: Neig es gegen das Kippen.',
-    howTouch: 'Laufen mit dem Daumen, und zwar sachte: Wer reisst, verliert Teller.',
+    how: 'Laufen mit dem Daumen. Das Handy ist dein Tablett: Neig es gegen das Kippen. „Dash“ drängt andere weg.',
+    howTouch: 'Laufen mit dem Daumen, und zwar sachte: Wer reisst, verliert Teller. „Dash“ drängt andere weg.',
     tint: '#70407f',
   },
 ];
@@ -181,9 +181,9 @@ export interface FairState {
 // ── Eingaben ──
 
 /** Gehaltene Knöpfe in `f.in`. */
-export const FAIR_HELD = { a: 1, b: 2, left: 4, right: 8, sensor: 16 } as const;
+export const FAIR_HELD = { a: 1, b: 2, left: 4, right: 8, sensor: 16, c: 32 } as const;
 
-export type FairEventKind = 'a' | 'b' | 'c' | 'swing' | 'shake' | 'draw' | 'item';
+export type FairEventKind = 'a' | 'b' | 'c' | 'swing' | 'shake' | 'draw' | 'item' | 'dash' | 'weapon';
 
 export interface FairInputMsg {
   t: 'f.in';
@@ -242,6 +242,10 @@ export interface FairPad {
   /** Leben, Munition, Teller … als Punkte. */
   pips?: number;
   pipsMax?: number;
+  /** Tomaten-Kommando: Waffe (0..2), Dash-Vorrat (0..1), Zoom möglich. */
+  weapon?: number;
+  dash?: number;
+  zoom?: boolean;
   /** Ausser Gefecht. */
   off?: boolean;
 }

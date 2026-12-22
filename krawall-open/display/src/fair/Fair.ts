@@ -383,7 +383,7 @@ export class Fair {
     s.result = null;
     this.played.push(id);
     this.sync();
-    this.game = GAMES[id](s.players.map((p) => ({ id: p.id, bot: p.bot })), Math.floor(this.rnd() * 1e9));
+    this.game = GAMES[id](s.players.map((p) => ({ id: p.id, bot: p.bot, person: p.person })), Math.floor(this.rnd() * 1e9));
     s.g = this.game.state;
     this.enter('intro', 40);
   }
@@ -489,7 +489,7 @@ export class Fair {
       phone.dy -= ay;
       out = {
         ...idle(), mx: phone.mx, my: phone.my, ax, ay, tx: phone.tx, ty: phone.ty,
-        a: (phone.h & FAIR_HELD.a) !== 0, b: (phone.h & FAIR_HELD.b) !== 0, sensor: (phone.h & FAIR_HELD.sensor) !== 0, ev: phone.ev,
+        a: (phone.h & FAIR_HELD.a) !== 0, b: (phone.h & FAIR_HELD.b) !== 0, c: (phone.h & FAIR_HELD.c) !== 0, sensor: (phone.h & FAIR_HELD.sensor) !== 0, ev: phone.ev,
       };
       phone.ev = [];
     }

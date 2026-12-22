@@ -63,7 +63,7 @@ vec3 wiese(vec3 p){
   return c*(.86+.28*e);
 }`;
 
-function worldMat(body: string, key: string, rough = 0.92): THREE.MeshStandardMaterial {
+export function worldMat(body: string, key: string, rough = 0.92): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: rough });
   m.onBeforeCompile = (s) => {
     s.uniforms.zeit = clock;

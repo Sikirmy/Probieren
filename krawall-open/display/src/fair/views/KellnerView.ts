@@ -5,10 +5,11 @@ import { FAIR_COLORS } from '@krawall/shared';
 import type { FairFx, PlayerId } from '@krawall/shared';
 import { MAX_PLATES, ROOM, TABLES } from '../games/kellner';
 import type { WaiterState } from '../games/kellner';
-import { box, painted } from '../stage/build';
+import { bake, box, painted } from '../stage/build';
+import { bunting } from '../stage/crowd';
 import { Figure } from '../stage/Figure';
 import type { Tile } from '../stage/Stage';
-import { View, node, setText } from './View';
+import { View, damp, node, setText } from './View';
 import type { ViewInit } from './View';
 
 const DISHES = ['teller_kloesse', 'teller_torte', 'teller_braten'];
@@ -42,7 +43,7 @@ export class KellnerView extends View<WaiterState> {
     const c = new THREE.Color();
     for (let i = 0; i < col.count; i += 6) {
       const q = i / 6;
-      c.set((q % 16) + Math.floor(q / 16) & 1 ? '#f3dcb4' : '#d98d63');
+      c.set((q % 16) + Math.floor(q / 16) & 1 ? '#f0d6ac' : '#dc9f78');
       for (let k = 0; k < 6; k++) col.setXYZ(i + k, c.r, c.g, c.b);
     }
     floor.position.z = (D0 + D1) / 2;
@@ -67,6 +68,7 @@ export class KellnerView extends View<WaiterState> {
     // Läufer vor der Theke: Hier wird geladen.
     this.group.add(box(6.8, 0.03, 1.0, '#c9443a', 0, 0.02, -3.95), box(6.4, 0.034, 0.7, '#e0634a', 0, 0.022, -3.95));
 
+    this.group.add(this.decor(W, D0, D1));
     const chairs: { x: number; z: number; r: number; s: number }[] = [];
     TABLES.forEach((t, i) => {
       const o = this.stage.prop('tisch');
@@ -128,6 +130,65 @@ export class KellnerView extends View<WaiterState> {
     }
   }
 
+  /** Alles, was ein Wirtshaus gemütlich macht: Teppiche, Fässer, Bilder, Hängelampen, Kerzen und Tischdecken. */
+  private decor(W: number, D0: number, D1: number): THREE.Group {
+    const g = new THREE.Group();
+    const round = (r: number, h: number, color: string, x: number, y: number, z: number, o = {}) => {
+      const m = painted(new THREE.CylinderGeometry(r, r, h, 36), color, o);
+      m.position.set(x, y, z);
+      return m;
+    };
+    TABLES.forEach((t, i) => {
+      const tone = ['#e5402f', '#2b78d8', '#3f9b3c', '#ffb928'][i % 4];
+      g.add(round(1.75, 0.012, tone, t.x, 0.012, t.z, { shadow: false }), round(1.6, 0.014, '#fff0d2', t.x, 0.014, t.z, { shadow: false }), round(1.45, 0.016, tone, t.x, 0.016, t.z, { shadow: false }));
+      g.add(round(0.84, 0.03, '#fff6e4', t.x, 0.8, t.z), round(0.62, 0.034, tone, t.x, 0.8, t.z), round(0.56, 0.038, '#fff6e4', t.x, 0.8, t.z));
+      // Tischdecke hängt in Falten herunter
+      const cloth = painted(new THREE.CylinderGeometry(0.85, 0.92, 0.3, 40, 1, true), '#fff6e4');
+      const pos = cloth.geometry.getAttribute('position');
+      for (let k = 0; k < pos.count; k++) if (pos.getY(k) < 0) {
+        const s = 1 + Math.sin(Math.atan2(pos.getX(k), pos.getZ(k)) * 10) * 0.045;
+        pos.setXYZ(k, pos.getX(k) * s, pos.getY(k), pos.getZ(k) * s);
+      }
+      cloth.geometry.computeVertexNormals();
+      cloth.position.set(t.x, 0.66, t.z);
+      g.add(cloth, round(0.06, 0.2, '#fffaf0', t.x, 0.92, t.z), round(0.13, 0.03, '#ffb928', t.x, 0.83, t.z));
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8).scale(1, 1.9, 1), new THREE.MeshBasicMaterial({ color: '#ffd96a' }));
+      flame.position.set(t.x, 1.09, t.z);
+      flame.userData.own = true;
+      this.group.add(flame);
+    });
+    // Holzvertäfelung und Bilder an der Rückwand
+    for (let x = -W + 0.5; x < W; x += 0.95) g.add(box(0.72, 0.82, 0.04, '#b06a48', x, 0.68, D0 + 0.06), box(0.56, 0.64, 0.05, '#9a5a3c', x, 0.68, D0 + 0.065));
+    for (const [x, w, h, tone] of [[-4.6, 0.9, 1.1, '#7fb8d8'], [-3.6, 0.7, 0.7, '#ffcf7a'], [3.7, 0.7, 0.9, '#8fcf8a'], [4.7, 0.95, 0.75, '#f2a0b0'], [-8.4, 0.8, 1.0, '#f2a0b0'], [8.4, 0.8, 1.0, '#ffcf7a']] as const) {
+      g.add(box(w + 0.16, h + 0.16, 0.08, '#d9962f', x, 2.75, D0 + 0.05), box(w, h, 0.1, tone, x, 2.75, D0 + 0.055), box(w, h * 0.35, 0.11, '#5f9b4a', x, 2.75 - h * 0.325, D0 + 0.057));
+      const sun = round(0.13, 0.02, '#fff3b8', x + w * 0.2, 2.75 + h * 0.2, D0 + 0.115);
+      sun.rotation.x = Math.PI / 2;
+      g.add(sun);
+    }
+    // Fässer in den Ecken, Kisten, Regal
+    for (const s of [-1, 1]) {
+      for (const [x, y, z] of [[7.6, 0.36, -5.35], [6.75, 0.36, -5.35], [7.18, 1.05, -5.35]]) {
+        const f = painted(new THREE.CylinderGeometry(0.4, 0.4, 0.85, 18).rotateX(Math.PI / 2), '#a5683f');
+        f.position.set(s * x, y, z);
+        const lid = painted(new THREE.CylinderGeometry(0.33, 0.33, 0.04, 18).rotateX(Math.PI / 2), '#c98a55');
+        lid.position.set(s * x, y, z + 0.43);
+        g.add(f, lid, box(0.07, 0.12, 0.14, '#ffb928', s * x, y - 0.12, z + 0.5));
+        for (const q of [-0.25, 0.25]) g.add(painted(new THREE.TorusGeometry(0.405, 0.03, 6, 20), '#5a5560', { finish: 'metall' }).translateX(s * x).translateY(y).translateZ(z + q));
+      }
+      // Bänke mit Kissen an der Seite
+      g.add(box(0.6, 0.42, 5.4, '#8a4f36', s * (W - 0.3), 0.21, 0.6), box(0.58, 0.14, 5.3, '#c9443a', s * (W - 0.32), 0.48, 0.6));
+      for (let k = 0; k < 4; k++) {
+        const c = box(0.2, 0.44, 0.6, k % 2 ? '#ffb928' : '#3f8f93', s * (W - 0.12), 0.8, -1.4 + k * 1.35);
+        c.rotation.z = s * 0.2;
+        g.add(c);
+      }
+      g.add(bunting(new THREE.Vector3(s * (W + 0.1), 3.9, D0 + 0.4), new THREE.Vector3(s * 3.1, 3.9, D0 + 0.4), 0.5));
+    }
+    // Vorn: Türmatte und Schwelle
+    g.add(box(3, 0.03, 0.9, '#7a8a4a', 0, 0.02, D1 - 0.6), box(2.7, 0.034, 0.64, '#9aa85a', 0, 0.022, D1 - 0.6));
+    return bake(g);
+  }
+
   private dish(x: number, y: number, z: number, i: number): THREE.Object3D {
     const d = this.stage.prop(DISHES[i % 3]);
     d.position.set(x, y, z);
@@ -151,7 +212,9 @@ export class KellnerView extends View<WaiterState> {
       const f = this.figures.get(p.id)!;
       f.root.position.set(p.x, 0, p.z);
       f.root.rotation.y = p.a;
-      f.walk(p.v);
+      f.walk(p.da > 0 ? 7 : p.v);
+      f.root.rotation.x = damp(f.root.rotation.x, p.da > 0 ? 0.45 : p.hit > 0 ? -0.22 : 0, 16, dt);
+      if (p.da > 0 && Math.random() < dt * 60) this.stage.fx.burst({ x: p.x, y: 0.5, z: p.z }, ['#ffffff', this.hex(p.id)], { n: 2, speed: 0.6, up: 0.6, g: 0, size: 0.14, life: 0.4, spread: 0.4 });
       f.update(dt);
       const lean = Math.hypot(p.ox, p.oz);
       f.mouth(lean > 0.6 || p.hit > 0);
@@ -241,6 +304,8 @@ export class KellnerView extends View<WaiterState> {
       this.served[i]?.forEach((d) => (d.visible = false));
       fx.word('MJAM! +1', { ...at, y: 2.7 }, '#6fdc4b', 0.06, 1);
       fx.burst({ ...at, y: 1.3 }, ['#6fdc4b', '#ffb928', '#fff6e4'], { n: 18, speed: 2.5, up: 3 });
+    } else if (e.k === 'dash') {
+      fx.puff({ ...at, y: 0.15 }, 7, 0.2);
     } else if (e.k === 'bumm' && (e.v ?? 0) > 2.4) {
       fx.word('RUMMS!', { ...at, y: 2.4 }, '#ffffff', 0.05, 0.6);
       this.stage.rumble(0.25);

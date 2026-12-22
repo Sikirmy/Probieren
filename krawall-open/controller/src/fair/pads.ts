@@ -15,6 +15,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 let seq = 0;
 const aim = { x: 0, y: 0 };
 
+const WEAPONS = ['<path d="M3 21L11 13M14 3a7 7 0 1 0 .01 0z"/>', '<path d="M2 11h13v4H9l-1 5H5l1-5H2zM15 12h7v2h-7zM8 11l-2-6h9l-2 6z"/>', '<path d="M2 12h20v2.500H9L7 19H4l1-4.500H2zM8 7h8v3H8z"/>'];
+
 export class GamePad {
   readonly root: HTMLElement;
   private readonly field: HTMLElement;
@@ -105,14 +107,18 @@ export class GamePad {
     switch (this.game) {
       case 'sumo':
         this.addStick();
-        this.button('a', 'Bauchstoss', () => this.event('a'));
+        this.button('a', 'Bauchstoss', () => (this.held |= FAIR_HELD.a), () => {
+          this.held &= ~FAIR_HELD.a;
+          this.event('a');
+        });
         this.hold('b', 'Stemmen', FAIR_HELD.b);
+        this.button('c', 'Sprung', () => this.event('c'));
         break;
       case 'kellner': {
         this.addStick();
         this.art = el('div', 'tablett', this.field);
         el('i', '', this.art);
-        this.button('a', 'Drängeln', () => this.event('a'));
+        this.button('a', 'Dash', () => this.event('a'));
         break;
       }
       case 'tennis':
@@ -136,9 +142,17 @@ export class GamePad {
       case 'tomaten':
         this.addStick();
         this.aim(el('div', 'zielen', this.field, 'Wischen zum Zielen'));
-        this.aim(this.hold('a', 'Wurf', FAIR_HELD.a));
-        this.button('b', 'Laden', () => this.event('b'));
+        this.aim(this.hold('a', 'Feuer', FAIR_HELD.a));
+        // Zoom bleibt an, bis man noch einmal tippt: So bleibt der Daumen frei zum Zielen.
+        this.aim(this.button('b', 'Zoom', () => (this.held ^= FAIR_HELD.b)));
         this.button('c', 'Sprung', () => this.event('c'));
+        this.hold('rutsch', 'Rutschen', FAIR_HELD.c);
+        this.button('dash', 'Dash', () => this.event('dash'));
+        this.button('item', '', () => this.event('item'));
+        this.button('laden', 'Laden', () => this.event('b'));
+        WEAPONS.forEach((d, i) => {
+          this.button(`waffe${i} waffe`, ['Pfanne', 'Rattler', 'Gurkenrohr'][i], () => this.event('weapon', undefined, i)).innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`;
+        });
         break;
     }
   }
@@ -304,6 +318,15 @@ export class GamePad {
     [...this.pips.children].forEach((n, i) => n.classList.toggle('voll', i < (p.pips ?? 0)));
     this.buttons.get('a')?.style.setProperty('--voll', String(p.a ?? 1));
     this.buttons.get('b')?.style.setProperty('--voll', String(p.b ?? 1));
+    if (this.game === 'tomaten') {
+      // Die Pfanne kann nicht zoomen, und nach dem Ausscheiden ist der Zoom weg.
+      if (!p.zoom || p.off) this.held &= ~FAIR_HELD.b;
+      this.buttons.get('b')?.style.setProperty('--voll', p.zoom ? '1' : '0');
+      this.buttons.get('b')?.classList.toggle('an', (this.held & FAIR_HELD.b) !== 0);
+      this.buttons.get('dash')?.style.setProperty('--voll', String(p.dash ?? 1));
+      this.buttons.get('item')?.style.setProperty('--voll', String(p.b ?? 1));
+      WEAPONS.forEach((_, i) => this.buttons.get(`waffe${i}`)?.classList.toggle('an', p.weapon === i));
+    }
     if (this.game === 'tennis') {
       this.root.classList.toggle('dran', p.a === 1);
       this.root.classList.toggle('jetzt', p.small === 'JETZT!');

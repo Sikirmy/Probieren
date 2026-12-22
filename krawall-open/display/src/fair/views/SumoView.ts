@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import type { FairFx } from '@krawall/shared';
 import { SUMO_RADII } from '../games/sumo';
 import type { SumoState } from '../games/sumo';
-import { box, horizon, island, painted, tint } from '../stage/build';
+import { bake, box, horizon, island, painted, tint } from '../stage/build';
+import { bunting, crowd, placeTribune, tribune } from '../stage/crowd';
+import { flowers, meadow, water } from '../stage/nature';
 import { finish } from '../stage/Stage';
 import type { Tile } from '../stage/Stage';
 import { View, damp, node, setText } from './View';
@@ -21,6 +23,9 @@ export class SumoView extends View<SumoState> {
   private readonly cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
   private readonly fans: THREE.Object3D[] = [];
   private readonly banner = node('div', 'f-ruf', this.hud);
+  private readonly spoon = new THREE.Group();
+  private readonly rain = new Map<number, { o: THREE.Object3D; mark: THREE.Mesh }>();
+  private readonly rings2 = new Map<string, THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>>();
   private zoom = 1;
   private bout = 0;
   private word = 0;
@@ -31,7 +36,9 @@ export class SumoView extends View<SumoState> {
     this.stage.shadowArea(11);
     const land = island(17, 15, '#93c45e', '#b9825a', 9, 5);
     land.position.y = -7.4;
-    this.group.add(land, horizon(this.stage, 52, -6));
+    const sea = water(new THREE.CircleGeometry(170, 48).rotateX(-Math.PI / 2));
+    sea.position.y = -13.5;
+    this.group.add(land, sea, horizon(this.stage, 52, -6));
 
     // Der Topf: aussen Kupfer, innen Emaille.
     const wall = [[8.6, -7.4], [9.2, -7.2], [9.5, -3.6], [9.9, -3.4], [9.9, -3.1], [9.4, -3.0], [9.1, -3.3], [8.9, -6]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -46,7 +53,7 @@ export class SumoView extends View<SumoState> {
     }
     const soup = new THREE.CircleGeometry(9.2, 64, 0);
     tint(soup, () => '#f0a63c');
-    this.soup = new THREE.Mesh(soup, new THREE.MeshStandardMaterial({ color: '#f0a63c', roughness: 0.18, metalness: 0 }));
+    this.soup = new THREE.Mesh(soup, new THREE.MeshStandardMaterial({ color: '#f0a63c', roughness: 0.18, metalness: 0, emissive: '#d9761f', emissiveIntensity: 0.4 }));
     this.soup.userData.own = true;
     this.soup.rotation.x = -Math.PI / 2;
     this.soup.position.y = SOUP;
@@ -120,16 +127,57 @@ export class SumoView extends View<SumoState> {
       this.stage.many('baum', [{ x: -13, y: -7.4, z: -8, s: 1.7 }, { x: 12.6, y: -7.4, z: -8.6, s: 1.9, r: 2 }]),
       this.stage.many('baum_rosa', [{ x: -9, y: -7.4, z: -11.6, s: 1.8 }, { x: 8.4, y: -7.4, z: -11.8, s: 1.6, r: 1 }]),
     );
+    // Tribünen hinten und an den Seiten, Wimpel, Wiese
+    const t = tribune(9, 5, 3);
+    const stands = new THREE.Group();
+    const spots = [[0, -14.2, 0], [-11.4, -11.6, 0.55], [11.4, -11.6, -0.55]].flatMap(([x, z, r]) => placeTribune(stands, t, x, -7.4, z, r));
+    for (const s of [-1, 1]) {
+      stands.add(box(0.28, 9, 0.28, '#8a5a3c', s * 10.6, -3, -9.2), box(0.28, 9, 0.28, '#8a5a3c', s * 15, -3, -4));
+      stands.add(bunting(new THREE.Vector3(s * 10.6, 1.3, -9.2), new THREE.Vector3(s * 15, 1.3, -4), 0.7));
+      // Laternen am Topfrand
+      for (const a of [0.7, 1.35, 2.0]) {
+        const lamp = painted(new THREE.SphereGeometry(0.42, 16, 12).scale(1, 1.2, 1), a === 1.35 ? '#ffb928' : '#e5402f');
+        lamp.position.set(s * Math.sin(a) * 11.3, -1.2, Math.cos(a) * 11.3);
+        stands.add(lamp, box(0.12, 5, 0.12, '#8a5a3c', s * Math.sin(a) * 11.3, -4.2, Math.cos(a) * 11.3), box(0.34, 0.1, 0.34, '#33232e', s * Math.sin(a) * 11.3, -0.66, Math.cos(a) * 11.3));
+      }
+    }
+    stands.add(bunting(new THREE.Vector3(-10.6, 1.3, -9.2), new THREE.Vector3(10.6, 1.3, -9.2), 1.7));
+    this.group.add(bake(stands), crowd(spots));
+    const clear = (x: number, z: number) => (Math.hypot(x, z) > 11 && (x / 16.4) ** 2 + (z / 14.4) ** 2 < 1 ? -7.4 : false);
+    this.group.add(meadow(900, -17, -15, 17, 15, clear));
+    this.group.add(flowers([...Array(90)].map((_, i) => ({ x: Math.sin(i * 2.4) * (11.2 + ((i * 7) % 40) / 10), y: -7.4, z: Math.cos(i * 2.4) * (11 + ((i * 5) % 30) / 10) }))));
+    // Der Kochlöffel für Durchgang 2
+    const wood = '#c98a55';
+    const stick = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const bar = painted(new THREE.CylinderGeometry(0.17, 0.2, 5.2, 14).rotateX(Math.PI / 2), wood);
+      bar.position.set(0, 0.36, s * 2.8);
+      const bowl = painted(new THREE.SphereGeometry(0.62, 20, 12).scale(0.72, 0.4, 1.25), '#b8733f');
+      bowl.position.set(0, 0.36, s * 5.7);
+      const band = painted(new THREE.CylinderGeometry(0.215, 0.215, 0.5, 14).rotateX(Math.PI / 2), '#e5402f');
+      band.position.set(0, 0.36, s * 3.4);
+      stick.add(bar, bowl, band);
+    }
+    stick.add(painted(new THREE.CylinderGeometry(0.5, 0.6, 0.62, 22), '#e5402f').translateY(0.31), painted(new THREE.SphereGeometry(0.3, 16, 10), '#ffb928').translateY(0.72));
+    this.spoon.add(bake(stick));
+    this.spoon.visible = false;
+    this.group.add(this.spoon);
     this.food = this.stage.prop('knoedel');
     this.food.visible = false;
     this.group.add(this.food);
-    for (const id of this.players.keys()) this.figure(id, SIZE).tag();
+    for (const id of this.players.keys()) {
+      this.figure(id, SIZE).tag();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.08, 36, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: this.hex(id), transparent: true, depthWrite: false, toneMapped: false }));
+      ring.userData.own = true;
+      this.rings2.set(id, ring);
+      this.group.add(ring);
+    }
   }
 
   update(s: SumoState, fx: FairFx[], dt: number, time: number): void {
     if (s.bout !== this.bout) {
       this.bout = s.bout;
-      this.shout(`Durchgang ${s.bout}`);
+      this.shout(s.bout === 2 ? 'Durchgang 2: Kochlöffel!' : s.bout === 3 ? 'Durchgang 3: Knödelregen!' : 'Durchgang 1');
       for (const f of this.figures.values()) f.root.rotation.set(0, 0, 0);
     }
     for (const p of s.p) {
@@ -138,6 +186,7 @@ export class SumoView extends View<SumoState> {
       f.root.visible = !p.out;
       f.root.position.set(p.x, p.y, p.z);
       f.root.rotation.y = p.a;
+      f.root.rotation.z = damp(f.root.rotation.z, 0, 12, dt);
       f.fat = damp(f.fat, 1.5 + (p.fat - 1) * 0.9, 6, dt);
       const v = Math.hypot(p.vx, p.vz);
       const falling = p.y < -0.05;
@@ -149,7 +198,32 @@ export class SumoView extends View<SumoState> {
       f.mouth(falling || p.hit > 0 || p.dash > 0);
       f.root.rotation.x = falling ? Math.min(1.3, -p.y * 0.4) : p.dash > 0 ? 0.42 : p.hit > 0 ? -0.35 : damp(f.root.rotation.x, p.brace ? -0.1 : 0, 12, dt);
       f.body.scale.y = damp(f.body.scale.y, p.brace ? SIZE * 0.86 : SIZE, 14, dt);
-      if (p.dash > 0) {
+      // Ring in Spielerfarbe: wächst beim Aufladen und blitzt, wenn der Stoss voll ist.
+      const ring = this.rings2.get(p.id)!;
+      ring.visible = !p.out && !falling;
+      ring.position.set(p.x, 0.03, p.z);
+      ring.scale.setScalar(Math.sqrt(p.fat) * (1 + p.ch * 0.45));
+      ring.material.opacity = p.ch > 0 ? 0.95 : 0.5;
+      ring.material.color.set(p.ch >= 1 && Math.sin(time * 30) > 0 ? '#ffffff' : this.hex(p.id));
+      if (p.tip > 0 && !falling) {
+        // Kippeln: rudern mit den Armen, Oberkörper pendelt über die Kante.
+        const out = Math.atan2(p.x, p.z) - p.a;
+        f.root.rotation.x = Math.cos(out) * p.tip * 0.5 + Math.sin(time * 19) * 0.1;
+        f.root.rotation.z = -Math.sin(out) * p.tip * 0.5;
+        f.arm('L', [0.9, Math.sin(time * 26) * 0.9, Math.cos(time * 26) * 0.5], 1);
+        f.arm('R', [-0.9, Math.sin(time * 26 + 2) * 0.9, Math.cos(time * 26 + 2) * 0.5], 1);
+        f.mouth(true);
+      } else if (p.y > 0) {
+        f.arm('L', [0.9, 0.6, 0], 0.9);
+        f.arm('R', [-0.9, 0.6, 0], 0.9);
+      } else if (p.ch > 0) {
+        f.root.rotation.x = -0.12 - p.ch * 0.22;
+        f.root.position.x += Math.sin(time * 60) * 0.03 * p.ch;
+        f.body.scale.y = SIZE * (1 - p.ch * 0.12);
+        f.arm('L', [0.7, -0.3, -0.8], 0.9);
+        f.arm('R', [-0.7, -0.3, -0.8], 0.9);
+        if (Math.random() < dt * 22 * p.ch) this.stage.fx.burst({ x: p.x, y: 0.1, z: p.z }, [this.hex(p.id), '#ffffff'], { n: 1, speed: 1.4, up: 1.6, g: 0, size: 0.09, life: 0.4 });
+      } else if (p.dash > 0) {
         f.arm('L', [0.8, -0.1, -0.6], 0.9);
         f.arm('R', [-0.8, -0.1, -0.6], 0.9);
         if (Math.random() < dt * 30) this.stage.fx.puff({ x: p.x, y: 0.1, z: p.z }, 1);
@@ -173,6 +247,36 @@ export class SumoView extends View<SumoState> {
         r.mesh.rotation.z += dt * 0.12;
         r.mesh.visible = r.fall > SOUP - 0.9;
       }
+    }
+    this.spoon.visible = s.spoon !== null;
+    if (s.spoon) {
+      this.spoon.rotation.y = s.spoon.a;
+      const k = Math.min(1, (s.r + 0.6) / 6.6);
+      this.spoon.scale.set(1, 1, k);
+    }
+    for (const [n, q] of this.rain) {
+      if (s.rain.some((k) => k.n === n)) continue;
+      this.rain.delete(n);
+      this.group.remove(q.o);
+      this.stage.remove(q.mark);
+      this.group.remove(q.mark);
+    }
+    for (const k of s.rain) {
+      let q = this.rain.get(k.n);
+      if (!q) {
+        const mark = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b3201a', transparent: true, depthWrite: false }));
+        mark.userData.own = true;
+        mark.position.set(k.x, 0.035, k.z);
+        const o = this.stage.prop('knoedel');
+        o.scale.setScalar(2.7);
+        this.rain.set(k.n, (q = { o, mark }));
+        this.group.add(o, mark);
+      }
+      q.o.position.set(k.x, k.y, k.z);
+      q.o.rotation.x = time * 5;
+      const near = 1 - Math.min(1, k.y / 13);
+      q.mark.scale.setScalar(0.35 + near * 0.65);
+      (q.mark.material as THREE.MeshBasicMaterial).opacity = 0.18 + near * 0.4;
     }
     this.food.visible = s.food !== null;
     if (s.food) {
@@ -218,6 +322,28 @@ export class SumoView extends View<SumoState> {
           this.stage.rumble(Math.min(0.8, (e.v ?? 0) / 16));
         }
         fx.burst(at, ['#fff6e4', '#ffb928'], { n: 7, speed: 3, size: 0.09 });
+        break;
+      case 'konter':
+        fx.word('KONTER!', { ...at, y: 3.6 }, '#7fdcff', 0.075, 0.9);
+        fx.burst(at, ['#ffffff', '#7fdcff'], { n: 26, speed: 5, up: 2, size: 0.12 });
+        this.stage.rumble(0.6);
+        break;
+      case 'loeffel':
+        fx.word('KLONK!', { ...at, y: 3 }, '#ffb928', 0.06, 0.7);
+        fx.burst(at, ['#ffffff', '#c98a55'], { n: 12, speed: 3.5, size: 0.1 });
+        this.stage.rumble(0.35);
+        break;
+      case 'knack':
+        fx.word('KNACK!', { ...at, y: 2.4 }, '#c98a55', 0.07);
+        fx.burst(at, ['#c98a55', '#b8733f', '#e5402f'], { n: 40, speed: 5, up: 5, size: 0.22, life: 1.2 });
+        break;
+      case 'knoedel':
+        fx.burst(at, ['#f3dfb4', '#fff6e4', '#e8c98a'], { n: 24, speed: 4.5, up: 4, size: 0.15 });
+        fx.puff(at, 6, 0.3);
+        this.stage.rumble(0.45);
+        break;
+      case 'kippel':
+        fx.word('WUAAH!', { ...at, y: 3.6 }, '#ffffff', 0.045, 0.6);
         break;
       case 'platsch':
         fx.burst({ ...at, y: SOUP }, ['#f0a63c', '#ffd27a', '#e58a2a'], { n: 34, speed: 3.4, up: 8, size: 0.2, life: 1.3, floor: SOUP });

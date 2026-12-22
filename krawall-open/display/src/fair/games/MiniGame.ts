@@ -5,7 +5,7 @@
 // Positionen immer x/y/z (im Rennen s/d/h) und Drehwinkel immer `a`.
 
 import { clamp, mulberry32 } from '@krawall/shared';
-import type { FairEventKind, FairFx, FairPad, FairPrize, GameId, PlayerId } from '@krawall/shared';
+import type { FairEventKind, FairFx, FairPad, FairPrize, GameId, PersonId, PlayerId } from '@krawall/shared';
 
 export interface FairInput {
   /** Stick: x = rechts, y = nach vorn. */
@@ -20,14 +20,17 @@ export interface FairInput {
   sensor: boolean;
   a: boolean;
   b: boolean;
+  /** Ducken bzw. rutschen. */
+  c: boolean;
   ev: { e: FairEventKind; x?: number; y?: number; v?: number }[];
 }
 
-export const idle = (): FairInput => ({ mx: 0, my: 0, ax: 0, ay: 0, tx: 0, ty: 0, sensor: false, a: false, b: false, ev: [] });
+export const idle = (): FairInput => ({ mx: 0, my: 0, ax: 0, ay: 0, tx: 0, ty: 0, sensor: false, a: false, b: false, c: false, ev: [] });
 
 export interface Slot {
   id: PlayerId;
   bot: boolean;
+  person?: PersonId;
 }
 
 export type PadInfo = Omit<FairPad, 't'>;
